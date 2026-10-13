@@ -1,0 +1,13 @@
+import { ComputeEngine } from '@cortex-js/compute-engine';
+const t=(l,f)=>{try{const r=f();console.log(l.padEnd(46),typeof r==='string'?r:JSON.stringify(r));}catch(e){console.log(l.padEnd(46),'THROW',e.message.split('\n')[0]);}};
+let ce = new ComputeEngine();
+t('has ce.latexDictionary (len)', ()=>ce.latexDictionary?.length);
+t('ce.declare("e", {type:"real"}) then e:=3', ()=>{ ce.declare('e','real'); ce.assign('e',3); return ce.parse('e+1').evaluate().json; });
+ce = new ComputeEngine();
+t('ce.declare("i","integer"); i:=2', ()=>{ ce.declare('i','integer'); ce.assign('i',2); return ce.parse('i+1').evaluate().json; });
+ce = new ComputeEngine();
+t('custom function via declare+assign', ()=>{ ce.declare('f',{type:'(real)->real'}); return 'ok'; });
+t('ce.precision', ()=>ce.precision);
+t('set ce.precision=50 ; N(pi)', ()=>{ ce.precision=50; return ce.parse('\\pi').N().json; });
+t('ce.angularUnit', ()=>ce.angularUnit);
+t('keys of ce (public-ish)', ()=>Object.getOwnPropertyNames(Object.getPrototypeOf(ce)).filter(k=>!k.startsWith('_')&&!k.startsWith('get ')).slice(0,60).join(' '));

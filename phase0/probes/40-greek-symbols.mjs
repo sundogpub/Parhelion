@@ -1,0 +1,11 @@
+import { ComputeEngine } from '@cortex-js/compute-engine';
+const ce = new ComputeEngine();
+const t=(l,f)=>{try{const r=f();console.log(l.padEnd(46),typeof r==='string'?r:JSON.stringify(r));}catch(e){console.log(l.padEnd(46),'THROW',e.message.split('\n')[0]);}};
+t('parse \\operatorname{ψ}', ()=>ce.parse('\\operatorname{ψ}').json);
+t('parse \\operatorname{ψ}\\coloneq3', ()=>ce.parse('\\operatorname{ψ}\\coloneq3').json);
+t('parse ψ (raw unicode)', ()=>ce.parse('ψ').json);
+t('parse ψ\\coloneq3', ()=>ce.parse('ψ\\coloneq3').json);
+t('assign ψ then eval ψ+1', ()=>{ce.assign('ψ',3); return ce.parse('\\operatorname{ψ}+1').evaluate().json;});
+t('word psi unaffected', ()=>{ce.assign('psi',100); return [ce.parse('\\operatorname{psi}').evaluate().json, ce.parse('\\operatorname{ψ}').evaluate().json];});
+t('Δ, ρ_air-style names', ()=>{ce.assign('Δ',5); ce.assign('ρ_air',1.2); return [ce.parse('\\operatorname{Δ}').evaluate().json, ce.parse('\\operatorname{ρ_air}').evaluate().json];});
+t('latex of symbol ψ', ()=>ce.box('ψ').latex);

@@ -1,0 +1,25 @@
+import { chromium } from 'playwright-core';
+import { homedir } from 'node:os';
+const exe = `${homedir()}/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage();
+const logs=[]; page.on('pageerror', e => logs.push('PAGEERROR '+e.message));
+await page.goto('http://localhost:8765/sandbox/index.html'); await page.waitForTimeout(800);
+await page.evaluate(() => window.__sandbox.load({cells: [{source:''}, {source:'q\\coloneq9'}]}));
+await page.waitForTimeout(300);
+const fields = page.locator('math-field');
+const state = () => page.evaluate(() => ({ n: document.querySelectorAll('.cell').length, srcs: [...document.querySelectorAll('.cell')].map(c => c.dataset.src), focusedIndex: [...document.querySelectorAll('.cell math-field')].findIndex(f => f.matches(':focus-within') || f === document.activeElement) }));
+await fields.nth(0).click(); await page.waitForTimeout(250);
+await page.keyboard.type('x:2*meter', {delay:20}); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+console.log('after Enter in cell 0:', JSON.stringify(await state()));
+await page.keyboard.type('x=', {delay:20}); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+console.log('typed x= in the new cell, Enter:', JSON.stringify(await state()));
+await page.keyboard.type('y:x/2', {delay:20});
+console.log('after typing in third new cell:', JSON.stringify(await state()));
+// Enter inside a fraction still ends the cell; Enter on a middle cell inserts below it, not at the end
+await fields.nth(0).click(); await page.waitForTimeout(250); await page.keyboard.press('Enter'); await page.waitForTimeout(250);
+console.log('Enter in first cell again (insert after it, before others):', JSON.stringify(await state()));
+const ids = await page.evaluate(() => [...document.querySelectorAll('.cell')].map(c => c.dataset.id));
+console.log('unique ids:', new Set(ids).size === ids.length, ids.join(','));
+console.log(logs);
+await browser.close();

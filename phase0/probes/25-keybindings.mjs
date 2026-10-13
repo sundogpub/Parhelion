@@ -1,0 +1,14 @@
+import { chromium } from 'playwright-core';
+import { homedir } from 'node:os';
+const exe = `${homedir()}/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage();
+await page.goto('http://localhost:8765/sandbox/index.html'); await page.waitForTimeout(800);
+await page.click('#add'); await page.waitForTimeout(200);
+const idx = (await page.locator('math-field').count()) - 1;
+const field = page.locator('math-field').nth(idx);
+const kb = await field.evaluate(f => f.keybindings.map(k => ({ key: k.key, command: JSON.stringify(k.command), ifPlatform: k.ifPlatform ?? '', ifMode: k.ifMode ?? '' })));
+console.log('total default keybindings:', kb.length);
+console.log('those with alt/option/ctrl modifiers:');
+console.log(kb.filter(k => /alt|ctrl|meta/i.test(k.key)).map(k => `${k.key}${k.ifPlatform?' ['+k.ifPlatform+']':''} -> ${k.command}`).join('\n'));
+await browser.close();

@@ -1,0 +1,18 @@
+import { chromium } from 'playwright-core';
+import { homedir } from 'node:os';
+const exe = `${homedir()}/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage();
+await page.goto('http://localhost:8765/sandbox/index.html'); await page.waitForTimeout(800);
+await page.click('#add'); await page.waitForTimeout(200);
+const idx = (await page.locator('math-field').count()) - 1;
+const field = page.locator('math-field').nth(idx);
+const clear = async () => { await field.click(); await page.waitForTimeout(60); await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace'); };
+const typeKeys = async (k) => { await clear(); await page.keyboard.type(k, {delay:20}); return field.evaluate(f => f.value); };
+const batch = async (keys) => { const o={}; for (const k of keys) o[k]=await typeKeys(k); return o; };
+const words = ['second','minute','inch','min','in','log','sin(x)','x*sin(y)','kg','cm','meter','pascal','sqrt(4)','sqrt4','x/y','a^2','pi','rho*g*h','x:=3','alpha','lbf','hour'];
+await field.evaluate(f => { f.inlineShortcuts = { ':': '\\coloneq' }; });
+console.log('MINIMAL shortcuts {":"} only:\n', JSON.stringify(await batch(words),null,1));
+await field.evaluate(f => { f.inlineShortcuts = { ':': '\\coloneq', 'sqrt':'\\sqrt{#?}', 'pi':'\\pi' }; });
+console.log('{":",sqrt,pi}:\n', JSON.stringify(await batch(['sqrt(4)','sqrt4','pi','second','x:3','spin']),null,1));
+await browser.close();

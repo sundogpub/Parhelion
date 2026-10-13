@@ -1,0 +1,21 @@
+import { chromium } from 'playwright-core';
+import { homedir } from 'node:os';
+const exe = `${homedir()}/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage();
+await page.goto('http://localhost:8765/sandbox/index.html'); await page.waitForTimeout(800);
+await page.click('#add'); await page.waitForTimeout(200);
+const idx = (await page.locator('math-field').count()) - 1;
+const field = page.locator('math-field').nth(idx);
+const clear = async () => { await field.click(); await page.waitForTimeout(250); await page.keyboard.press('Meta+a'); await page.keyboard.press('Backspace'); };
+const typeKeys = async (k) => { await clear(); await page.keyboard.type(k, {delay:25}); return field.evaluate(f => f.value); };
+const tryShortcuts = async (label, table, cases) => {
+  await field.evaluate((f,t) => { f.inlineShortcuts = t; }, table);
+  console.log('\n'+label);
+  for (const k of cases) console.log('  '+JSON.stringify(k).padEnd(30), '=>', await typeKeys(k));
+};
+const base = { ':': '\\coloneq', '*': '\\cdot' };
+const cases = ['x.abs','x.abs:3','1.5*x','x.abs+y.max','u.meter','x.abs*2','\\rho.air','x2.abs','a.b.c', '3.x', 'x_j', 'x_1', 'x.a'];
+await tryShortcuts('A: "." after letter -> _{\\mathrm{#?}}', { ...base, '.': { value: '_{\\mathrm{#?}}', after: 'letter' } }, cases);
+await tryShortcuts('B: same but "after":"letter|digit"? (identifiers like x2.abs)', { ...base, '.': { value: '_{\\mathrm{#?}}', after: 'letter|digit' } }, ['x2.abs','1.5*x','x.abs','3.14']);
+await browser.close();

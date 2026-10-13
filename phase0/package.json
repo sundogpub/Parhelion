@@ -1,0 +1,20 @@
+{
+  "name": "phase0",
+  "version": "1.0.0",
+  "description": "Phase 0 disposable technology probes",
+  "scripts": {
+    "build": "esbuild sandbox/main.js --bundle --outfile=sandbox/bundle.js --format=iife",
+    "serve": "python3 -m http.server 8765",
+    "probe": "for f in probes/0[1-8]*.mjs probes/11*.mjs; do echo \"## $f\"; node $f; done"
+  },
+  "type": "module",
+  "dependencies": {
+    "@cortex-js/compute-engine": "^0.148.0",
+    "mathlive": "^0.111.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.63.0"
+  },
+  "private": true
+}

@@ -36,4 +36,290 @@ Describe conditions that would justify reconsidering the decision.
 
 ## Decisions
 
-_No substantive decisions have yet been recorded._
+### D001 — Notebook source of truth is LaTeX per cell; evaluation is full replay on a fresh engine
+
+**Decision:**  
+A notebook serializes as `{cells:[{id, source}]}` with `source` the MathLive LaTeX. Evaluation replays all cells top-to-bottom on a new `ComputeEngine` each time. Semantic form and results are derived, not stored (they may be exported for inspection).
+
+**Reason:**  
+Matches PROJECT.md ("preserve the student's original source", "avoid hidden mutable global state where replay can provide clearer semantics"). MathLive 0.111 offers no MathJSON export, so LaTeX is the only editor-side interface.
+
+**Evidence / context:**  
+F001, F008: identical results after JSON round-trip; ~9 ms per engine; engines are isolated.
+
+**Alternatives considered:**  
+- Persist MathJSON too (not needed for restore; revisit for AI snapshots / engine upgrades).
+- One long-lived engine with incremental updates (no need shown).
+
+**Revisit if:**  
+Notebooks get large enough that replay latency is felt, or engine upgrades change parse output for saved sources.
+
+---
+
+### D002 — Wrap the engine's assignment with eager binding and our own reference analysis
+
+**Decision:**  
+Do not rely on `Assign.evaluate()` for definitions. For a definition cell, evaluate the RHS, check that every referenced symbol was defined by an earlier cell, then bind with `ce.assign(name, value)`. Extract defined/referenced symbols by walking MathJSON (units excluded).
+
+**Reason:**  
+The engine binds lazily (forward refs silently work), does not bind subscripted names, and `freeVariables` drops subscripts (F004).
+
+**Evidence / context:**  
+`phase0/replay.mjs`; probes 06, 07, 08.
+
+**Alternatives considered:**  
+- Use `Assign` as-is and accept forward references (contradicts the project's evaluation rules).
+- Replace the engine (not justified; the wrapper is ~30 lines).
+
+**Revisit if:**  
+A later CE release fixes subscript assignment and makes binding eager.
+
+---
+
+### D003 — Dimensional diagnostics are our own code, not the engine's
+
+**Decision:**  
+Plan for a dedicated dimension checker in the evaluation layer, using the engine's `UnitDimension` vectors, rather than expecting errors from the engine.
+
+**Reason:**  
+F003: the engine returns unevaluated expressions without any error for invalid unit operations.
+
+**Evidence / context:**  
+probes 03, 06. The Phase 0 detector in `replay.mjs` is a heuristic and must not be promoted as-is.
+
+**Alternatives considered:**  
+- Pint/SymPy via Pyodide (not demonstrated necessary: the engine already supplies correct dimension vectors).
+
+**Revisit if:**  
+The checker needs semantics (affine units, logarithmic units, non-integer exponents) that the engine's unit table cannot supply.
+
+---
+
+### D004 — Mathcad-1990s entry conventions (user-directed)
+
+**Decision:**  
+(1) `:` alone is the definition operator, shown as `:=`. (2) Multiplication is always explicit (`*` → `\cdot`); a run of letters/digits is one identifier; juxtaposition is diagnosed, not interpreted. (3) Units are ordinary named quantities bound in the environment; applying a unit is multiplication; users may define units (`cm := 0.01*u.meter`). *(Refined by D007: implied products are errors; D008: unit names are `u.`-prefixed full names.)*
+
+**Reason:**  
+Requested by the project owner for a Mathcad-like, less ambiguous student experience. Also removes the unit-entry gap in F005.
+
+**Evidence / context:**  
+F010–F012; `phase0/normalize.mjs`, `phase0/replay.mjs` (mathcad mode), probes 12–17. All three are achievable on MathLive + Compute Engine without a custom editor.
+
+**Alternatives considered:**  
+- Engine's `\mathrm{…}` Quantity syntax (F005: many spellings fail and students cannot type it).
+- MathLive default shortcuts and implicit products (F011: `second` → `\sec ond`, `ab` = a·b).
+
+**Revisit if:**  
+Novice testing shows multi-letter names or `*` are confusing, or the unit-name/variable-name collision (F012) causes real errors that diagnostics cannot catch.
+
+---
+
+### D005 — We own a lexing/normalization layer between MathLive and the engine
+
+**Decision:**  
+Cell LaTeX is normalized (identifiers, functions, Greek, `:=`) before engine parsing. MathLive word shortcuts are disabled. This stays inside the math/evaluation layer, preserving the original LaTeX as the stored source (D001).
+
+**Reason:**  
+D004 (2) cannot be obtained from either library alone (F011).
+
+**Evidence / context:**  
+`phase0/normalize.mjs` (about 30 lines) plus `implicit-multiplication` diagnostics.
+
+**Revisit if:**  
+The lexer grows beyond identifiers/functions/Greek (e.g. multi-letter subscripts, function application `f(x)`), which would mean a real parser is needed.
+
+---
+
+### D006 — Display units default to SI; override mechanism deferred (decided)
+
+**Decision:**  
+All quantities are stored and displayed in SI (coherent derived units where the engine simplifies, e.g. Pa). A per-result/per-session display-unit override is a later feature. Temperature: Kelvin only; Celsius/Fahrenheit deferred.
+
+**Reason:**  
+Project owner's direction; resolves the display-unit gap in F012. Avoids affine-unit complexity (F012/F014).
+
+**Evidence / context:**  
+F014: prelude stores units as SI multiples; results display in SI.
+
+**Revisit if:**  
+Students need to see answers in the units they entered before the override exists.
+
+---
+
+### D007 — No implied multiplication; syntax error instead of diagnostic (decided; refines D004 (2))
+
+**Decision:**  
+Juxtaposition of factors is a syntax error. Names are letter-initial; `2a` is "invalid variable name"/"implied multiplication" error. Multiplication requires `*` (`\cdot`).
+
+**Reason:**  
+Project owner's direction; matches 1990s Mathcad strictness.
+
+**Evidence / context:**  
+F013.
+
+**Revisit if:**  
+User-defined function application `f(x)` or novice testing shows the errors are unhelpful.
+
+---
+
+### D008 — Unit names are full, `u.`-prefixed names; abbreviations are user-defined (SUPERSEDED by D011)
+
+**Decision:**  
+Built-in units are named `u.meter`, `u.kilogram`, … (stored as symbols `u_meter`, …). Short forms (`m := u.meter`) are the user's choice and risk. Unit names share the variable namespace.
+
+**Reason:**  
+Project owner's direction: collisions with student variables become unlikely.
+
+**Evidence / context:**  
+F014. A literal `u_meter` is not typeable as a name because `_` in MathLive opens a subscript, and subscripts now have the meanings in D009; the dot form is the named-subscript syntax, rendering as `u` with an upright `meter` subscript.
+
+**Alternatives considered:**  
+- Literal underscore (conflicts with index subscripts); no prefix (collisions, F012).
+
+**Revisit if:**  
+The `u.` notation reads badly to students; a different separator can be swapped in without changing the symbol model.
+
+---
+
+### D009 — Two subscript kinds (decided)
+
+**Decision:**  
+(1) Named: `x.abs` or `x_{\mathrm{abs}}`, a label, renders upright. (2) Index: `x_j` / `x_{expr}`, the expression must evaluate to an integer using symbols defined in earlier cells, otherwise an error; `x_j` denotes the same variable as the literal `x_<value>`. Both are resolved to flat symbols by our normalization layer (D005).
+
+**Reason:**  
+Project owner's direction. The engine's native subscript handling is unusable for definitions (F004).
+
+**Evidence / context:**  
+F015.
+
+**Alternatives considered:**  
+- Engine `Subscript` nodes (do not bind, F004).
+
+**Revisit if:**  
+Arrays/vectors/matrices arrive (Phase 7), since indexed variables may then want a real array type. The typed-`.` editor conversion (blur-time) may need a custom editor hook.
+
+---
+
+### D010 — Multi-letter names should render upright (open, low priority)
+
+**Decision:**  
+Not yet implemented. Rendering of multi-letter identifiers as upright roman (instead of spaced italic letters) is acknowledged as desirable, to be done later (probably a blur-time rewrite to `\mathrm{…}`, as for named subscripts).
+
+---
+
+### D011 — Built-in units are plain full SI names and are immutable (decided; supersedes D008)
+
+**Decision:**  
+The default unit set uses full names without a prefix (`meter`, `kilogram`, `second`, `newton`, `pascal`, …). Redefining a built-in name is an error. Abbreviations and other names are the user's to define.
+
+**Reason:**  
+Project owner's direction after noticing that `u_meter` collides with MathLive's `_` subscript. Immutability keeps unit semantics trustworthy; plain full names are the least surprising.
+
+**Evidence / context:**  
+F017. The collision risk with variable names (D008's motivation) is accepted: students define `m`, `g`, `h`, but long full names rarely collide, and a built-in cannot be shadowed.
+
+**Alternatives considered:**  
+- `u.`-prefix (D008): extra notation for little gain once built-ins cannot be overwritten.
+
+**Revisit if:**  
+Students want a name that a built-in already has (e.g. `second`, `bar`, `mole` as variable names) and the error proves hostile; a namespace could be reintroduced then.
+
+---
+
+### D012 — `expr=` is a display cell; displayed value is not part of the cell source (decided)
+
+**Decision:**  
+A cell of the form `<expression>=` (empty right-hand side) displays the value of the expression after the `=` sign, in SI with the full unit names. `<expression>=<expression>` remains a relation. The stored source is `x=`; the value is derived and shown only as a rendering.
+
+**Reason:**  
+Project owner's request (Mathcad-style evaluation). Storing the value in the source would change the cell's meaning (F017) and would go stale.
+
+**Evidence / context:**  
+F017: probes 23, 24.
+
+**Alternatives considered:**  
+- Rendering the result in a separate output pane only (currently also shown there as JSON, for the probe).
+
+**Revisit if:**  
+Phase 1 UI work finds the focus/blur swap of source and decoration confusing (e.g. cursor jumps) or a custom MathLive node is needed.
+
+---
+
+### D013 — Greek letters are entered with Option/Alt+letter; Greek spellings are reserved (decided; reservation SUPERSEDED by D016, the Alt chords stand)
+
+**Decision:**  
+Greek letters come from Option/Alt chords on the Mathcad phonetic layout (Alt+a α, Alt+q θ, Alt+w ω, Shift for capitals), bound by physical key. Typing the *name* of a Greek letter as an identifier (`rho`, `theta`, `pi`) is a syntax error that points to the chord. MathLive's conflicting default chords (`alt+d`, `shift+alt+d`) are removed.
+
+**Reason:**  
+Project owner's direction. Reserving the spellings avoids two entry routes silently meaning the same symbol (F018: the engine aliases `\rho` with `rho`), consistent with the no-ambiguity direction of D004/D007.
+
+**Evidence / context:**  
+F018; `phase0/greek-keys.mjs`, probes 25–27.
+
+**Alternatives considered:**  
+- Allow word aliases (`rho` ≡ ρ): convenient but ambiguous.
+- Treat the word as a distinct identifier from the letter: would need an internal renaming layer; revisit if reserving proves too restrictive for words like `mu`, `nu`, `eta`, `chi`, `phi`.
+
+**Revisit if:**  
+Real Mac testing shows Option composition/dead-key trouble, Windows/Linux Alt chords clash with browser menus (a different modifier or a Ctrl+G-then-letter chord, as in Mathcad itself, could replace it), or students hit the reserved-name error often.
+
+---
+
+### D014 — Letter shape style is MathLive's default `tex` (decided)
+
+**Decision:**  
+Keep `letterShapeStyle = 'tex'`: Latin and lowercase Greek italic, capital Greek upright.
+
+**Reason:**  
+Project owner's choice; it is MathLive's default, so no configuration is needed.
+
+**Evidence / context:**  
+F020 (the four styles were compared).
+
+**Revisit if:**  
+A course convention (ISO, French) is required, or if the display-time rewrite for upright names (D010) makes the global shape style moot.
+
+---
+
+### D015 — Plain `=` evaluates/displays; a bold `=` (Ctrl+=) is the comparison (decided; refines D012)
+
+**Decision:**  
+Plain `=` is always the Mathcad-style evaluate/display operator: `x=` shows the value in SI; `x=<quantity>` shows the value in units of that quantity (value ÷ quantity, with leftover units still shown). Any quantity may serve as the display unit; units are not detected, since a unit is a coefficient times a base quantity (owner's principle, `TODO.md`). Comparison uses a different keystroke (Ctrl+`=`) and a visibly bold `=`, stored as `\mathrel{\bm{=}}` (the spellings `\mathbf{=}` and `\boldsymbol{=}` are also accepted).
+
+**Reason:**  
+Project owner's direction; matches Mathcad (modifier key for the boolean equals). Resolves the syntax question of F022.
+
+**Evidence / context:**  
+F023; probes 33–35. Plain `=` with a right side no longer means a relation.
+
+**Alternatives considered:**  
+- Separate display operator (`x->kilometer`) keeping `=` for relations (listed in the TODO).
+- Strict right-side rule (needs unit detection that the owner's principle rules out).
+
+**Revisit if:**  
+Students write equations with plain `=` often enough (e.g. `p = rho*g*h` in exercises) that the ratio display confuses them; PROJECT.md's "contextual interpretation of `=`" could then be tried.
+
+---
+
+### D016 — Greek letters require a backslash; plain spellings are ordinary names (decided; supersedes the reservation in D013)
+
+**Decision:**  
+A Greek letter is always written with a backslash (typed `\psi` or entered with Option/Alt+letter). The plain spellings `psi`, `rho`, `pi`, `theta`, … are ordinary identifiers, distinct from the letters. Internally each Greek command has its own ASCII name (`psi__`); `\pi` remains the constant π. `Pi` stays reserved (engine constant).
+
+**Reason:**  
+Project owner's direction. It removes the reserved-name error that blocked `psi` as a unit abbreviation (F024) while keeping the letters and the words unambiguous.
+
+**Evidence / context:**  
+F025; probes 40–44.
+
+**Alternatives considered:**  
+- Reserved Greek spellings (D013): blocked common abbreviations.
+- Aliasing words to letters: ambiguous.
+
+**Revisit if:**  
+Students confuse `psi` and ψ (they render differently, but italic Latin letters in a name can look like the Greek letter); a diagnostic or visual cue could be added.
+
+---
+
+_No change to the core stack (MathLive + Compute Engine, no SymPy, no custom editor, no framework) has been made._

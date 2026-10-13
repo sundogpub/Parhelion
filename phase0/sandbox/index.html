@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phase 0 sandbox (disposable)</title>
+<style>
+  body { font: 15px system-ui; margin: 1.5rem auto; max-width: 56rem; }
+  .cell { display: grid; grid-template-columns: 2.5rem 1fr 1fr; gap: .5rem; align-items: start; margin: .4rem 0; }
+  math-field { font-size: 1.3rem; border: 1px solid #aaa; padding: .2rem .4rem; }
+  .out { font: 12px ui-monospace, monospace; white-space: pre-wrap; color: #333; }
+  .err { color: #b00; }
+  pre { background: #f4f4f4; padding: .5rem; overflow: auto; }
+  button { margin-right: .4rem; }
+</style>
+<h3>Phase 0 sandbox — disposable</h3>
+<p><button id="add">add cell</button><button id="save">serialize</button><button id="load">restore from serialized</button><button id="reset">reset to demo</button></p>
+<div id="cells"></div>
+<h4>Serialized notebook</h4>
+<pre id="ser"></pre>
+<script src="bundle.js"></script>

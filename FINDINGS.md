@@ -29,4 +29,348 @@ Record anything that remains unresolved.
 
 ## Findings
 
-_No experimental findings have yet been recorded._
+Environment: mathlive 0.111.0, @cortex-js/compute-engine 0.148.0, Node 25, headless Chromium via Playwright. Code in `phase0/`; probe scripts are cited by number.
+
+### F001 — Compute Engine has a built-in Quantity type; the PROJECT.md example works as written
+
+**Question:** Does the demo notebook (`rho := 1.2 kg/m^3`, `g`, `h`, `p := rho*g*h`, `p`) evaluate with units?
+
+**Test / experiment:** Parse LaTeX with `ce.parse`, `.evaluate()` each cell in order (probes 01, 02, 05).
+
+**Result:** Yes. `\rho := 1.2\,\mathrm{kg/m^3}` parses to `["Assign","rho",["Quantity",1.2,["Divide","kg",["Power","m",3]]]]`. `p := \rho g h` evaluates to `["Quantity",1177.2,"Pa"]`: the engine simplified kg·m⁻¹·s⁻² to Pa on its own. Unit conversion (`UnitConvert`, km→m, atm→Pa, ft→m), compatible addition (`3 m + 2 ft` = `3.6096 m`), `m/m` → dimensionless `3`, and `2 kg · 3 m/s²` = `6 N` all work.
+
+**Implication:** Phase 2 may not need a separate unit engine for basic cases. The unit set is limited (F005).
+
+**Open questions:** Temperature offsets (°C), `psi`, `lbf` (F005).
+
+### F002 — Dimensions are available programmatically, but only via `UnitDimension(<bare unit>)`
+
+**Question:** Can the dimension of a result be inspected?
+
+**Test / experiment:** probes 03, 04.
+
+**Result:** `ce.box(["UnitDimension", unit]).evaluate().json` returns `["List", L, M, T, I, Θ, N, J, angle]` (8 exponents). Pa → `[-1,1,-2,0,0,0,0,0]`; `rho*g/h` → `[-3,1,-2,…]`, i.e. exactly the `M L^-3 T^-2` in PROJECT.md. It works only on a bare unit expression (the second operand of an evaluated `Quantity`); `UnitDimension(Quantity(...))` stays unevaluated. A Quantity has no `.unit`/`.dimension` property; the unit is `result.ops[1]`. Results sometimes keep unsimplified units (`kg/m^3 · m/s^2 / m`); the dimension is still right.
+
+**Implication:** A thin adapter (Quantity → {value, unit, dimension vector}) is enough for Phase 3 instrumentation. Dimension vectors are comparable exactly.
+
+**Open questions:** Whether `UnitDimension` is a documented/stable API (it is in 0.148 but I found it only by inspecting the bundle).
+
+### F003 — The engine does not report dimensional errors; invalid operations silently stay unevaluated
+
+**Question:** What happens on `m + m/s^2`, `m + 2`, `sin(3 m)`, `UnitConvert(m→s)`?
+
+**Test / experiment:** probes 03, 06.
+
+**Result:** `Add` of incompatible quantities, `Add(Quantity, 2)`, and `Sin(Quantity)` return the *unevaluated* expression with no Error node and no diagnostic. Only `UnitConvert(m→s)` returns `["Error","'incompatible-type'"]`. A malformed unit (`\mathrm{m}/\mathrm{s}^2`, see F005) yields `["Quantity","NaN",…]`.
+
+**Implication:** Deterministic dimensional diagnostics (the project's core educational hook) must be written by us. `replay.mjs` detects these crudely (a result that is not a Quantity or number but whose inputs involve quantities → `quantity-op-unevaluated`; NaN → `nan-quantity`). A proper per-operator dimension checker is a Phase 2/4 task.
+
+### F004 — Assignment is lazy in the engine and broken for subscripted names
+
+**Question:** How does `:=` behave, and do definitions persist?
+
+**Test / experiment:** probes 05, 06, 07, 08.
+
+**Result:**
+- `:=` (also `\coloneq`) parses to `Assign`; `=` parses to `Equal`; both are distinct from the start. `\gets`, `\leftarrow` do not parse. Definition vs. relation is therefore free.
+- Evaluating `Assign` binds the symbol in the engine and it persists across later `parse().evaluate()` calls on the same engine. Separate `ComputeEngine` instances are isolated.
+- **Binding is lazy:** `q := \rho h` before `\rho`, `h` exist, then defining them, makes a later `q` evaluate to a correct value. `y := 2x+1; x := 3; y` gives 7. This violates "no forward references" unless we enforce it.
+- **`v_0 := 3` does not bind**: the result is `Nothing`, and later `v_0` stays symbolic. The RHS of such an Assign is also left non-canonical (`3 m/s` is not recognised as a Quantity). Text subscripts (`v_{\mathrm{in}}`) do bind. `ce.assign("v_0", value)` works and later `v_0` parses to the symbol `"v_0"`.
+- `freeVariables` omits subscripted symbols (`v_0+1` → `[]`).
+- Plain multi-letter names are products: `abc := 3` becomes a *function definition* `abc(a,b,c)`. `\mathrm{vel} := …` gives symbol `vel`. `\rho` and `\mathrm{rho}` are the same symbol `rho`.
+- A mass symbol `m` and the unit `\mathrm{m}` do not collide (`m := 2 kg; d := 3 m; m d` → `6 kg·m`).
+
+**Implication:** Our replay layer binds eagerly with `ce.assign(name, evaluatedRhs)` after a reference check. This is a thin wrapper, not an engine replacement. See D002.
+
+### F005 — Unit entry is the biggest practical gap: only `\mathrm{…}` or `\text{…}` units parse, and the unit vocabulary is limited
+
+**Question:** How are units entered and recognized?
+
+**Test / experiment:** probes 01, 03, 10, 11, with real keystrokes in MathLive.
+
+**Result:**
+- Parse as units: `\mathrm{kg/m^3}`, `\mathrm{kg/m}^3` (what MathLive re-serialises to), `\text{m/s}^2`, `\mathrm{N\cdot m}`, `\mathrm{km/h}`, `kPa`, `mm`, `in`, `ft`, `atm`, `L`, `h`.
+- Do **not** work: `\mathrm{kg}/\mathrm{m}^3`, `\mathrm{m}\cdot\mathrm{s}^{-2}`, `\mathrm{N}\cdot\mathrm{m}` (Quantity of NaN, or silent product with symbols), `\mathrm{m\,s^{-2}}` (Error), `\frac{\mathrm{m}}{\mathrm{s}^2}` (unitless product with symbols `m`, `s`), `\mu\mathrm{m}`, `^\circ C`, `psi`, `lbf`.
+- Typed keystrokes: `3kg` → `3\operatorname{\mathrm{kg}}` (MathLive auto-wraps recognised multi-letter text) which the engine does **not** read as a unit. `3 m/s^2` → `\frac{3m}{s^2}` with `m`, `s` as plain symbols. Typing `\mathrm`, Enter, `{m}` did not yield a `\mathrm{m}` block (typed braces became literal `\lbrace…\rbrace`); `executeCommand(['insert','\mathrm{kg/m^3}'])` does work, so a unit button looks feasible.
+- `MathfieldElement.getValue('math-json')` is not supported by mathlive 0.111 (console error); `.expression` is undefined. We use `.value` (LaTeX) and parse with our own CE.
+
+**Implication:** Students will not produce parseable units by plain typing. Phase 1 or 2 needs a deliberate unit-entry mechanism (a unit button/palette that inserts `\mathrm{…}`; or a normalising pre-parser that rewrites unit-shaped tokens). This is an open UX/design decision, not a library failure: the representation (Quantity) is fine, the entry path is not. Do not decide it in the abstract; prototype the two options in Phase 1/2.
+
+### F006 — MathLive keystroke behavior for novices
+
+**Question:** Is cursor behaviour through fractions/subscripts acceptable?
+
+**Test / experiment:** Playwright typed real keystrokes into `<math-field>` (probe 10). No humans yet.
+
+**Result:** Cursor stays inside sub/superscripts and fractions until an explicit →: `v_0:=3` → `v_{0\coloneq3}`; `x:=3/4+1` → denominator swallows `4+1` unless → is pressed (with → it gives `\frac34+1`). `/` takes the preceding "run" of characters (`3m/s^2` → `\frac{3m}{s^2}`). `:=` is serialised as `\coloneq` and round-trips into the engine. `*` → `\cdot`. `rho `/`alpha ` + space or `\rho` + Enter yield Greek; `theta` auto-converts. typing `sqrt(4)` yields `\sqrt{\left(4\right)}`. `<=` → `\le`. Multiple fields work, with independent values and input events.
+
+**Implication:** Everything needed is functional. Whether the → requirement is acceptable for novices is exactly the Phase 1 question; it can only be answered with real users. Nothing here argues for a custom editor.
+
+**Open questions:** Mobile/touch; screen readers; the on-screen virtual keyboard (not tried).
+
+### F007 — Numerics, symbolic equivalence
+
+**Question:** Is numerical evaluation and expression comparison usable?
+
+**Test / experiment:** probes 07, 08.
+
+**Result:** `.evaluate()` keeps exact forms (`1/3+1/4` → `7/12`, `√2` stays `Sqrt(2)`); `.N()` gives `1.414213562373095048801689…` (arbitrary-precision decimal object `{num: "…"}`), so both exact and decimal results exist. `a.is(b)` returned true for `x(x+1)` vs `x²+x`, `2x` vs `x+x`, `(x+1)²` vs `x²+2x+1` and false for `x+1` vs `x+2`; `simplify` of `sin²x+cos²x` → `1`. (`isEqual`, `isSame` do not give usable results; `expand` is accessed via `["Expand", …]`.) `sin(30°)` with a `deg` Quantity stays unevaluated.
+
+**Implication:** Basic symbolic equivalence needs no SymPy at this stage. Tested only on a handful of polynomial/trig cases.
+
+### F008 — Reevaluation after upstream edit and serialization
+
+**Question:** Does full replay work, and does the notebook survive serialize/restore?
+
+**Test / experiment:** Notebook as plain JSON `{cells:[{id, source(LaTeX)}]}`; `replay()` makes a fresh engine and walks the cells (probe 05; browser probe 09 with edits and restore).
+
+**Result:** Changing `rho` to `1000 kg/m^3` and replaying gives `p` = 981000 Pa in cells 4 and 5. Serialize → `JSON.parse` → replay gives byte-identical results (also in the browser: 329-byte JSON restored to the same `p`). A fresh engine costs ~9 ms. Replay in the browser on every `input` event was instantaneous for 5 cells. Redefinition (`h := 100 m` then `h := 5 m`) behaves sequentially.
+
+**Implication:** Storing only LaTeX source is sufficient for restoration; the semantic form and results can be derived. Full replay is cheap enough that incremental evaluation is not warranted yet. See D001.
+
+**Open questions:** Whether to persist the MathJSON alongside source (answers an open question in PROJECT.md): not needed for restoration; may be useful for AI snapshots and for guarding against engine-version drift. Stale-engine-version drift not yet tested.
+
+### F009 — Environment/integration notes
+
+**Result:** MathLive must be served over http (fonts load via fetch; file:// fails). Bundled (esbuild, no framework) it is 6.5 MB unminified. MathLive 0.111 and CE 0.148 combine without version problems when LaTeX is the interface. The CE's sub-pieces are not tree-shaken in this bundle (not investigated).
+
+---
+
+### F010 — Mathcad-style `:` entry is supported
+
+**Question:** Can a bare `:` be typed and render as `:=`?
+
+**Test / experiment:** probes 14, 15, 17 (Playwright keystrokes).
+
+**Result:** Yes. Setting `mathfield.inlineShortcuts = {':': '\\coloneq'}` makes typing `x:10` produce `x\coloneq10`, which MathLive renders as `:=` and the engine parses as `Assign`. A `beforeinput` interception also works but is unnecessary. If a student types `:=` anyway the result is `\coloneq=`; the normalizer collapses that. Quirks: `inlineShortcuts` can only be set after the field is mounted in the DOM; replacing the table also removes MathLive's defaults, including `*` → `\cdot`, so `*` must be re-added.
+
+**Implication:** Requirement #1 needs no custom editor.
+
+### F011 — Explicit multiplication and no implied products: supported with a small lexing layer of our own
+
+**Question:** Can multi-letter names be single identifiers, and juxtaposition rejected?
+
+**Test / experiment:** `phase0/normalize.mjs`; probes 13, 16.
+
+**Result:**
+- MathLive stores `abc` as three letter atoms, and the engine reads `ab` as `a·b` (`InvisibleOperator`). So identifiers cannot come from either library as-is.
+- MathLive's built-in word shortcuts are hostile to multi-letter names because they fire mid-word: `second` → `\sec ond`, `in` → `\in`, `min` → `\min`, `log` → `\log_{}`, `pi` also hits `spin` → `s\pi n`, and `kg`/`cm` are auto-wrapped as `\operatorname{…}`. With a minimal shortcut table (`:`, `*`, `sqrt`) all of these stay as typed letters.
+- Our normalizer then does the lexing: a letter-initial run of letters/digits (`kg`, `meter`, `x2`) becomes one `\operatorname{…}` identifier (a single symbol in the engine); known function names (`sin`, `ln`…) and Greek names (`pi`, `rho`) are mapped to `\sin`, `\rho`; identifiers and Greek letters therefore share one namespace (`rho` ≡ `\rho`).
+- Parsing with `{canonical:false}` exposes `InvisibleOperator` nodes. Reporting them gives an `implicit-multiplication` diagnostic for `a b`, `2a`, `2\pi`, while `a\cdot b`, `2\cdot\pi`, `ab` (one identifier) pass. Evaluation still proceeds; the diagnostic is advisory.
+- Not handled: `f(x)` and `2(3+4)` also produce `InvisibleOperator` (function application vs. product is ambiguous); multi-letter subscripts (`x_{ab}`); how `abc` *looks* on screen (it renders as spaced italic letters, not a single upright word; display is an open UX question).
+
+**Implication:** Requirement #2 is feasible, but only by owning the lexing between MathLive and the engine. It also supersedes the `\mathrm{…}` unit entry problems of F005.
+
+### F012 — Units as data objects work, including user-defined units
+
+**Question:** Can unit names be ordinary quantities, so `x := 10*kg` and `cm := 0.01*meter` work?
+
+**Test / experiment:** probe 12, `UNIT_PRELUDE` in `normalize.mjs`, `replay(nb, {mathcad:true})`, probes 16/17.
+
+**Result:** Yes. Binding each unit name as a symbol to `Quantity(1, base)` in the engine (`kg`, `meter`, `second`, `pascal`, …) makes everything above work as plain multiplication: `x := 10*kg` → `10 kg`; `cm := 0.01*meter` → `0.01 m`; `inch := 2.54*cm`; `12*inch` → `0.3048 m`; `rho := 1.2*kg/meter^3`; `p := rho*g*h` → `1177.2 Pa` with dimensions L⁻¹ M T⁻². Dimensions via `UnitDimension` still work on derived quantities, and `d + 3*cm` adds compatibly. Full keystroke path verified in the browser (`rho:1.2*kg/meter^3` … `p:rho*g*h`; editing `h` re-evaluates `p`).
+Consequences observed:
+- User-defined units are stored as a *multiple of the base unit*, so results are shown in base units (`inch` → `0.3048 m`, not `12 inch`). Choosing a display unit needs a separate mechanism (e.g. `UnitConvert` / a "display in" syntax). Float noise appears (`2.54*cm` = `0.025400000000000002 m`).
+- Unit names share the variable namespace. `m := 2*kg` silently shadows the unit `m`; a following `d := 3*m` gave `6 kg`. This is inherent to the design (Mathcad had the same hazard); a "redefines a unit" diagnostic would be cheap.
+- A typo (`metre`) yields an `undefined-symbol` diagnostic, instead of the previous silent mis-parse.
+- Adding incompatible quantities (`d + 3*kg`) is still left unevaluated by the engine with no error (F003); the checker remains our responsibility.
+- The engine's unit table limits the base units that can be bound (F005: no `psi`, `lbf`, °C) but custom units can fill gaps if they are linear (not °C).
+
+**Implication:** Requirement #3 is supported, and it is also simpler than the `\mathrm{…}` route. The unit prelude (names and aliases) becomes a data table to design. Affine units (°C, °F) won't fit the "unit = multiplier" model.
+
+### F013 — Implied multiplication can be a hard syntax error
+
+**Question:** Can implied products be eliminated rather than diagnosed?
+
+**Test / experiment:** probe 19; `findImplicitProducts` over a non-canonical parse (F011), now thrown as an error.
+
+**Result:** `a b`, `2a`, `2\pi`, `2(a+b)`, `(a+b)(a-b)`, `\frac{1}{2}a`, `a(b)` all produce `syntax error: implied multiplication is not allowed…` and the cell is neither evaluated nor bound. `3a := 4` (engine returns an Error node) is reported as `invalid variable name (names cannot start with a digit)`. `ab` is one identifier. Built-in function application (`\sin a`, `\sin(a)`) is unaffected.
+
+**Implication:** Cheap and complete for the current language. When user-defined functions arrive, `f(x)` will need explicit handling (it is also an `InvisibleOperator`). The error text for digit-first tokens is a heuristic and the messages need wording work for students.
+
+### F014 — Prefixed, full-name, SI-valued unit prelude works; `u_meter` cannot be typed literally  *(prefix superseded by F017/D011)*
+
+**Question:** Do prefixed full-name units (`u_meter`) avoid collisions, with SI as the default display?
+
+**Test / experiment:** `UNIT_PRELUDE` in `normalize.mjs` (factor × SI unit), probes 19 and 17.
+
+**Result:**
+- Every prelude unit is stored as a quantity in SI, so all results come out in SI: `36 u.kilometer/u.hour` → `10 m/s`; `2 u.atmosphere` → `202650 Pa`; `2 u.liter` → `0.002 m³`; `12 u.inch` → `0.3048 m` (up to float noise: `0.30479999999999996`). Coherent derived units are simplified by the engine (`kg/(m·s²)` → `Pa`).
+- The old short names (`kg`, `m`) are gone: `10*kg` and `10*m` now give `undefined-symbol` diagnostics, and `u.metre` (typo) likewise. Users can create abbreviations deliberately: `m := u.meter`, `cm := 0.01*m` works.
+- **Conflict found:** typing `u_meter` in MathLive opens a subscript box, which under the new subscript rules is an *index* subscript (`meter` would have to be an integer variable). The same symbol is reachable by the *named-subscript* syntax instead: `u.meter` ≡ `u_{\mathrm{meter}}` ≡ internal symbol `u_meter`, rendered as `u` with an upright `meter` subscript.
+- Kelvin only: `u.kelvin` exists, `T + 10*u.kelvin` works, and there is no Celsius/Fahrenheit (`u.celsius` is undefined).
+- Prelude contents are placeholders: SI base + a few derived and common non-SI units.
+
+**Implication:** Requests (a) full names and (b) prefix are satisfied. The prefix separator had to be the named-subscript dot (D008), not a literal underscore.
+
+### F015 — Two kinds of subscript are implementable
+
+**Question:** Can `x.abs` (label) and `x_j` (integer index) coexist?
+
+**Test / experiment:** `rewriteSubscripts` in `normalize.mjs`; probes 18–22.
+
+**Result:**
+- The engine rejects `.` in symbol names but accepts `_` (`\operatorname{x_2}` → symbol `x_2`; `x_{\mathrm{abs}}` → `x_abs`), so both kinds map to flat symbols: named → `x_abs`; index → `x_<n>`.
+- **Named:** `x.abs`, `x_{\mathrm{abs}}` and `\rho.air`/`\rho_{\mathrm{air}}` define and read back correctly, including with units (`v.max := 3 u.meter/u.second`).
+- **Index:** the subscript expression is evaluated in the notebook so far and must be an integer. With `x_1 := 10`, `x_2 := 20`: `x_j` is an error until `j` is defined; with `j := 2` it gives 20; `x_{j}+x_{j-1}` = 30; `x_2` (literal) is the same symbol. Errors: undefined `j`, `j := 1.5` ("not an integer"), a unit-bearing `n` ("not an integer"), `x_{ab}` with `ab` undefined; the cell is not bound (also for assignments: `y_j := 99` with non-integer `j`). `j := 1; d_j := 3 m; j := 2; d_j := 4 m; d_1+d_2` = 7 m: assignment through an index works and respects sequential re-definition.
+- `x_{j+1}` where `x_3` isn't defined is an `undefined-symbol` diagnostic, not a syntax error.
+- **Editor:** a `.` shortcut with `after: 'letter'` (MathLive) fires only after a letter and leaves decimals alone (`1.5*x` intact), but MathLive **drops `\mathrm` on letters typed into a placeholder** (`x.abs` → `x_{abs}`), which would make a label indistinguishable from an index. Setting or inserting `\mathrm{…}` programmatically survives. Edits in the middle of an existing `\mathrm{…}` keep their style, but typing at its tail escapes it (`x_{\mathrm{abs}z}`). Workable approach (used in the sandbox): keep the raw `x.abs` while typing, rewrite it to `x_{\mathrm{abs}}` when the field loses focus. During editing the field shows `x.abs`; the upright subscript appears on blur/load.
+
+**Implication:** Both subscript kinds are feasible. The in-editor live rendering of named subscripts is not (without custom handling) and is lower priority. Tail-edit escape of `\mathrm` needs a rule (e.g. merge trailing letters into the `\mathrm` group on blur) if it matters.
+
+### F016 — Kelvin-only temperature, SI display default
+
+**Result:** See F014. No affine-unit support was attempted; `u.celsius` is undefined by design.
+
+### F017 — Plain full-name SI units, immutable; `x=` display cells
+
+**Question:** Do plain full-name units (no prefix) work, can they be immutable, and can `x=` show the value of `x`?
+
+**Test / experiment:** probes 19, 23, 24 (Node and real keystrokes in headless Chromium). Supersedes the `u.` prefix of F014; the rest of F014 (SI storage, Kelvin only, abbreviations by the user) stands.
+
+**Result:**
+- Units are now just `meter`, `kilogram`, `second`, `kilometer`, `hour`, `liter`, `atmosphere`, … bound as SI quantities. `meter := 3`, `kilogram := 2*meter` and `pascal := 1` are rejected with `cannot redefine built-in name "…"`; the cell is not bound, and later uses of `meter` still mean one meter. Abbreviations (`m := meter`) and suffixed names (`meter_1 := 4`) are allowed. Immutability is enforced by our replay layer (a set of builtin names), not by the engine, which would let the symbol be reassigned.
+- A cell whose source ends in `=` with nothing after it is a *display* cell (kind `display`); `=` followed by an expression remains a relation (`x=2\cdot meter` → `True`). Any left-hand expression works: `x\cdot x=` → `4\cdot meter^{2}`; `p=` → `1177.2\cdot pascal`; `\rho=` → `1.2\cdot\frac{kilogram}{meter^{3}}`; `36\cdot\frac{kilometer}{hour}=` → `10\cdot\frac{meter}{second}`; `\frac{p}{pascal}=` → `1177.2`; `2+3=` → `5`; `\frac{1}{3}=` stays exact. An undefined LHS gives the usual undefined-symbol diagnostic and no value.
+- Results are rendered in our own unit names. The engine's unit expressions are not directly usable: it leaves `m·m` unmerged, so `unitLatex` merges repeated factors into powers and moves negative exponents into a denominator. Derived units that the engine simplifies come out as `pascal`, `newton`, `joule`. Float noise is shown as is (`3.1927542840705043`), as accepted.
+- **The value is a display decoration, not part of the source.** If the field's real text became `x=2\cdot meter` the cell would turn into a relation. The sandbox therefore keeps the true source in `el.dataset.src`; an unfocused display cell shows `source + value` in the MathLive field, focusing it restores the editable `x=`, `save` serializes only sources (verified: `['x=', 'rho=', 'y=', …]`), and an upstream edit (`x := 5*meter`) updates all displays (`y=` went 4 → 25 `meter^{2}`).
+
+**Implication:** The `=` feature needs a "source vs. displayed" split at the cell level. This must exist in the notebook model (cell source vs. cell display), not be a UI-only hack. Open: should an *assignment* also echo its value; whether display should update live while a different cell is being edited (it does now, because replay runs on every input); display of non-SI preferred units and precision options (later, per owner).
+
+### F018 — Greek letters by Option/Alt+letter work; Greek spellings must be reserved
+
+**Question:** Can Greek letters be entered with Mathcad-style Option/Alt+letter chords without breaking MathLive's own keys?
+
+**Test / experiment:** `phase0/greek-keys.mjs`; probes 25–27 (Playwright `Alt+…` key events in headless Chromium).
+
+**Result:**
+- MathLive exposes `mathfield.keybindings` (140 defaults) and accepts physical-key chords like `alt+[KeyQ]` (layout independent, needed because Option+letter on a Mac reports a composed character such as `å`). Defaults on chords we need: `alt+p` (→ `\pi`, already the same), `alt+d` (`\differentialD`), `shift+alt+d` (`\partial`). They are filtered out. Defaults left in place: `alt+v` (√), `alt+o` (∅), `shift+alt+t` (text mode), `shift+alt+k` (key caption), Alt+arrows/backspace (word movement), `alt+5/9/0` etc.
+- Mapping (Mathcad "Symbol font" phonetic): a α, b β, c χ, d δ, e ε, f φ, g γ, h η, i ι, k κ, l λ, m μ, n ν, p π, q θ, r ρ, s σ, t τ, u υ, w ω, x ξ, y ψ, z ζ; with Shift: Δ Φ Γ Λ Π Θ Σ Υ Ω Ξ Ψ (D F G L P Q S U W X Y). Not bound: j, v, o, and capitals that look Latin (A, B, E, Z, H, I, K, M, N, O, T, X).
+- Verified: each chord inserts the right command; `Alt+a`, `:2*`, `Alt+q` → `\alpha\coloneq2\cdot\theta`; `Alt+r` then `.air` → `\rho.air`; full run (`Alt+r:1.2*kilogram/meter^3`, …, `p:Alt+r*g*h`, `p=`, `Alt+Shift+d:3*meter`, `Alt+Shift+d=`) evaluated and displayed correctly (`p=1177.2\cdot pascal`, `\Delta=3\cdot meter`).
+- **Aliasing leak found:** the engine maps `\rho` and the identifier `rho` to the same symbol, so with typed-word names allowed `rho := 5` silently redefined ρ (`\rho=` displayed 5). Fix: Greek spellings (`rho`, `theta`, `pi`, `lambda`, …) are reserved; using one as a name is a syntax error that names the keystroke (`"rho" is the name of a Greek letter … enter it with Option/Alt+r`). The earlier word→Greek aliasing in the normalizer was removed. `\pi` is the constant π; `pi` is an error.
+
+**Not verified:** actual macOS Option behavior (composed characters, dead keys on Option+e/i/n/u/`), because the headless browser has no Mac keyboard layer. `[Key…]` bindings should sidestep that, but it must be tried on a real Mac keyboard. Also untested: Windows/Linux (Alt+letter can open browser/OS menus; AltGr layouts), non-US layouts, and the virtual keyboard.
+
+**Implication:** Requirement is feasible entirely inside MathLive configuration plus one reserved-names rule. The key table is data (`greek-keys.mjs`) and easy to change.
+
+### F019 — Constants (π, e, i): the engine keeps them symbolic; numeric resolution is available but unused; `e` and `i` are reserved
+
+**Question:** (Owner note, for later) How should `\pi` and `e` resolve to numerical values, e.g. in `x=`?
+
+**Test / experiment:** probe 28 (engine and notebook cells). No design change made.
+
+**Result:**
+- `evaluate()` keeps constants exact: `\pi` → `Pi`, `2\cdot\pi` → `2π`, `e^2` stays symbolic; `\sqrt{2}` stays `\sqrt{2}`. `.N()` gives numerics for all of them with arbitrary precision (`{num: "3.141592653589793238462643"}`, 25 digits; JS double 3.141592653589793). `\sin(\pi)` evaluates to exactly `0` either way.
+- Today a display cell shows the symbolic form: `x := \pi; x=` displays `x=\pi` (see the screenshot), `2\cdot\pi=` → `2\pi`. The same cell becomes numeric when a unit is attached: `\pi\cdot r^2=` with `r = 2 meter` → `12.566370614359172\cdot meter^{2}`. So the display is inconsistent between unit-bearing and plain values.
+- `valueLatex` falls back to the engine's LaTeX for non-numeric results; for `e` this is `\exponentialE` and for `i` `\imaginaryI`, which may not render in MathLive (not checked).
+- **`e` and `i` are reserved by the engine, even as plain letters:** bare `e` parses to `ExponentialE` and bare `i` to the imaginary unit; `e := 3` and `i := 2` fail with `Cannot assign a value to the constant "e"`. Students will want `e` (error, energy, eccentricity) and `i` (index, current), and `i` is the natural index in `x_i`. Our lexer does not currently intercept this.
+
+**Implication:** A policy is needed, not an engine change: (a) when `=` display should force numeric evaluation (probably always, as Mathcad did, with the precision options already deferred), versus exact symbolic display; (b) whether `e` and `i` should remain constants (as bare letters), be freed for student variables with the constants entered some other way (e.g. Alt+e is currently ε; a chord or name such as `euler`), or be handled by the same reserved-name error mechanism as Greek spellings (D013). Option (b) matters soon because of index subscripts.
+
+**Open questions:** Which numeric precision and format the display uses; whether a result like `\sqrt{2}` should show `1.4142…`.
+
+### F020 — Font and style control in MathLive fields
+
+**Question:** Do we control roman vs. italic and other font characteristics (e.g. for units and names)?
+
+**Test / experiment:** probe 30; computed CSS of rendered glyphs in a live `<math-field>`, plus the type definitions (`core-types.d.ts`). (An early run of the probe read the previous case's DOM because MathLive renders asynchronously; the results below are from the corrected run with a wait after each assignment.)
+
+**Result:**
+- Plain letters render italic (`KaTeX_Math`). `\mathrm{…}` and `\operatorname{…}` render upright (`KaTeX_Main`, normal); `\mathit` italic text font; `\mathbf` bold; `\mathsf` sans-serif; `\mathtt` typewriter; `\textcolor{red}{…}` colored (italic kept).
+- `mathfield.applyStyle(style, {range})` works on a range and writes the style into the LaTeX: upright + green on `meter` gave `x\cdot\textcolor{#0a0}{\mathrm{meter}}`. Style is therefore part of the source string if applied this way.
+- Global `letterShapeStyle`: `tex` (default; Latin and lowercase Greek italic, capital Greek upright), `iso` (all italic), `french` (Greek upright, Latin italic), `upright` (everything upright, including `x`).
+- `Style` fields per the type definitions: `color`, `backgroundColor`, `fontSize` (levels 1–10), `variantStyle` (up/bold/italic/bolditalic), `fontShape`, `fontSeries`, `fontFamily` (only `roman`, `monospace`, `sans-serif`), and `variant` (calligraphic, fraktur, double-struck, script, sans-serif, monospace, …). Glyphs come from the bundled KaTeX fonts; arbitrary typefaces were not tried (probably means replacing the font files MathLive loads). The type definitions document only two CSS custom properties (`--hue`, `--first-col-width`); a wider search was not made.
+- Typed letters lose `\mathrm` inside placeholders (F015), so upright names for typed text need a blur-time rewrite or a hook not yet found. Display-only decorations (F017) can emit `\mathrm{…}` at no cost.
+- Not tested: undo behavior, copy/paste, and accessibility for display-time rewrites.
+
+**Implication:** Roman vs. italic, bold, color and size are controllable; typeface choice is limited. Upright units in display output are cheap (emit `\mathrm{meter}` in `valueLatex`). Upright names in typed input (D010) still require a decision: source rewrite vs. display-only.
+
+**Open questions:** Source rewrite vs. display-only styling; whether custom fonts are worth pursuing.
+
+### F021 — How much control we have over stored vs. displayed cell content
+
+**Question:** Can we directly control the relationship between a cell's stored source and what its field shows, including by overriding MathLive defaults?
+
+**Test / experiment:** probe 31 (real keystrokes and DOM inspection) plus the type definitions (`options.d.ts`).
+
+**Result:**
+- **Our own split (used since F017):** the field content is just a string we may set (`mf.value = …`). Setting it is silent (no `input` event); `setValue(v, {silenceNotifications:false})` fires one. Any LaTeX MathLive can render is allowed. Costs we own: focus/blur swapping, and the items below.
+- **`macros` (native, static):** with `macros = {meter: '\\mathrm{meter}'}`, `.value` stays `x\cdot\meter` while the field renders `meter` upright (glyph style `normal`), and `getValue('latex-expanded')` returns `x\cdot\mathrm{meter}`. So MathLive itself can keep one string in storage and show another, but only by fixed LaTeX substitution; it cannot depend on evaluation results.
+- **`onExport(from, latex, range)` hook:** in this test it did **not** change `.value`, `getValue('latex')` or `getValue('latex-expanded')` (a rewrite of `\cdot` to `*` had no effect). It is probably for clipboard/export paths; not verified, so do not rely on it to filter stored content.
+- **Typing-time control:** `inlineShortcuts`, `keybindings` and a capturing `beforeinput` listener can replace what a keystroke inserts with arbitrary LaTeX (typing `#` inserted `\mathrm{PLACEHOLDER}`), but the cursor lands inside the inserted group (the next typed letter went inside it). `onInlineShortcut` and `onInsertStyle` hooks also exist; not tried.
+- **Rough edges of the swap (unresolved):** a programmatic content swap is a normal undo step: after typing `abc` and swapping in `abc=123`, Cmd+Z reverted to `abc`. Selecting and reading a decorated field returns the decorated LaTeX (`x=2\cdot meter`), not the source, so copy/paste from an unfocused cell would copy the display.
+- **Not controllable by us:** MathLive's internal cursor navigation, how it groups atoms (fraction capture), and the layout/rendering engine; only interception of input and substitution of content.
+
+**Implication:** The relationship between stored and displayed content is ours to define. Anything computed (values after `=`) must be our own swap; static styling (upright units/names) could use MathLive macros or our display formatter. The model should treat the cell source as the single truth and the field as a view of it, with the view function owning undo and clipboard behavior. Undo and copy need a policy before Phase 1.
+
+### F022 — Mathcad-style display-unit request (`x=<unit>`) is computable; the open parts are syntax and unit-vs-variable detection
+
+**Question:** Can we emulate Mathcad, where `x=` shows the SI value and the user can then enter a unit on the right-hand side to see the value in that unit, with unmatched units still displayed ("leftovers")?
+
+**Test / experiment:** probe 32 (not integrated into `replay.mjs`). Algorithm: evaluate the left side `Q` and the requested unit expression `U` (both engine quantities), compute `Q / U`; if the result is a plain number it is the magnitude to show with `U`; if it is still a quantity, its magnitude is shown and its remaining unit is the leftover, appended after `U`.
+
+**Result:**
+- Works for compatible units: `p` (1177.2 Pa) with `kilopascal` → `1.1772·kilopascal`; `bar` → `0.011772`; `atmosphere` → `0.0116180606958`; `pascal` and `kilogram/(meter*second^2)` give 1177.2; `v` (10 m/s) with `kilometer/hour` → `36`; `L` (3 m) with `millimeter` → `3000`, `inch` → `118.11023622`, `foot` → `9.84251968504`; `d` (12 inch) with `centimeter` → `30.48`; `E` (5 J) with `watt*hour` → `0.00138888888889`; `F` (1000 N) with `kilogram*meter/second^2` → `1000`.
+- Incompatible or partial units reproduce the leftover behavior: `L=second` → `3·second·\frac{meter}{second}`; `F=kilogram` → `1000·kilogram·\frac{newton}{kilogram}`; `v=hour` → `0.00277777777778·hour·\frac{meter}{second^{2}}`; `v=kilometer` → `0.01·kilometer·\frac{1}{second}`.
+- A bug in the unit formatter (a factor that cancels to `1` crashed it) was fixed in `unitLatex`.
+- Magnitudes in the probe were rounded to 12 significant digits for readability; raw engine output has float noise (accepted for now).
+- A strict "unit expression" test (only products, quotients and integer powers of built-in unit names; no numbers, no `+`) separates `kilometer/hour` from `2*meter`, `meter+1`, `x`, `3`. A first, looser test (any expression containing only unit names) wrongly accepted `2*meter` and `meter+1`.
+- Gaps seen: `kilowatt` is not in the placeholder unit table (probe case returned NaN until replaced by `watt*hour`).
+
+**Implication:** The arithmetic is deterministic and straightforward. The hard parts are product decisions, not computation: (1) where the requested unit lives — natural candidate: it is part of the cell source (`x=kilometer`), shown after blur as `x=0.5·kilometer`, so it is stored, serialized and re-evaluated like any other source; (2) how to tell a unit request from a relation: built-in unit names are easy; **user-defined units (`cm := 0.01*meter`) cannot be distinguished from ordinary quantity variables (`h := 100*meter`)**, so either any quantity-valued name is accepted as a unit (`x=h` then means "x in multiples of h", which clashes with comparing x and h) or user units need an explicit declaration; (3) whether to show a placeholder cue after `=`, as Mathcad did; (4) the leftover rendering when units mismatch (kept separate here, not cancelled).
+
+**Open questions:** items (1)–(4) above; whether this mechanism is the "display-unit override" promised in D006.
+
+**Correction (owner, 2026-10-12):** point (2) is framed wrongly. A unit is a coefficient times a base quantity, so a unit is indistinguishable from any dimensioned variable, by design; there is nothing to detect. Any quantity can be the display unit. The real question is syntactic (how a display request differs from a comparison); see `TODO.md`.
+
+### F023 — Plain `=` as evaluate/display and a bold `=` (Ctrl+=) as comparison work
+
+**Question:** Can `=` be Mathcad-like (evaluate/display, with an optional unit on the right) while comparison gets its own keystroke and a visibly distinct bold glyph?
+
+**Test / experiment:** probes 33–35 (rendering, keybinding, replay semantics, and real keystrokes in the sandbox). Follows F017 and F022 and the owner's choice of syntax (D015).
+
+**Result:**
+- **Glyph:** `\mathbf{=}`, `\boldsymbol{=}` and `\mathrel{\mathbf{=}}` render at font weight 700 with normal relation spacing (5.8 px each side, same as `=`). `\pmb{=}` is not supported by MathLive (shown as an error with broken spacing).
+- **Keystroke:** a keybinding `ctrl+[Equal]` inserting `\mathrel{\mathbf{=}}` works (physical key, so layout independent). MathLive re-serializes it as `\mathrel{\bm{=}}`. Plain `=` is unchanged. Cmd+`=` (zoom) was not touched. Ctrl+`=` on a real Mac keyboard has not been tested.
+- **Semantics (replay, mathcad mode):** the three bold spellings are converted to a private marker and then to the engine's `Equal`: `L ≡ 3 meter` → `True`, `L ≡ 4 meter` → `False`. Plain `=`: empty right side → display of the value (F017); a right side → display in units of that quantity (F022): `p=kilopascal` → `1.1772\cdot kilopascal`, `L=cm` → `300\cdot cm`, `L=h` (h = 100 meter) → `0.03\cdot h`, `v=kilometer` → `0.01\cdot kilometer\cdot\frac{1}{second}` (leftover), `L=second` → `3\cdot second\cdot\frac{meter}{second}`. Undefined names on either side give the usual diagnostic and no display. Cells with two plain `=` or with both `:=` and `=` are syntax errors that point to the bold `=`.
+- **Consequence:** `F=m\cdot a` with plain `=` is now a display request: it shows `1\cdot m\cdot a` (F divided by m·a), not a relation. The equation reading needs the bold `=` (`F ≡ m·a` gives `True`). This is the cost anticipated for the dimensional-analysis exercises.
+- **Display plumbing:** replay now returns `displayLatex` (the full text the field should show after blur); the sandbox uses it. In a request cell the source after the `=` is the unit text, which is kept in the display in the student's own words (`300\cdot cm`).
+- **Still unverified/open:** a comparison of incompatible dimensions (`L ≡ 3 second`) stays an unevaluated `Equal` with only the generic diagnostic (F003). Float noise remains (`0.011772000000000001`). In the screenshot, bold vs plain `=` is visible but subtle at default size. `x ≡ 1 ≡ 2` (chained) returns `False` with an undefined-symbol note and is not handled.
+
+**Implication:** Requirement is feasible within MathLive configuration and our replay layer. Equation-style cells in exercises must use the bold `=`, or "contextual interpretation of `=`" (mentioned in PROJECT.md) needs to be revisited.
+
+### F024 — Why `p=psi` did not display: reserved names, not a missing unit mechanism
+
+**Question:** An owner attempt to show pressure in psi (`lb := kilogram/2.2`, `ft := meter/3.28`, `psi := 14.7·lb/ft²`, `p=psi`) did not display. Is a "unit" mechanism missing?
+
+**Test / experiment:** probes 36–39; a scan of 18,331 short names (probe 38).
+
+**Result:** No mechanism is missing: D015 already lets any quantity be the display unit, and `p=PSI` with `PSI := 6894.757·pascal` shows `p=0.1707384321158817·PSI`. Three separate problems hid it:
+- **`psi` is a reserved Greek spelling (D013)**, so `psi := …` and `p=psi` were syntax errors. The error text appeared only in the side panel.
+- **`lb` is a function name in the engine**: `\operatorname{lb}` is read as `Log` base 2, so `lb := …` was parsed as `Log(…, 2)` and surfaced as the misleading "implied multiplication" error. The scan found 75 of 18,331 short names (2–3 letters plus a list of common words) that the engine does not accept as plain variable names. Beyond the Greek spellings and function names already handled (`sin`, `cos`, `ln`, `max`, …), they are: `abs and arg cdf cov cth deg det dim erf gcd hom hsl hsv ker lb lcm lg li mod not or pdf rank rgb sgn tr var`. `lb` (pound), `deg` (degree) and `psi` are real unit abbreviations students will try to define.
+- **`lb := kilogram/2.2` is a mass.** `lb/ft²` is then mass per area (kg/m²), not a pressure, so even with legal names the request leaves a leftover (`16.376…·PSI·pascal·meter²/kilogram`) instead of converting. A pressure unit needs a force: with `pound := 0.45359237·kilogram`, `poundf := pound·9.80665·meter/second²` and `PSI := poundf/inch²` (a psi is per square *inch*), `p=PSI` shows `0.1707…·PSI` and `14.7·PSI=atmosphere` shows `1.00028…·atmosphere`.
+- **Fix made:** assigning to an engine-reserved name now gives a clear error (`"lb" is a built-in function or word of the math engine and cannot be a variable name`). The reserved list is the constant `ENGINE_RESERVED` in `normalize.mjs`. Only assignment targets are checked; uses of such names in expressions (for example `abs(x)`) are not blocked because some of them work as functions.
+
+**Implication:** Reserved-name collisions are a finite, enumerable set, but they hit unit abbreviations (`psi`, `lb`, `deg`) that students and instructors expect to use. Options for the unit table (Phase 2): define the common ones as built-in units (`poundf`, `psi`, `degree`), or free the names. Pound-force vs. pound-mass confusion is a genuine teaching point, and the notebook's leftover display already exposes it.
+
+**Open questions:** Which common non-SI units to provide built-in; how to surface error text so it is visible next to the cell instead of only in the side panel (UI work).
+
+### F025 — Backslash-only Greek: plain spellings become ordinary names, kept distinct from the letters
+
+**Question:** If Greek letters require a backslash (entered by Alt+letter or `\psi`), can `psi`, `rho`, `pi` be ordinary identifiers, and can `\psi` and `psi` coexist?
+
+**Test / experiment:** probes 40–44, including real keystrokes in the sandbox.
+
+**Result:**
+- The engine aliases `\psi` and the name `psi` (F018), and it rejects non-ASCII symbol names (`\operatorname{ψ}` is read as a string; a raw `ψ` is converted to `psi`). Workaround: each Greek command gets a distinct ASCII internal name with a trailing double underscore (`\psi` → `psi__`, `\rho_{\mathrm{air}}` → `rho___air`). Students cannot type underscores in a name (`_` opens a subscript), so the internal names cannot collide with typed identifiers. `\pi` is left alone and remains the constant π.
+- Of 40 Greek spellings tested as plain identifiers only `Pi` fails (it is the engine's constant, like `e` and `i`); `pi` (lowercase word) works as an ordinary name. `Pi` was added to `ENGINE_RESERVED`.
+- A first version of the subscript rewrite gave the *word* `rho.air` the Greek internal name as well (aliasing `\rho.air` with `rho.air`, and `\theta_1` with `theta_1`); fixed by checking for the backslash. Now `\rho.air := 1.2` and `rho.air := 7` are separate, as are `\theta_1` and `theta_1`.
+- Browser run: `psi := poundf/inch^2` with `pound := 0.45359237·kilogram`, `poundf := pound·9.80665·meter/second^2` and `p=psi` shows `p=0.1707384248560023·psi`. Alt+y then `:3` defines the Greek `ψ` separately, `psi ≡ ψ` is a comparison of a pressure with 3 (unevaluated, F003), `ψ=` shows 3 and `psi=` still shows 6894.757…·pascal. On screen, the word `psi` and the Greek ψ render differently.
+- Diagnostics currently show the internal name (`psi__`) when a Greek variable is undefined; mapping it back to the letter is cosmetic work not done.
+- `lb` (and the other engine words, F024) remain reserved: pound-mass cannot be named `lb` without a renaming layer.
+
+**Implication:** The backslash rule is cheap and removes a family of confusing errors. It supersedes the reserved-spelling part of D013 (the Alt chords stay). Names are case-sensitive: `PSI` and `psi` are different names, so no technical complication arises from capitalization; `psi` is the conventional unit spelling.
+
+## Phase 0 exit assessment
+
+*(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
+
+**Is MathLive + Compute Engine sufficient for Phase 1?** Yes. Phase 1 (scalars, arithmetic, powers, functions, sequential evaluation, save/load) works today, subject to D001–D003 wrappers. For Phase 2, the engine provides Quantity/units/dimension vectors, but dimension *checking*, unit entry and a wider unit table (psi, lbf, °C) need work; SymPy/Pint is **not** demonstrated to be needed yet. Reassess at Phase 2 with the F003/F005 gaps as the concrete test list.
