@@ -58,4 +58,4 @@ Raised 2026-11-30; the default is decided by D020 (evidence F027, F028). Remaini
 
 Raised 2026-11-30; evidence in `FINDINGS.md` F030 (and F021).
 
-- (Resolved 2026-11-30 by D021 / F031, on trial: results are shown in a read-only view, never in the editable field.) Remaining: the owner's hands-on trial of the new sandbox behavior.
+- (Resolved 2026-11-30 by D021 / F031: results are shown in a read-only view, never in the editable field; confirmed by the owner's trial.)

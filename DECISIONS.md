@@ -412,7 +412,7 @@ Exercises need a different precision, or teaching significant figures calls for 
 
 ---
 
-### D021 — Results are shown in a read-only view, never written into the editable field (decided, on trial; refines D012)
+### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
 The editable field of a cell only ever contains the cell's source. The value after `=` is rendered in a separate read-only element. While a display cell is not being edited, that view stands in for the field; focusing the cell (click, Tab, or arriving from another cell) shows the editable source. No code path writes a computed result into the editable field.
@@ -421,7 +421,7 @@ The editable field of a cell only ever contains the cell's source. The value aft
 F030: writing results into the field let an ordinary Cmd+Z put the result into the stored source, which silently changed the cell's meaning (`2·3=` became a display-unit request `2·3=6`) and was saved. Keeping results out of the field also fixes copying an unfocused cell (F021).
 
 **Evidence / context:**  
-F030, F031; probe 50. Implemented in `phase0/sandbox/main.js` and `index.html` (an `.edit` and a read-only `.view` math-field per cell). Owner's choice (option 1 in the discussion); being tried in the sandbox.
+F030, F031; probe 50. Implemented in `phase0/sandbox/main.js` and `index.html` (an `.edit` and a read-only `.view` math-field per cell). Owner's choice; confirmed by the owner's hands-on trial in Chrome (2026-11-30).
 
 **Alternatives considered:**  
 - Keep the in-field swap and strip it from MathLive's undo history and input events: depends on MathLive internals we do not control (F021).
