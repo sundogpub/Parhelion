@@ -98,7 +98,7 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 
 | Situation | Example | Reported | Kind |
 |---|---|---|---|
-| Implied multiplication | `2a`, `a(b)` | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
+| Implied multiplication | `2a`, `2(a+b)`, `a(b)` (until functions exist; then "a is not a function", section 9) | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
 | Name starts with a digit | `3a:4` | invalid variable name (names cannot start with a digit) | error |
 | Redefining a built-in | `meter:3` | cannot redefine built-in name "meter" | error |
 | Defining an engine word | `lb:2` | "lb" is a built-in function or word of the math engine and cannot be a variable name | error |
@@ -143,10 +143,11 @@ f(x):x^2        defines f
 f(2)=           displays 4
 ```
 
-This is the one place where a name followed by parentheses is not multiplication, so it needs explicit rules. A starting proposal, to be tested before it becomes a decision:
+Because implied multiplication is never allowed (D007), a name directly followed by `(` has no other possible meaning: it is **always** function syntax (owner, 2026-11-30). The parser can decide this from the syntax alone, without knowing what the name is bound to. A starting proposal, to be tested before it becomes a decision:
 
 - **Definition:** `name(p1, p2, …) := expression`. The parameters are local to the definition; they need not be defined earlier, and they hide any earlier name with the same spelling inside the body.
-- **Application:** `name(arguments)` is a call only if `name` was defined as a function in an earlier cell. Otherwise `name(…)` stays an implied-multiplication error, so `a(b)` keeps its current meaning.
+- **Application:** `name(arguments)` is always a call. If `name` is not a function defined in an earlier cell (or a built-in function), the error is "name is not a function", with a hint for students who meant a product: `a(b)` → "a is not a function. For a product, use a*(b)". This also applies to units: `meter(2)` is an error.
+- **Implied multiplication stays an error** where no name precedes the parenthesis: `2(a+b)`, `(a+b)(a-b)`, `2a`.
 - **Other names in the body** follow the top-to-bottom rule: they must be defined above the function's definition.
 - **Units** pass through: `KE(m, v) := m*v^2/2` works with quantities.
 
