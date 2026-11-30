@@ -2,6 +2,7 @@
 import { MathfieldElement } from 'mathlive';
 import type { Cell } from '../notebook/model.ts';
 import type { CellResult } from '../eval/evaluate.ts';
+import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
 
 export type MoveDirection = 'upward' | 'downward' | 'forward' | 'backward';
 export interface CellHandlers {
@@ -44,6 +45,9 @@ export class CellView {
     // MathLive sets a field up asynchronously; focusing before 'mount' does nothing, so it is deferred.
     this.edit.addEventListener('mount', () => {
       this.mounted = true;
+      // Shortcuts and bindings can only be set once the field is mounted (F010).
+      this.edit.inlineShortcuts = { ...INLINE_SHORTCUTS };
+      this.edit.keybindings = keybindingsFor(this.edit.keybindings);
       if (this.pendingFocus) this.focus(this.pendingFocus);
     });
     this.edit.addEventListener('input', () => handlers.onInput(this.id, this.edit.value));

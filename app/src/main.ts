@@ -8,6 +8,8 @@ MathfieldElement.soundsDirectory = null;
 const nextId = (): string => crypto.randomUUID();
 const app = new NotebookApp(document.getElementById('cells') as HTMLElement, { nextId });
 
+document.getElementById('add-cell')?.addEventListener('click', () => app.appendCell());
+
 // For end-to-end tests only.
 Object.assign(window, {
   __notebook: () => app.notebook,

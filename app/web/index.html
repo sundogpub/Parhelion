@@ -24,11 +24,17 @@
   .message { font-size: .85rem; min-height: 0; padding: 0 .6rem; }
   .message.error { color: var(--error); }
   .message.diagnostic { color: var(--warn); }
+  #add-cell { margin: .5rem 0; padding: .25rem .7rem; border: 1px dashed var(--line); border-radius: 6px;
+    background: none; color: var(--muted); font: inherit; cursor: pointer; }
+  #add-cell:hover { color: var(--ink); border-color: var(--muted); }
 </style>
 </head>
 <body>
 <header><h1>Notebook</h1></header>
-<main><div id="cells"></div></main>
+<main>
+  <div id="cells"></div>
+  <button id="add-cell" type="button" title="Add a cell at the end">+ cell</button>
+</main>
 <script type="module" src="dist/app.js"></script>
 </body>
 </html>

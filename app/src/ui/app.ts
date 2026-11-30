@@ -1,5 +1,5 @@
 // The notebook UI: renders the model as cell views and re-evaluates the whole notebook on every change.
-import { newNotebook, updateCell, type IdFactory, type Notebook } from '../notebook/model.ts';
+import { newNotebook, updateCell, insertCellAfter, deleteCell, type IdFactory, type Notebook } from '../notebook/model.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 
@@ -30,6 +30,36 @@ export class NotebookApp {
     this.render();
   }
 
+  // Append an empty cell at the end and focus it.
+  appendCell(): void {
+    this.insertAfter(this.nb.cells[this.nb.cells.length - 1].id);
+  }
+
+  private insertAfter(afterId: string): void {
+    const { notebook, id } = insertCellAfter(this.nb, afterId, this.opts.nextId);
+    this.nb = notebook;
+    const view = new CellView({ id, source: '' }, this.handlers);
+    this.views.set(id, view);
+    this.views.get(afterId)?.root.after(view.root);
+    this.evaluate();
+    view.focus('end');
+  }
+
+  private remove(id: string): void {
+    const { notebook, focusId } = deleteCell(this.nb, id, this.opts.nextId);
+    this.nb = notebook;
+    this.views.get(id)?.root.remove();
+    this.views.delete(id);
+    this.evaluate();
+    this.views.get(focusId)?.focus('end');
+  }
+
+  private neighbour(id: string, step: -1 | 1): CellView | undefined {
+    const i = this.nb.cells.findIndex((c) => c.id === id) + step;
+    const cell = this.nb.cells[i];
+    return cell ? this.views.get(cell.id) : undefined;
+  }
+
   private render(): void {
     this.host.replaceChildren();
     this.views.clear();
@@ -50,7 +80,24 @@ export class NotebookApp {
     this.evaluate();
   }
 
-  private onKey(_id: string, _e: KeyboardEvent): void {}
+  // Enter: new cell below. Backspace in an empty cell: delete it (never the only cell).
+  private onKey(id: string, e: KeyboardEvent): void {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.insertAfter(id);
+    } else if (e.key === 'Backspace' && !e.shiftKey && this.nb.cells.length > 1
+               && this.nb.cells.find((c) => c.id === id)?.source === '') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.remove(id);
+    }
+  }
 
-  private onMoveOut(_id: string, _direction: MoveDirection): void {}
+  // An arrow (or Tab) at the edge of a field moves to the neighbouring cell.
+  private onMoveOut(id: string, direction: MoveDirection): void {
+    const back = direction === 'upward' || direction === 'backward';
+    this.neighbour(id, back ? -1 : 1)?.focus(back ? 'end' : 'start');
+  }
 }
