@@ -98,7 +98,7 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 
 | Situation | Example | Reported | Kind |
 |---|---|---|---|
-| Implied multiplication | `2a`, `2(a+b)`, `a(b)` (until functions exist; then "a is not a function", section 9) | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
+| Implied multiplication | `2a`, `2(a+b)` | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
 | Name starts with a digit | `3a:4` | invalid variable name (names cannot start with a digit) | error |
 | Redefining a built-in | `meter:3` | cannot redefine built-in name "meter" | error |
 | Defining an engine word | `lb:2` | "lb" is a built-in function or word of the math engine and cannot be a variable name | error |
@@ -106,6 +106,9 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | `:=` and `=` together | `x:3=` | ":=" and "=" cannot be combined in one cell | error |
 | Index uses an undefined name | `x_j` | subscript uses undefined variable j | error |
 | Index is not an integer | `x_j`, j = 1.5 | subscript "j" is not an integer | error |
+| Function notation | `a(b)` | a(…) is function notation, and user-defined functions are not supported yet. For a product, use a*(…) | error |
+| Unsupported construct | a pasted matrix | matrices are not supported yet (also integrals, sums, products, limits) | error |
+| Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
 | Invalid operation on quantities | `meter+second` | quantity-op-unevaluated (Phase 0 heuristic) | diagnostic |
