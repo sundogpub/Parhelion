@@ -111,7 +111,8 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
-| Invalid operation on quantities | `meter+second` | quantity-op-unevaluated (Phase 0 heuristic) | diagnostic |
+| Result is not a finite number | `meter+second=`, `\frac{0}{0}=`, `\frac{1}{0}\cdot meter=` | not-a-number (a real dimension check is Phase 2) | diagnostic |
+| Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=` | y is not defined: its latest definition has an error | diagnostic |
 | Comparison cannot be decided | `L` bold= `3*second` | comparison-undecided | diagnostic |
 
 Message wording is Phase 0 text and needs rewriting for students. Errors must be shown on the cell itself, not only in a side panel (TODO).

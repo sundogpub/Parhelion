@@ -11,6 +11,7 @@ export interface ParsedCell {
   target?: string;     // definition: engine symbol of the left side
   lhs?: unknown;       // MathJSON (canonical) of the left side / whole expression
   rhs?: unknown;       // MathJSON of the right side (definition value, display unit, compared expression)
+  names: string[];     // engine symbols used, from the unsimplified parse (so x/x still uses x)
   lhsLatex?: string;   // display-in-units: the LaTeX left of '='
   rhsLatex?: string;   // display-in-units: the LaTeX right of '=' (the requested unit)
 }
@@ -44,18 +45,35 @@ function rejectFunctionSyntax(tokens: Token[]): void {
   });
 }
 
-function containsInvisibleOperator(json: unknown): boolean {
+// Engine symbols that are constants or special values, not names a student defines.
+const NOT_NAMES = new Set(['Pi', 'ExponentialE', 'ImaginaryUnit', 'PositiveInfinity', 'NegativeInfinity',
+  'ComplexInfinity', 'NaN', 'True', 'False', 'Nothing', 'Half', 'Indeterminate', 'Undefined']);
+
+// Symbols used in a MathJSON expression (function heads excluded), sorted.
+export function symbolsOf(json: unknown, into: string[] = []): string[] {
+  const out = new Set(into);
+  const walk = (j: unknown): void => {
+    if (typeof j === 'string' && !j.startsWith("'") && !NOT_NAMES.has(j)) out.add(j);
+    else if (Array.isArray(j)) j.slice(1).forEach(walk);
+  };
+  walk(json);
+  return [...out].sort();
+}
+
+export function containsInvisibleOperator(json: unknown): boolean {
   return Array.isArray(json) && (json[0] === 'InvisibleOperator' || json.slice(1).some(containsInvisibleOperator));
 }
 
-function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator): unknown {
+interface Side { json: unknown; raw: unknown }
+
+function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator): Side {
   if (tokens.length === 0) throw new CellError('unparseable');
   const latex = resolveNames(tokens, evalIndex);
   const raw = ce.parse(latex, { form: 'raw' }); // not canonicalized: implied products are still visible
   if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
   const expr = ce.parse(latex);
   if (!raw.isValid || !expr.isValid) throw new CellError('unparseable');
-  return expr.json;
+  return { json: expr.json, raw: raw.json };
 }
 
 function definitionTarget(tokens: Token[], evalIndex: IndexEvaluator, builtins: ReadonlySet<string>): string {
@@ -72,7 +90,7 @@ function definitionTarget(tokens: Token[], evalIndex: IndexEvaluator, builtins: 
 export function parseCell(source: string, ce: ComputeEngine, evalIndex: IndexEvaluator,
                           builtins: ReadonlySet<string>): ParsedCell {
   const tokens = lex(source);
-  if (tokens.length === 0) return { kind: 'empty' };
+  if (tokens.length === 0) return { kind: 'empty', names: [] };
   rejectUnsupported(tokens);
 
   const relations = tokens.flatMap((tok, i) =>
@@ -82,21 +100,20 @@ export function parseCell(source: string, ce: ComputeEngine, evalIndex: IndexEva
   if (relations.length > 1) throw new CellError('multiple-equals');
   rejectFunctionSyntax(tokens);
 
-  if (relations.length === 0) return { kind: 'expression', lhs: parseSide(tokens, ce, evalIndex) };
+  if (relations.length === 0) { const s = parseSide(tokens, ce, evalIndex); return { kind: 'expression', lhs: s.json, names: symbolsOf(s.raw) }; }
   const r = relations[0];
   const left = tokens.slice(0, r);
   const right = tokens.slice(r + 1);
   const op = tokens[r];
   if (op.t === 'define') {
     const target = definitionTarget(left, evalIndex, builtins);
-    return { kind: 'definition', target, rhs: parseSide(right, ce, evalIndex) };
+    const s = parseSide(right, ce, evalIndex);
+    return { kind: 'definition', target, rhs: s.json, names: symbolsOf(s.raw) };
   }
-  if (op.t === 'compare')
-    return { kind: 'comparison', lhs: parseSide(left, ce, evalIndex), rhs: parseSide(right, ce, evalIndex) };
-  if (right.length === 0) return { kind: 'display', lhs: parseSide(left, ce, evalIndex) };
-  return {
-    kind: 'display-in-units',
-    lhs: parseSide(left, ce, evalIndex), rhs: parseSide(right, ce, evalIndex),
-    lhsLatex: print(left), rhsLatex: print(right),
-  };
+  const l = parseSide(left, ce, evalIndex);
+  if (op.t === 'char' && right.length === 0) return { kind: 'display', lhs: l.json, names: symbolsOf(l.raw) };
+  const r2 = parseSide(right, ce, evalIndex);
+  const names = symbolsOf(r2.raw, symbolsOf(l.raw));
+  if (op.t === 'compare') return { kind: 'comparison', lhs: l.json, rhs: r2.json, names };
+  return { kind: 'display-in-units', lhs: l.json, rhs: r2.json, lhsLatex: print(left), rhsLatex: print(right), names };
 }

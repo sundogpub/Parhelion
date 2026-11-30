@@ -2,8 +2,8 @@
 // ourselves (D002) and building the text each cell displays (D012, D015, D019, D020, D022).
 import { isFunction, type ComputeEngine, type BoxedExpression } from '@cortex-js/compute-engine';
 import { lex } from '../lang/lexer.ts';
-import { resolveNames, displayName, type IndexEvaluator } from '../lang/names.ts';
-import { parseCell, type CellKind } from '../lang/cell.ts';
+import { resolveNames, internalName, displayName, type IndexEvaluator } from '../lang/names.ts';
+import { parseCell, symbolsOf, containsInvisibleOperator, type CellKind } from '../lang/cell.ts';
 import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
@@ -24,19 +24,11 @@ export interface CellResult {
   value?: unknown;         // exact MathJSON value (definitions, displays)
 }
 
-// Engine symbols that are constants or special values, not names a student defines.
-const NOT_NAMES = new Set(['Pi', 'ExponentialE', 'ImaginaryUnit', 'PositiveInfinity', 'NegativeInfinity',
-  'ComplexInfinity', 'NaN', 'True', 'False', 'Nothing', 'Half']);
-
-// Symbols used in a MathJSON expression (function heads excluded).
-function symbolsOf(json: unknown, out = new Set<string>()): Set<string> {
-  if (typeof json === 'string' && !json.startsWith("'") && !NOT_NAMES.has(json)) out.add(json);
-  else if (Array.isArray(json)) json.slice(1).forEach((a) => symbolsOf(a, out));
-  return out;
-}
-
 const diag = {
-  undefinedSymbol: (s: string): Diagnostic => ({ code: 'undefined-symbol', symbol: s, message: `${s} is not defined` }),
+  undefinedSymbol: (s: string, broken: boolean): Diagnostic => ({
+    code: 'undefined-symbol', symbol: s,
+    message: broken ? `${s} is not defined: its latest definition has an error` : `${s} is not defined`,
+  }),
   notBound: (s: string): Diagnostic =>
     ({ code: 'not-bound', symbol: s, message: `${s} was not defined because this cell uses undefined names` }),
   undecided: (): Diagnostic => ({ code: 'comparison-undecided', message: 'this comparison cannot be decided' }),
@@ -54,15 +46,38 @@ function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string
   return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}`;
 }
 
+// Names known so far: those with a value, and those whose latest definition failed (so that later
+// uses are flagged instead of silently using an older value).
+interface Scope { defined: Set<string>; broken: Set<string>; builtins: ReadonlySet<string> }
+
+function markBroken(scope: Scope, target: string | null): void {
+  if (target === null || scope.builtins.has(target)) return;
+  scope.defined.delete(target);
+  scope.broken.add(target);
+}
+
+// The definition target of a cell that failed to parse, if its left side is still a name.
+function targetOf(source: string, evalIndex: IndexEvaluator): string | null {
+  try {
+    const tokens = lex(source);
+    const d = tokens.findIndex((t) => t.t === 'define');
+    return d > 0 ? internalName(tokens.slice(0, d), evalIndex) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function evaluateNotebook(cells: CellSource[]): CellResult[] {
   const { ce, builtins } = createEngine();
-  const defined = new Set<string>(builtins); // engine symbols with a value so far
+  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins };
 
   const evalIndex: IndexEvaluator = (inner) => {
-    const expr = ce.parse(resolveNames(lex(inner), evalIndex));
-    const missing = [...symbolsOf(expr.json)].filter((s) => !defined.has(s));
+    const latex = resolveNames(lex(inner), evalIndex);
+    const raw = ce.parse(latex, { form: 'raw' });
+    if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
+    const missing = symbolsOf(raw.json).filter((s) => !scope.defined.has(s));
     if (missing.length) throw new CellError('subscript-undefined', missing.map(displayName).join(', '));
-    const v = expr.evaluate().N().re;
+    const v = ce.parse(latex).evaluate().N().re;
     if (!Number.isInteger(v)) throw new CellError('subscript-not-integer', inner);
     return v;
   };
@@ -70,37 +85,40 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
   return cells.map((cell) => {
     const out: CellResult = { id: cell.id, kind: 'invalid', diagnostics: [], defines: [], references: [] };
     try {
-      evaluateCell(cell, out, ce, builtins, defined, evalIndex);
+      evaluateCell(cell, out, ce, scope, evalIndex);
     } catch (e) {
-      out.kind = 'invalid';
-      out.defines = [];
       const err = e instanceof CellError ? e : new CellError('unparseable');
-      out.error = { code: err.code, message: err.message };
+      Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
+      markBroken(scope, targetOf(cell.source, evalIndex));
     }
     return out;
   });
 }
 
-function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, builtins: ReadonlySet<string>,
-                      defined: Set<string>, evalIndex: IndexEvaluator): void {
-  const p = parseCell(cell.source, ce, evalIndex, builtins);
+function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scope: Scope,
+                      evalIndex: IndexEvaluator): void {
+  const p = parseCell(cell.source, ce, evalIndex, scope.builtins);
   out.kind = p.kind;
   if (p.kind === 'empty') return;
 
-  const used = p.kind === 'definition' ? symbolsOf(p.rhs) : symbolsOf(p.rhs, symbolsOf(p.lhs));
-  out.references = [...used].map(displayName).sort();
-  const missing = [...used].filter((s) => !defined.has(s));
-  for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s)));
+  out.references = p.names.map(displayName).sort();
+  const missing = p.names.filter((s) => !scope.defined.has(s));
+  for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s)));
   const box = (json: unknown): BoxedExpression => ce.box(json as never);
 
   switch (p.kind) {
     case 'definition': {
       const target = p.target as string;
       out.defines = [displayName(target)];
-      if (missing.length) { out.diagnostics.push(diag.notBound(displayName(target))); return; }
+      if (missing.length) {
+        out.diagnostics.push(diag.notBound(displayName(target)));
+        markBroken(scope, target);
+        return;
+      }
       const value = box(p.rhs).evaluate();
       ce.assign(target, value);
-      defined.add(target);
+      scope.defined.add(target);
+      scope.broken.delete(target);
       out.value = value.json;
       return;
     }

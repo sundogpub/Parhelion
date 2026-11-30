@@ -32,16 +32,17 @@ function toNumber(j: unknown): number | null {
   return null;
 }
 
-// Display LaTeX for a numeric MathJSON value (real or complex); null if not numeric.
+// Display LaTeX for a finite numeric MathJSON value (real or complex); null otherwise, so that
+// NaN and infinities are reported as 'not a number' rather than shown as results.
 export function numText(j: unknown): string | null {
   if (Array.isArray(j) && j[0] === 'Complex') {
     const re = toNumber(j[1]);
     const im = toNumber(j[2]);
-    if (re === null || im === null) return null;
+    if (re === null || im === null || !Number.isFinite(re) || !Number.isFinite(im)) return null;
     const imPart = Math.abs(im) === 1 ? '\\imaginaryI' : `${formatNumber(Math.abs(im))}\\,\\imaginaryI`;
     if (re === 0) return (im < 0 ? '-' : '') + imPart;
     return `${formatNumber(re)}${im < 0 ? '-' : '+'}${imPart}`;
   }
   const x = toNumber(j);
-  return x === null ? null : formatNumber(x);
+  return x === null || !Number.isFinite(x) ? null : formatNumber(x);
 }

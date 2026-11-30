@@ -123,3 +123,42 @@ test('each evaluation is independent', () => {
   run('a\\coloneq1');
   assert.deepEqual(codes(last(run('a='))), ['undefined-symbol']);
 });
+
+// Final review fixes
+test('undefined names are found before the engine simplifies (review #1)', () => {
+  const r = last(run('\\frac{x}{x}='));
+  assert.equal(r.displayLatex, undefined);
+  assert.deepEqual(codes(r), ['undefined-symbol']);
+  assert.deepEqual(codes(run('y\\coloneq\\frac{x}{x}')[0]), ['undefined-symbol', 'not-bound']);
+});
+
+test('results that are not finite numbers are not displayed (review #2)', () => {
+  for (const cells of [['a\\coloneq0', '\\frac{a}{a}='], ['\\frac{1}{0}\\cdot meter='], ['\\ln\\left(0\\right)='],
+    ['\\sqrt{-2}\\cdot meter=']]) {
+    const r = last(run(...cells));
+    assert.equal(r.displayLatex, undefined, cells.join(' ; '));
+    assert.deepEqual(codes(r), ['not-a-number'], cells.join(' ; '));
+  }
+});
+
+test('engine-internal names never appear in messages (review #3)', () => {
+  const zero = last(run('\\frac{0}{0}='));
+  assert.deepEqual(codes(zero), ['not-a-number']);
+  assert.equal(last(run('\\pi_1=')).diagnostics[0].message, '\\pi_1 is not defined');
+  assert.equal(last(run('ln=')).diagnostics[0].message, 'ln is not defined');
+});
+
+test('a name whose latest definition failed is flagged below it (review #4)', () => {
+  for (const broken of ['y\\coloneq z+1', 'y\\coloneq2a']) {
+    const r = last(run('y\\coloneq1', broken, 'y='));
+    assert.equal(r.displayLatex, undefined, broken);
+    assert.deepEqual(r.diagnostics, [{ code: 'undefined-symbol', symbol: 'y',
+      message: 'y is not defined: its latest definition has an error' }], broken);
+  }
+  assert.equal(last(run('y\\coloneq1', 'y\\coloneq z+1', 'y\\coloneq3', 'y=')).displayLatex, 'y=3');
+});
+
+test('implied multiplication inside an index subscript is an error (review #6)', () => {
+  const r = last(run('j\\coloneq1', 'x_{2j}\\coloneq4'));
+  assert.equal(r.error?.code, 'implied-multiplication');
+});

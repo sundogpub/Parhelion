@@ -106,7 +106,9 @@ export function displayName(internal: string): string {
   const m = /^([A-Za-z][A-Za-z0-9]*?)(__)?(?:_([A-Za-z0-9]+))?$/.exec(internal);
   if (!m) return internal;
   const [, base, greek, suffix] = m;
-  const head = greek ? `\\${base}` : base;
+  // Engine names that can reach a message: the constant Pi and function heads (Ln, Sin, Max, ...).
+  const engineWord = base === 'Pi' ? '\\pi' : FUNCTIONS.has(base.toLowerCase()) && base !== base.toLowerCase() ? base.toLowerCase() : null;
+  const head = greek ? `\\${base}` : engineWord ?? base;
   if (suffix === undefined) return head;
   return /^\d+$/.test(suffix) ? `${head}_${suffix}` : `${head}.${suffix}`;
 }

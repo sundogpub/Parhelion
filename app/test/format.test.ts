@@ -29,3 +29,10 @@ test('numText: engine number forms', () => {
   assert.equal(numText(['Complex', 1.5, 2]), '1.5+2\\,\\imaginaryI');
   assert.equal(numText('x'), null);
 });
+
+test('numText: non-finite values are not numbers to display (review #2)', () => {
+  assert.equal(numText({ num: '+Infinity' }), null);
+  assert.equal(numText('PositiveInfinity'), null);
+  assert.equal(numText('NaN'), null);
+  assert.equal(numText(['Complex', 0, { num: 'NaN' }]), null);
+});
