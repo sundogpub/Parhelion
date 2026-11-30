@@ -399,6 +399,21 @@ Consequences observed:
 
 **Implication:** The numeric policy itself costs nothing. A display number format (significant digits or decimal places, trailing zeros, exponent threshold) is now needed before students see results, so the deferred precision/format option must become a Phase 1 default. See D019.
 
+### F028 — The 4-significant-figure display format is a small pure function
+
+**Question:** Can display cells show 4 significant figures, in plain notation only when those figures fit within at most four decimal places, and in scientific notation otherwise?
+
+**Test / experiment:** probe 49 (22 boundary cases for `formatNumber` in `phase0/normalize.mjs`) and probe 48 (display cells through the replay).
+
+**Result:**
+- Rounding to 4 significant figures first (`toExponential(3)`), then choosing the notation from the *rounded* exponent, handles the boundaries correctly: 9999.4 → `9999`, 9999.5 → `1×10⁴`, 0.099996 → `0.1`, 0.0999949 → `9.999×10⁻²`.
+- Examples: 0.1234 → `0.1234`, 0.01234 → `1.234×10⁻²`, 12345 → `1.235×10⁴`, 101325 → `1.013×10⁵`, 6.674e-11 → `6.674×10⁻¹¹`, 1177.2 → `1177`.
+- Through the replay: π → 3.142, 1/3 → 0.3333, π·(2 m)² → 12.57·meter², the same in cm² → 1.257×10⁵·centimeter² (the floating-point noise is gone), `√−4` → `2 i`, `e^(iπ)` → −1.
+- Trailing zeros are trimmed (7 → `7`, sin(π/6) → `0.5`), so the number of digits shown is not always 4.
+- The format applies to the magnitude of quantities and to the value in display-unit requests (`x=<quantity>`). Probe 32 uses its own older formatting and was not changed.
+
+**Implication:** The display format is about 40 lines, independent of the engine, and easy to unit-test. It belongs in the Phase 1 display layer as a pure function. See D020.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

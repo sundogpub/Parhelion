@@ -388,4 +388,24 @@ Exercises need exact answers (fractions, surds) to be shown; a separate exact-di
 
 ---
 
+### D020 — Display numbers with 4 significant figures; scientific notation unless they fit within four decimal places (decided)
+
+**Decision:**  
+Displayed numbers are rounded to 4 significant figures. Plain notation is used if and only if those 4 figures fit within at most four decimal places, which means a rounded magnitude from 0.1 to 9999. Everything else is shown as `a.bcd × 10ⁿ`. The decision uses the value *after* rounding (9999.5 → 1×10⁴). Trailing zeros after the decimal point are trimmed. Complex results format each part the same way (`2 i`, `1.5 + 2 i`). Stored values keep full precision; only the display is rounded.
+
+**Reason:**  
+Project owner's direction. Significant figures, not decimal places, are the right criterion for physical quantities, which span many orders of magnitude (6.674×10⁻¹¹, 1.013×10⁵).
+
+**Evidence / context:**  
+F028; probes 48, 49. `formatNumber` / `numText` in `phase0/normalize.mjs`.
+
+**Alternatives considered:**  
+- Fixed decimal places (early Mathcad's 3): shows 0.000 for small values and spurious digits for large ones.
+- Raw engine precision: inconsistent (17–25 digits) and noisy (F027).
+
+**Revisit if:**  
+Exercises need a different precision, or teaching significant figures calls for keeping trailing zeros (`7.000`, `0.5000`). A per-notebook or per-cell format option remains deferred.
+
+---
+
 _No change to the core stack (MathLive + Compute Engine, no SymPy, no custom editor, no framework) has been made._

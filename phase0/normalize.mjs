@@ -114,11 +114,49 @@ export function unitLatex(j) {
   return den ? `\\frac{${num || '1'}}{${den}}` : num || '1';
 }
 
-export const numText = (j) => {
-  if (typeof j === 'number') return String(j);
-  if (j && typeof j === 'object' && 'num' in j) return String(j.num).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-  if (Array.isArray(j) && j[0] === 'Rational') return `\\frac{${j[1]}}{${j[2]}}`;
+// D020 display format: 4 significant figures. Plain notation iff those 4 figures fit within
+// 0..4 decimal places, i.e. the rounded value's exponent is -1..3 (0.1 ≤ |x| ≤ 9999);
+// otherwise scientific, a.bcd × 10^n. Trailing zeros after the decimal point are trimmed.
+const SIG = 4;
+const trimZeros = (s) => (s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s);
+export function formatNumber(x) {
+  if (Number.isNaN(x)) return '\\mathrm{NaN}';
+  if (!Number.isFinite(x)) return x < 0 ? '-\\infty' : '\\infty';
+  if (x === 0) return '0';
+  const sign = x < 0 ? '-' : '';
+  const [mant, e] = Math.abs(x).toExponential(SIG - 1).split('e'); // rounding happens here
+  const exp = Number(e);
+  const digits = mant.replace('.', ''); // exactly SIG digits
+  if (exp >= -1 && exp <= SIG - 1) {
+    const plain = exp >= 0
+      ? `${digits.slice(0, exp + 1)}.${digits.slice(exp + 1)}`
+      : `0.${digits}`; // exp = -1
+    return sign + trimZeros(plain);
+  }
+  return `${sign}${trimZeros(mant)}\\times10^{${exp}}`;
+}
+
+const toNumber = (j) => {
+  if (typeof j === 'number') return j;
+  if (j && typeof j === 'object' && 'num' in j) return Number(String(j.num).replace(/^\+/, ''));
+  if (Array.isArray(j) && j[0] === 'Rational') return j[1] / j[2];
+  if (j === 'PositiveInfinity') return Infinity;
+  if (j === 'NegativeInfinity') return -Infinity;
+  if (j === 'NaN') return NaN;
   return null;
+};
+
+// Display text for a numeric MathJSON value (real or complex); null if not numeric.
+export const numText = (j) => {
+  if (Array.isArray(j) && j[0] === 'Complex') {
+    const re = toNumber(j[1]), im = toNumber(j[2]);
+    if (re === null || im === null) return null;
+    const imPart = Math.abs(im) === 1 ? '\\imaginaryI' : `${formatNumber(Math.abs(im))}\\,\\imaginaryI`;
+    if (re === 0) return (im < 0 ? '-' : '') + imPart;
+    return `${formatNumber(re)}${im < 0 ? '-' : '+'}${imPart}`;
+  }
+  const x = toNumber(j);
+  return x === null ? null : formatNumber(x);
 };
 
 // LaTeX for an evaluated value: magnitude, then \cdot and the unit with full names.

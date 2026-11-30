@@ -47,10 +47,8 @@ Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
 
 ## Number display format
 
-Raised 2026-11-30; evidence in `FINDINGS.md` F027. Needed in Phase 1, since D019 makes every display numeric.
+Raised 2026-11-30; the default is decided by D020 (evidence F027, F028). Remaining:
 
-- Choose the default format: significant digits vs. decimal places (Mathcad used 3 decimal places), trailing zeros, and when to switch to scientific notation.
-- Make precision consistent: the engine currently shows 25 digits for π, 21 for e and 1/3, and 17 for quantities.
-- Hide floating-point noise in unit conversions (`125663.70614359171` for π·(2 m)² in cm²).
-- Format complex results as `2i`, not `2.0\imaginaryI`.
+- Confirm trailing-zero trimming: it currently shows `7` and `0.5`, not `7.000` and `0.5000`. Keeping zeros would make every result show exactly 4 significant figures.
 - Decide whether students can change the format per cell or per notebook (deferred option), and whether the format is saved in the file (D017).
+- Check how `1.234\times10^{-2}` and `2\,\imaginaryI` look in a MathLive display cell, and whether units after a scientific number need parentheses or extra spacing.
