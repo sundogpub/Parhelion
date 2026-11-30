@@ -443,6 +443,20 @@ Consequences observed:
 
 **Implication:** Writing results into the editable field is unsafe: an ordinary undo can change a cell's meaning without the student noticing, and the change is saved. Phase 1 should keep the result out of the field's content (rendered beside it), or make the swap invisible to undo and input handling. The F021 copy problem (copying an unfocused cell copies the result) has the same cause.
 
+### F031 — A read-only result view in place of the field keeps undo away from the source
+
+**Question:** If the result is shown in a separate read-only element instead of being written into the editable field, does the F030 undo problem go away without changing how cells look or are entered?
+
+**Test / experiment:** Sandbox change (D021): each cell has an editable `math-field` that only ever holds the source, and a read-only `math-field` view showing `displayLatex`, which stands in for the editable field while a display cell is not focused. Probe 50 rerun in headless Google Chrome.
+
+**Result:**
+- Typing `2*3=`, clicking out (view shows `2·3=6`), clicking in, then Cmd+Z three times steps back through the typing only (`2·3`, `2·`, `2*`). Shift+Cmd+Z three times restores `2·3=`. The stored source is never `2·3=6`, and the notebook serializes `"source":"2\\cdot3="`.
+- Focusing by click (on the view) and by Tab from the cell above both show the editable source. The demo `p=` still shows `p=1177·pascal` when unfocused.
+- The look is unchanged: the view uses the same MathLive rendering and box as the field.
+- Probes 22, 24 and 31 read the displayed result from the editable field's value. They describe the pre-D021 sandbox and no longer apply as written.
+
+**Implication:** Showing the result in a separate read-only element fixes the F030 undo problem and keeps the field's undo history purely the student's own typing. It also means copying from the editable field copies the source (the F021 copy concern), since the result is never in it. See D021.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

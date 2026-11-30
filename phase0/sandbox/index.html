@@ -5,6 +5,12 @@
   body { font: 15px system-ui; margin: 1.5rem auto; max-width: 56rem; }
   .cell { display: grid; grid-template-columns: 2.5rem 1fr 1fr; gap: .5rem; align-items: start; margin: .4rem 0; }
   math-field { font-size: 1.3rem; border: 1px solid #aaa; padding: .2rem .4rem; }
+  /* D021: result view stands in for the editable field while the cell is not focused */
+  .slot { position: relative; }
+  .slot math-field { width: 100%; box-sizing: border-box; }
+  .slot math-field.view { cursor: text; }
+  .slot.showing-view math-field.edit { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .slot:not(.showing-view) math-field.view { display: none; }
   .out { font: 12px ui-monospace, monospace; white-space: pre-wrap; color: #333; }
   .err { color: #b00; }
   pre { background: #f4f4f4; padding: .5rem; overflow: auto; }

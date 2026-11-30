@@ -58,4 +58,4 @@ Raised 2026-11-30; the default is decided by D020 (evidence F027, F028). Remaini
 
 Raised 2026-11-30; evidence in `FINDINGS.md` F030 (and F021).
 
-- Undo after clicking into a display cell writes the shown result into the cell source (`2·3=` → `2·3=6`, which then means "in units of 6"). Decide how Phase 1 shows results so this cannot happen. Options: render the result in a separate read-only element beside the field (removes the undo, copy and cursor problems together), or keep the in-field swap and strip it from MathLive's undo history and input handling.
+- (Resolved 2026-11-30 by D021 / F031, on trial: results are shown in a read-only view, never in the editable field.) Remaining: the owner's hands-on trial of the new sandbox behavior.
