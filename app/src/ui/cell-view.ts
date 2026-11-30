@@ -3,6 +3,7 @@ import { MathfieldElement } from 'mathlive';
 import type { Cell } from '../notebook/model.ts';
 import type { CellResult } from '../eval/evaluate.ts';
 import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
+import { notebookMenuItems } from './menu.ts';
 
 export type MoveDirection = 'upward' | 'downward' | 'forward' | 'backward';
 export interface CellHandlers {
@@ -48,6 +49,7 @@ export class CellView {
       // Shortcuts and bindings can only be set once the field is mounted (F010).
       this.edit.inlineShortcuts = { ...INLINE_SHORTCUTS };
       this.edit.keybindings = keybindingsFor(this.edit.keybindings);
+      this.edit.menuItems = notebookMenuItems(this.edit.menuItems);
       if (this.pendingFocus) this.focus(this.pendingFocus);
     });
     this.edit.addEventListener('input', () => handlers.onInput(this.id, this.edit.value));
@@ -55,6 +57,7 @@ export class CellView {
     this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
     this.edit.addEventListener('keydown', (e) => handlers.onKey(this.id, e), true); // before MathLive's own handling
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
+    this.view.addEventListener('mount', () => { this.view.menuItems = []; });
     // Clicking the result view edits the cell; the view itself never takes focus.
     this.view.addEventListener('pointerdown', (e) => { e.preventDefault(); this.focus('end'); });
   }

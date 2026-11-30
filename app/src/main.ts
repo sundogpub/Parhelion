@@ -1,9 +1,11 @@
 // Entry point: configure MathLive and start the notebook.
 import { MathfieldElement } from 'mathlive';
 import { NotebookApp } from './ui/app.ts';
+import { NOTEBOOK_KEYBOARD_LAYOUTS } from './ui/menu.ts';
 
 MathfieldElement.fontsDirectory = '/node_modules/mathlive/fonts';
 MathfieldElement.soundsDirectory = null;
+window.mathVirtualKeyboard.layouts = NOTEBOOK_KEYBOARD_LAYOUTS;
 
 const nextId = (): string => crypto.randomUUID();
 const app = new NotebookApp(document.getElementById('cells') as HTMLElement, { nextId });

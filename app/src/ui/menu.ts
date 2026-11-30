@@ -1,0 +1,36 @@
+// D023: in Phase 1, MathLive's menu and virtual keyboard offer only what the cell language supports.
+// Long-term, entries are turned back on as the language gains constructs.
+import type { MathfieldElement, VirtualKeyboardLayout } from 'mathlive';
+
+// MathLive does not re-export its MenuItem type; take it from the field's own property.
+type MenuItem = MathfieldElement['menuItems'][number];
+
+export const MENU_ALLOW: ReadonlySet<string> = new Set(['insert', 'insert-abs', 'insert-nth-root', 'cut', 'copy', 'paste', 'select-all']);
+
+const isDivider = (item: MenuItem): boolean => (item as { type?: string }).type === 'divider';
+
+// Keep allowed items (submenus filtered the same way), and only the dividers that still separate something.
+export function notebookMenuItems(defaults: readonly MenuItem[]): MenuItem[] {
+  const kept: MenuItem[] = [];
+  for (const item of defaults) {
+    if (isDivider(item)) { kept.push(item); continue; }
+    const id = (item as { id?: string }).id;
+    if (id === undefined || !MENU_ALLOW.has(id)) continue;
+    const submenu = (item as { submenu?: readonly MenuItem[] }).submenu;
+    kept.push(submenu ? { ...item, submenu: notebookMenuItems(submenu) } as MenuItem : item);
+  }
+  return kept.filter((item, i, all) => !isDivider(item) || (i > 0 && i < all.length - 1 && !isDivider(all[i - 1])));
+}
+
+// Digits and the operators of the cell language, then MathLive's Greek layout.
+const NUMERIC: VirtualKeyboardLayout = {
+  label: '123',
+  rows: [
+    ['7', '8', '9', '\\frac{#@}{#?}', '\\sqrt{#0}'],
+    ['4', '5', '6', '\\cdot', '#@^{#?}', '('],
+    ['1', '2', '3', '-', '\\coloneq', ')'],
+    ['0', '.', '=', '+', '\\pi', '\\exponentialE'],
+  ],
+};
+
+export const NOTEBOOK_KEYBOARD_LAYOUTS: (VirtualKeyboardLayout | 'greek')[] = [NUMERIC, 'greek'];
