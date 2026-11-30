@@ -3,6 +3,7 @@
 //   Greek letter         \rho                -> rho__     (\pi is not renamed: it is the constant)
 //   named subscript      x.abs, x_{\mathrm{abs}}  -> x_abs;  \rho.air -> rho___air
 //   index subscript      x_{j+1}             -> x_<integer>, the subscript evaluated by evalIndex
+//   difference name      \Delta x, \delta q   -> Delta__x, delta__q   (D025; \Delta.x stays Delta___x)
 // Students cannot type '_' inside a name, so internal names never collide with typed ones.
 import { print, type Token } from './lexer.ts';
 import { CellError } from './errors.ts';
@@ -29,10 +30,16 @@ export type IndexEvaluator = (innerLatex: string) => number; // throws CellError
 
 const GREEK_MARK = '__';
 
+// D025: these letters directly followed by a name form one name (Δx, Δt, δq).
+const PREFIX_LETTERS: ReadonlySet<string> = new Set(['Delta', 'delta']);
+
 // A base name starting at tokens[i]: its internal base and the index after it, or null.
 function readBase(tokens: Token[], i: number): { base: string; next: number } | null {
   const tok = tokens[i];
   if (tok?.t === 'name' && !FUNCTIONS.has(tok.text)) return { base: tok.text, next: i + 1 };
+  const following = tokens[i + 1];
+  if (tok?.t === 'cmd' && PREFIX_LETTERS.has(tok.name) && following?.t === 'name')
+    return { base: tok.name + GREEK_MARK + following.text, next: i + 2 };
   if (tok?.t === 'cmd' && GREEK.has(tok.name)) return { base: tok.name + GREEK_MARK, next: i + 1 };
   if (tok?.t === 'cmd' && (tok.name === 'mathrm' || tok.name === 'operatorname')) {
     const g = tokens[i + 1];
@@ -103,6 +110,13 @@ export function internalName(tokens: Token[], evalIndex: IndexEvaluator): string
 
 // The student's spelling of an internal name.
 export function displayName(internal: string): string {
+  const delta = /^(Delta|delta)__([A-Za-z][A-Za-z0-9]*)(?:_([A-Za-z0-9]+))?$/.exec(internal);
+  if (delta) {
+    const [, letter, name, suffix] = delta;
+    const head = `\\${letter} ${name}`;
+    if (suffix === undefined) return head;
+    return /^\d+$/.test(suffix) ? `${head}_${suffix}` : `${head}.${suffix}`;
+  }
   const m = /^([A-Za-z][A-Za-z0-9]*?)(__)?(?:_([A-Za-z0-9]+))?$/.exec(internal);
   if (!m) return internal;
   const [, base, greek, suffix] = m;

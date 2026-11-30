@@ -162,3 +162,14 @@ test('implied multiplication inside an index subscript is an error (review #6)',
   const r = last(run('j\\coloneq1', 'x_{2j}\\coloneq4'));
   assert.equal(r.error?.code, 'implied-multiplication');
 });
+
+test('Δx and Δt are names; other Greek letters before a name are still implied products (D025)', () => {
+  const r = run('\\Delta x\\coloneq2\\cdot meter', '\\Delta t\\coloneq4\\cdot second', 'v\\coloneq\\frac{\\Delta x}{\\Delta t}', 'v=',
+    '\\Delta\\coloneq1', '\\Delta=', '\\Delta x=');
+  assert.equal(r[3].displayLatex, 'v=0.5\\cdot \\frac{meter}{second}');
+  assert.deepEqual(r[0].defines, ['\\Delta x']);
+  assert.equal(r[5].displayLatex, '\\Delta=1');
+  assert.equal(r[6].displayLatex, '\\Delta x=2\\cdot meter');
+  assert.equal(last(run('\\Delta y=')).diagnostics[0].message, '\\Delta y is not defined');
+  assert.equal(last(run('\\omega\\coloneq2', 't\\coloneq3', '\\omega t=')).error?.code, 'implied-multiplication');
+});

@@ -60,3 +60,16 @@ test('displayName gives the student spelling of an internal name', () => {
   assert.equal(displayName('x_2'), 'x_2');
   assert.equal(displayName('meter'), 'meter');
 });
+
+test('Δ and δ directly followed by a name form one name (D025)', () => {
+  assert.equal(target('\\Delta x'), 'Delta__x');
+  assert.equal(target('\\delta q'), 'delta__q');
+  assert.equal(target('\\Delta x_1'), 'Delta__x_1');
+  assert.equal(target('\\Delta.x'), 'Delta___x'); // Δ with the label "x" is a different name
+  assert.equal(target('\\Delta'), 'Delta__');
+  assert.equal(parsed('\\Delta t'), 'Delta__t');
+  assert.equal(displayName('Delta__x'), '\\Delta x');
+  assert.equal(displayName('delta__q'), '\\delta q');
+  assert.equal(displayName('Delta__x_1'), '\\Delta x_1');
+  assert.equal(displayName('Delta__x_max'), '\\Delta x.max');
+});

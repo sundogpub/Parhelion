@@ -474,6 +474,26 @@ Call-time values confuse students (a function's results change because of a cell
 
 ---
 
+### D025 — Δ and δ directly followed by a name form one name (decided)
+
+**Decision:**  
+`\Delta` or `\delta` directly followed by a name is a single name: `\Delta x`, `\Delta t`, `\delta q`. It is distinct from Δ, from x, and from `\Delta.x` (Δ with the label "x"), and it can take subscripts (`\Delta x_1`, `\Delta x.max`). Messages spell it as typed (`\Delta x`). Any other Greek letter followed by a name (`\omega t`) remains an implied-multiplication error.
+
+**Reason:**  
+Project owner's direction (2026-11-30). Implied multiplication never exists (D007), so `\Delta x` has no competing meaning, the same argument as for `name(` (D024). Δx, Δt and Δv are everyday physics notation. Limiting it to Δ and δ keeps the more helpful "implied multiplication" error for a forgotten `*` after other letters (ω·t).
+
+**Evidence / context:**  
+Raised by the Phase 1a final review. Implemented in `app/src/lang/names.ts` (internal name `Delta__x`, distinct from `Delta___x` for `\Delta.x`); tests in `app/test/names.test.ts` and `app/test/evaluate.test.ts`.
+
+**Alternatives considered:**  
+- Keep `\Delta x` an error (previous behavior).
+- Any Greek letter followed by a name forms a name: a forgotten `*` (`\omega t`) would then report "ωt is not defined" instead of the real mistake.
+
+**Revisit if:**  
+Other prefix conventions are needed (for example ∂ or a differential d), or students confuse Δx with Δ·x.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

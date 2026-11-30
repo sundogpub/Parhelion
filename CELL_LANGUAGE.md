@@ -42,6 +42,7 @@ Rules:
 - **Greek letters** are written with a backslash and are entered with Option+letter (D013, D016). A plain spelling is an ordinary name: `\rho` (ρ) and `rho` are different names.
 - **`e` and `i`** are ordinary names. Euler's number and the imaginary unit are separate symbols, entered with Shift+Option+E and Shift+Option+I, and drawn upright (D018).
 - **π** is the Greek letter `\pi` (Option+P), which is the constant (D016).
+- **Δx, Δt, δq:** Δ or δ directly followed by a name is one name, distinct from Δ and from x (D025). Any other Greek letter followed by a name (`\omega t`) is an implied-multiplication error.
 
 ### Subscripts (D009)
 
