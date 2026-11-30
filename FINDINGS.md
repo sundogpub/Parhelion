@@ -471,6 +471,22 @@ Consequences observed:
 
 **Implication:** Comparison display is a small change (D022). For the editor, what students can insert should match what the cell language supports: limit MathLive's menu and virtual keyboard to supported constructs, and give a specific "not supported yet" error for others (for example pasted matrices). The engine's own support for matrices, roots and derivatives is good news for Phase 7, but our lexer must learn to leave LaTeX environments and big-operator limits alone.
 
+### F033 — The Compute Engine supports user-defined functions natively, with call-time values and units
+
+**Question:** Can the engine handle `f(x):=x^2` / `f(2)=`, multi-argument functions, units, and which values do other names in the body take?
+
+**Test / experiment:** probe 52 (engine directly, plus our normalizer for the LaTeX MathLive produces, `f\left(x\right)`).
+
+**Result:**
+- `f(x)\coloneq x^2` and `f\left(x\right)\coloneq x^2` both parse as `["Assign","f",["Function",["Block",["Power","x",2]],"x"]]`; evaluating binds `f`, and `f(2)` gives 4. Our normalizer passes multi-letter function names through correctly: `KE\left(m,v\right)\coloneq\frac{m\cdot v^2}{2}` parses as a two-parameter `Function`.
+- Units pass through: `KE(2 kg, 3 m/s)` gives `["Quantity",9,"J"]`.
+- Other names in the body take their values **at the call**: `g(x):=a·x`, `a:=2` → `g(3)` = 6; then `a:=5` → `g(3)` = 15.
+- Parameters hide outer names: with `x:=100`, `h(x):=x+1` gives `h(2)` = 3.
+- Wrong argument count throws: `Too many arguments for function "(x) => x^2": expected 1, got 2`. A bare `f` evaluates to the symbol `f` with no error, so a "requires n arguments" message must come from our layer.
+- Not yet run through `replay.mjs`. Two gaps are clear: our reference analysis (D002) would report the parameter `x` as an undefined name, and self-reference must be detected by us (the probe's recursion test was not normalized and is inconclusive).
+
+**Implication:** Functions need little engine work; the notebook layer must handle parameters in reference analysis, argument-count errors, the bare-name case, and a recursion check. See D024.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

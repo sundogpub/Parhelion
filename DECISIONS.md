@@ -453,6 +453,26 @@ Students need a construct before its phase, or MathLive's menu/keyboard cannot b
 
 ---
 
+### D024 — User-defined functions: syntax and semantics (decided; implementation in Phase 1 or later)
+
+**Decision:**  
+(1) A name directly followed by `(` is always function syntax, since implied multiplication never exists (D007). `f(x):x^2` defines; `f(2)` calls. (2) Parameters are local and hide outer names. (3) Other names in the body take their values **at the call**, as in common programming languages: with `f(x):=a·x`, redefining `a` later changes what later calls return. (4) No recursion: a function may not refer to itself. (5) Wrong use is an error naming the arity: `f=` or `f(1,2)` for a one-argument `f` gives "f requires 1 argument"; `a(b)` with `a` not a function gives "a is not a function. For a product, use a*(b)". Units pass through functions.
+
+**Reason:**  
+Project owner's direction (2026-11-30). Call-time values match what students know from programming and calculators; recursion has little use in the intended exercises.
+
+**Evidence / context:**  
+F033; probe 52. The engine provides parsing, binding, call-time lookup, parameter scoping and units. Our layer adds reference analysis that excludes parameters, the arity errors, and the recursion check.
+
+**Alternatives considered:**  
+- Values fixed at the definition: closer to a strict top-to-bottom reading, but differs from programming languages.
+- `name(` as a call only when `name` is a known function (earlier proposal): needs the environment to parse, and gives a worse error for a forgotten `*`.
+
+**Revisit if:**  
+Call-time values confuse students (a function's results change because of a cell far below its definition), or exercises need recursion.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

@@ -134,30 +134,22 @@ Message wording is Phase 0 text and needs rewriting for students. Errors must be
 
 MathLive's own word shortcuts are switched off, so typing `second` or `min` stays as letters (D005).
 
-## 9. Planned: user-defined functions
-
-The owner wants students to be able to define and use their own functions:
+## 9. Planned: user-defined functions (D024)
 
 ```
 f(x):x^2        defines f
 f(2)=           displays 4
 ```
 
-Because implied multiplication is never allowed (D007), a name directly followed by `(` has no other possible meaning: it is **always** function syntax (owner, 2026-11-30). The parser can decide this from the syntax alone, without knowing what the name is bound to. A starting proposal, to be tested before it becomes a decision:
+- **Syntax:** a name directly followed by `(` is always function syntax, because implied multiplication never exists (D007). `name(p1, p2, …) := expression` defines; `name(arguments)` calls. Implied multiplication stays an error where no name precedes the parenthesis: `2(a+b)`, `(a+b)(a-b)`, `2a`.
+- **Parameters** are local to the definition; they need not be defined earlier, and they hide any outer name with the same spelling.
+- **Other names in the body** take their values at the call, as in common programming languages: with `f(x):=a*x`, `a:=2`, `f(3)=` shows 6; after `a:=5`, `f(3)=` shows 15.
+- **Units** pass through: `KE(m, v) := m*v^2/2`, `KE(2*kilogram, 3*meter/second)=` shows 9·joule.
+- **No recursion:** a function may not refer to itself.
+- **Errors:** `f=` or `f(1,2)` for a one-argument `f` → "f requires 1 argument". `a(b)` where `a` is not a function → "a is not a function. For a product, use a*(b)". The same applies to units: `meter(2)` is an error.
+- **Open:** must names used in the body be defined above the definition (catching typos early), or only above each call? Values come from the call either way.
 
-- **Definition:** `name(p1, p2, …) := expression`. The parameters are local to the definition; they need not be defined earlier, and they hide any earlier name with the same spelling inside the body.
-- **Application:** `name(arguments)` is always a call. If `name` is not a function defined in an earlier cell (or a built-in function), the error is "name is not a function", with a hint for students who meant a product: `a(b)` → "a is not a function. For a product, use a*(b)". This also applies to units: `meter(2)` is an error.
-- **Implied multiplication stays an error** where no name precedes the parenthesis: `2(a+b)`, `(a+b)(a-b)`, `2a`.
-- **Other names in the body** follow the top-to-bottom rule: they must be defined above the function's definition.
-- **Units** pass through: `KE(m, v) := m*v^2/2` works with quantities.
-
-Questions to answer with a probe first:
-
-- Do other names in the body use their values at the time of definition or at the time of the call? Values at definition fit the top-to-bottom model best.
-- Can a function call itself? The proposal is no.
-- Does the Compute Engine support this directly, or does our layer substitute arguments? D002 suggests our own handling, as for definitions.
-- What does `f=` (no argument) display?
-- This extends our lexer beyond names and Greek letters, which D005 flags as the point where a real parser is needed.
+The Compute Engine supports definition, calls, call-time values, parameter scoping and units natively (F033). Our layer adds reference analysis that excludes parameters, the arity errors and the recursion check.
 
 ## 10. Open questions
 
