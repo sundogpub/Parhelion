@@ -656,7 +656,9 @@ Before starting Phase 1:
 1. Settle the open items in `TODO.md` that Phase 1 code would build in: the `e`/`i` policy (a reserved `i` blocks `x_i`, D009), numeric display of constants, undo/copy behavior for the source/display swap (F021), on-cell error display, and the notebook-file questions (D017).
 2. ~~Consolidate the entry conventions into a single cell-language specification~~: done, see `CELL_LANGUAGE.md`.
 
-Then build Phase 1 as new TypeScript code with tests, layered as language (tokenizer/parser replacing the regex normalizer), evaluation (replay with D002 eager binding), notebook model and serialization (D017), and UI. Turn the Phase 0 probe cases into assertion tests for the language and evaluation layers before building the UI. Put a rough notebook in front of a few students as early as possible.
+Progress: Phase 1a, the headless cell-language core (lexer, names, cell parsing, units, top-to-bottom evaluation), is in `app/` with tests (plan: `docs/superpowers/plans/2026-11-30-phase1-core-language.md`). Next is Phase 1b: notebook model, save/load (D017) and the MathLive UI (D021, D023); then Phase 1c, user-defined functions (D024).
+
+The overall approach: build Phase 1 as new TypeScript code with tests, layered as language (tokenizer/parser replacing the regex normalizer), evaluation (replay with D002 eager binding), notebook model and serialization (D017), and UI. Turn the Phase 0 probe cases into assertion tests for the language and evaluation layers before building the UI. Put a rough notebook in front of a few students as early as possible.
 
 Do not add AI during Phase 1.
 
