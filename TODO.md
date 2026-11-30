@@ -53,3 +53,9 @@ Raised 2026-11-30; the default is decided by D020 (evidence F027, F028). Remaini
 - Confirm trailing-zero trimming: it currently shows `7` and `0.5`, not `7.000` and `0.5000`. Keeping zeros would make every result show exactly 4 significant figures.
 - Decide whether students can change the format per cell or per notebook (deferred option), and whether the format is saved in the file (D017).
 - Check how `1.234\times10^{-2}` and `2\,\imaginaryI` look in a MathLive display cell, and whether units after a scientific number need parentheses or extra spacing.
+
+## Result display vs. undo (Phase 1 UI)
+
+Raised 2026-11-30; evidence in `FINDINGS.md` F030 (and F021).
+
+- Undo after clicking into a display cell writes the shown result into the cell source (`2·3=` → `2·3=6`, which then means "in units of 6"). Decide how Phase 1 shows results so this cannot happen. Options: render the result in a separate read-only element beside the field (removes the undo, copy and cursor problems together), or keep the in-field swap and strip it from MathLive's undo history and input handling.

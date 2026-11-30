@@ -429,6 +429,20 @@ Consequences observed:
 
 **Implication:** Cmd chords belong to the browser and its extensions and are unreliable for entry. The constants move to Shift+Option+E/I, keeping all special-symbol entry on the Option modifier. See D018 (updated).
 
+### F030 — Owner's hands-on test: entry feel is fine; undo can write a displayed result into the cell source
+
+**Question:** How do fraction navigation, the source/result swap and undo feel in real use, and is the undo quirk from F021 harmless?
+
+**Test / experiment:** Owner's manual test of the sandbox in Google Chrome on macOS (2026-11-30); probe 50 (keystrokes in headless Google Chrome, reading the cell's stored source after each step).
+
+**Result:**
+- Owner: pressing → to leave a fraction "feels very Mathcad-like" and is fine. Clicking into a result cell (the value after `=` disappears while editing) and out again is fine. Cmd+Z and Shift+Cmd+Z work normally while typing.
+- Owner observed that after clicking into a result cell, Cmd+Z makes the result reappear, and further Cmd+Z steps erase the typed expression. The owner judged this odd but acceptable.
+- Probe 50 shows it is not only cosmetic. Typing `2*3=`, clicking out (shows `2·3=6`), clicking in, then one Cmd+Z puts `2\cdot3=6` back in the field. The undo fires an `input` event, so the sandbox copies it into the stored **source**. Clicking out then displays `2·3=1·6` and the notebook serializes `"source":"2\\cdot3=6"`. Under D015, `x=<quantity>` is a display-unit request, so the cell now means "2·3 in units of 6". With units, `p=` would become `p=1177\cdot pascal` and silently display p in units of 1177 Pa after any upstream edit.
+- Cause: the displayed result is written into the editable MathLive field (D012, F021), so MathLive records the swap as an undoable edit and cannot tell it from typing.
+
+**Implication:** Writing results into the editable field is unsafe: an ordinary undo can change a cell's meaning without the student noticing, and the change is saved. Phase 1 should keep the result out of the field's content (rendered beside it), or make the swap invisible to undo and input handling. The F021 copy problem (copying an unfocused cell copies the result) has the same cause.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
