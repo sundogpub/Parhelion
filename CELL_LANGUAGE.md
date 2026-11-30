@@ -116,7 +116,7 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=` | y is not defined: its latest definition has an error | diagnostic |
 | Comparison cannot be decided | `L` bold= `3*second` | comparison-undecided | diagnostic |
 
-Message wording is Phase 0 text and needs rewriting for students. Errors must be shown on the cell itself, not only in a side panel (TODO).
+Message wording is Phase 0 text and needs rewriting for students. Errors and diagnostics are shown on the cell itself, under the field (Phase 1b).
 
 ## 8. Keyboard entry
 
@@ -136,6 +136,9 @@ Message wording is Phase 0 text and needs rewriting for students. Errors must be
 | Shift+Option+E | e (Euler's number) |
 | Shift+Option+I | i (imaginary unit) |
 | Enter | end the cell and start a new one below |
+| Backspace in an empty cell | delete the cell (the last remaining cell is never deleted) |
+| ↑ / ↓ (or ← / →) at the edge of a cell | move to the previous / next cell |
+| Cmd+S / Shift+Cmd+S / Cmd+O | save / save as / open (Ctrl on other platforms) |
 
 MathLive's own word shortcuts are switched off, so typing `second` or `min` stays as letters (D005).
 
