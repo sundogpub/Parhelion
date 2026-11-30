@@ -9,12 +9,12 @@
   },
   "type": "module",
   "dependencies": {
-    "@cortex-js/compute-engine": "^0.148.0",
-    "mathlive": "^0.111.0"
+    "@cortex-js/compute-engine": "0.148.0",
+    "mathlive": "0.111.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
-    "playwright-core": "^1.63.0"
+    "esbuild": "0.28.2",
+    "playwright-core": "1.63.0"
   },
   "private": true
 }

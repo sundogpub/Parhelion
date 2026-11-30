@@ -32,3 +32,13 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 ## Unit set
 
 - Owner's direction (2026-10-12): ship a comprehensive set of units eventually; the machinery matters now. Built-ins are immutable (D011), so a built-in `psi` would make a student's own `psi := …` an error; decide naming policy for abbreviations (full names vs. common abbreviations) when the set is built.
+
+## Notebook files (save/load)
+
+Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
+
+- Confirm current Safari and Firefox support for `showOpenFilePicker` / `showSaveFilePicker` before building the fallback.
+- Settle the file extension (`.smnb` is tentative) and whether files should also open from a URL (needed for instructor exercises, Phase 4).
+- Choose autosave storage (localStorage vs. IndexedDB), how often to write, and how to offer recovery on the next visit (silently restore vs. ask).
+- Decide what "New" and "Open" do when there are unsaved changes, and how the current file name is shown.
+- Decide whether loading a file written by a different Compute Engine version only warns, or re-runs and reports cells whose results changed.

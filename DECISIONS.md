@@ -322,4 +322,29 @@ Students confuse `psi` and ψ (they render differently, but italic Latin letters
 
 ---
 
+### D017 — Notebook files are versioned JSON on the user's own filesystem, behind a thin I/O adapter (decided; refines D001)
+
+**Decision:**  
+(1) A notebook file is plain JSON with its own extension (tentatively `.smnb`): a header with `formatVersion`, the app version and the Compute Engine version that wrote it, then `cells:[{id, source}]` as in D001. Derived results are not stored; an optional `derived` block may be added later (AI snapshots, instructor review) but is never required for loading.  
+(2) Loading is tolerant: a cell whose source no longer parses still loads with its source intact and an error shown on the cell. A file with a newer `formatVersion` than the app understands is refused with a clear message, not partially loaded.  
+(3) Files live on the user's own filesystem; no accounts or cloud storage (deferred, Phase 8). Where the File System Access API exists (Chromium browsers), Open/Save/Save As use real file handles so Save overwrites in place. Elsewhere (Safari, Firefox), Open uses a file input or drag-and-drop and Save downloads a file.  
+(4) The notebook is autosaved to browser storage as crash protection, unsaved changes are tracked, and leaving the page with unsaved changes warns. Cmd/Ctrl+S is handled by the app.  
+(5) Serialization is pure functions in the notebook layer with round-trip tests; file pickers, downloads and browser storage live in a separate platform adapter. The notebook model never touches the DOM or filesystem APIs.
+
+**Reason:**  
+Save/load is in the Phase 1 scope. Browsers differ in what they allow, so isolating I/O keeps the model testable and lets a later desktop wrapper (Tauri) swap in native file access. Recording the engine version lets us detect the parse drift that D001 lists as a reason to revisit.
+
+**Evidence / context:**  
+F008: identical results after a JSON round-trip of `{cells:[{id, source}]}`. Browser support for `showSaveFilePicker` is Chromium-only as far as known; confirm against current Safari and Firefox before building.
+
+**Alternatives considered:**  
+- Download-only saving everywhere: simpler, but no overwrite-in-place even where the browser allows it.
+- Browser storage as the primary store: work is invisible outside the browser and lost when site data is cleared.
+- Storing derived results: stale after edits or engine upgrades (D001).
+
+**Revisit if:**  
+Student testing shows that download-style saving in Safari/Firefox loses work or confuses students; instructor-supplied exercises (Phase 4) need loading from a URL; or a desktop wrapper is adopted.
+
+---
+
 _No change to the core stack (MathLive + Compute Engine, no SymPy, no custom editor, no framework) has been made._

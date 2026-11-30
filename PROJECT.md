@@ -649,28 +649,16 @@ When assisting with implementation:
 
 # Immediate Next Task
 
-Build a disposable MathLive technology sandbox.
+Phase 0 (technology probes) is complete: see the exit assessment at the end of `FINDINGS.md`. MathLive + Compute Engine is sufficient for Phase 1. The disposable sandbox remains in `phase0/` for reference and must not be promoted to production code.
 
-It should demonstrate:
+Before starting Phase 1:
 
-```text
-rho := 1.2 kg/m^3
-g   := 9.81 m/s^2
-h   := 100 m
-p   := rho*g*h
-p
-```
+1. Settle the open items in `TODO.md` that Phase 1 code would build in: the `e`/`i` policy (a reserved `i` blocks `x_i`, D009), numeric display of constants, undo/copy behavior for the source/display swap (F021), on-cell error display, and the notebook-file questions (D017).
+2. Consolidate the current (non-superseded) entry conventions in D004–D016 into a single cell-language specification: what a cell may contain, what each form means, and the error each mistake produces.
 
-Determine:
+Then build Phase 1 as new TypeScript code with tests, layered as language (tokenizer/parser replacing the regex normalizer), evaluation (replay with D002 eager binding), notebook model and serialization (D017), and UI. Turn the Phase 0 probe cases into assertion tests for the language and evaluation layers before building the UI. Put a rough notebook in front of a few students as early as possible.
 
-- how each expression is represented semantically;
-- how assignments are handled;
-- whether units survive evaluation correctly;
-- whether dimensions are available programmatically;
-- whether downstream expressions can be replayed after changing `rho`;
-- and whether notebook state can be serialized and restored.
-
-Do not add AI during this experiment.
+Do not add AI during Phase 1.
 
 ---
 

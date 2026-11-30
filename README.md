@@ -15,17 +15,11 @@ The interface is intended to feel like a mathematical worksheet rather than a pr
 
 ## Current Status
 
-Early exploratory development.
+Phase 0 (technology probes) is complete. MathLive and its Compute Engine were found sufficient for Phase 1, the minimal math notebook; see the exit assessment in `FINDINGS.md`. The probes and a disposable sandbox are in `phase0/`.
 
-The first development phase is focused on evaluating MathLive and its Compute Engine for:
+The Mathcad-style entry conventions (`:` for definition, explicit `*`, full-name built-in units, `x=` display cells, Greek letters by Option/Alt+letter) are recorded in `DECISIONS.md`. Open questions are tracked in `TODO.md`.
 
-- structured equation entry;
-- semantic expression representation;
-- assignments and persistent variables;
-- numerical evaluation;
-- units and dimensional analysis;
-- serialization;
-- and sequential notebook behavior.
+Next: settle the remaining open items, then begin Phase 1.
 
 AI tutoring will be added only after the underlying mathematical notebook and deterministic diagnostics are functioning reliably.
 
@@ -34,6 +28,8 @@ AI tutoring will be added only after the underlying mathematical notebook and de
 - `PROJECT.md` — project goals, architecture, design principles, and implementation phases
 - `DECISIONS.md` — significant architectural and technical decisions
 - `FINDINGS.md` — empirical results from prototypes and experiments
+- `TODO.md` — open items not yet decided
+- `CONCEPT.md` — original concept and implementation plan
 
 ## Development Principle
 
@@ -43,11 +39,9 @@ Use deterministic computation whenever possible. AI should operate primarily as 
 
 ## Current Technology Direction
 
-Tentatively:
-
 - TypeScript
 - MathLive
 - MathLive Compute Engine
 - browser-based implementation
 
-These choices remain subject to testing during the initial technology-probe phase.
+Phase 0 confirmed this stack for Phase 1 (no SymPy, no custom editor, no UI framework). It will be reassessed at Phase 2 (units and dimensions) against the gaps listed in `FINDINGS.md`.
