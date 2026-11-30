@@ -1,0 +1,125 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateNotebook, type CellResult } from '../src/eval/evaluate.ts';
+
+const run = (...sources: string[]): CellResult[] =>
+  evaluateNotebook(sources.map((source, i) => ({ id: `c${i}`, source })));
+const last = (results: CellResult[]): CellResult => results[results.length - 1];
+const codes = (r: CellResult): string[] => r.diagnostics.map((d) => d.code);
+
+const RHO = '\\rho\\coloneq1.2\\cdot\\frac{kilogram}{meter^3}';
+const DEMO = [RHO, 'g\\coloneq9.81\\cdot\\frac{meter}{second^2}', 'h\\coloneq100\\cdot meter', 'p\\coloneq\\rho\\cdot g\\cdot h'];
+
+test('the PROJECT.md example displays p, and follows an upstream edit', () => {
+  assert.equal(last(run(...DEMO, 'p=')).displayLatex, 'p=1177\\cdot pascal');
+  const edited = [RHO.replace('1.2', '1000'), ...DEMO.slice(1), 'p='];
+  assert.equal(last(run(...edited)).displayLatex, 'p=9.81\\times10^{5}\\cdot pascal');
+});
+
+test('display in units, with leftovers and student-defined units', () => {
+  assert.equal(last(run(...DEMO, 'p=kilopascal')).displayLatex, 'p=1.177\\cdot kilopascal');
+  const L = 'L\\coloneq3\\cdot meter';
+  assert.equal(last(run(L, 'L=second')).displayLatex, 'L=3\\cdot second\\cdot \\frac{meter}{second}');
+  assert.equal(last(run(L, 'L=centimeter')).displayLatex, 'L=300\\cdot centimeter');
+  assert.equal(last(run(L, 'cm\\coloneq0.01\\cdot meter', 'L=cm')).displayLatex, 'L=300\\cdot cm');
+});
+
+test('= always shows a number; stored values stay exact (D019)', () => {
+  const r = run('x\\coloneq\\pi', 'x=');
+  assert.equal(r[1].displayLatex, 'x=3.142');
+  assert.equal(r[0].value, 'Pi');
+  assert.equal(last(run('\\frac{1}{3}=')).displayLatex, '\\frac{1}{3}=0.3333');
+  assert.equal(last(run('\\sqrt{-4}=')).displayLatex, '\\sqrt{-4}=2\\,\\imaginaryI');
+  assert.equal(last(run('\\sin\\left(\\frac{\\pi}{6}\\right)=')).displayLatex, '\\sin\\left(\\frac{\\pi}{6}\\right)=0.5');
+  assert.equal(last(run('6.674\\cdot10^{-11}=')).displayLatex, '6.674\\cdot10^{-11}=6.674\\times10^{-11}');
+});
+
+test('plain e and i are names; the constants are separate (D018)', () => {
+  const r = run('e\\coloneq3', 'i\\coloneq2', 'x_i\\coloneq5', 'x_2=', '\\exponentialE^{\\imaginaryI\\cdot\\pi}=');
+  assert.equal(r[3].displayLatex, 'x_2=5');
+  assert.equal(r[4].displayLatex, '\\exponentialE^{\\imaginaryI\\cdot\\pi}=-1');
+  const used = run('e\\coloneq3', 'i\\coloneq2', 'e=', 'i=', 'e\\cdot i=');
+  assert.deepEqual(used.slice(2).map((c) => c.displayLatex), ['e=3', 'i=2', 'e\\cdot i=6']);
+});
+
+test('comparisons show true or false (D022)', () => {
+  assert.equal(last(run('x\\coloneq1', 'y\\coloneq1', 'x\\mathrel{\\bm{=}}y')).displayLatex, 'x\\mathrel{\\bm{=}}y\\quad\\text{true}');
+  assert.equal(last(run('x\\coloneq1', 'x\\mathrel{\\bm{=}}2')).displayLatex, 'x\\mathrel{\\bm{=}}2\\quad\\text{false}');
+  const L = 'L\\coloneq3\\cdot meter';
+  assert.equal(last(run(L, 'L\\mathrel{\\bm{=}}300\\cdot centimeter')).displayLatex,
+    'L\\mathrel{\\bm{=}}300\\cdot centimeter\\quad\\text{true}');
+  const undecided = last(run(L, 'L\\mathrel{\\bm{=}}3\\cdot second'));
+  assert.equal(undecided.displayLatex, undefined);
+  assert.deepEqual(codes(undecided), ['comparison-undecided']);
+});
+
+test('Greek letters, words and named subscripts are distinct names in student spelling', () => {
+  const r = run('\\rho\\coloneq1', 'rho\\coloneq2', '\\rho=', 'rho=', 'v.max\\coloneq3', 'v_{\\mathrm{max}}=');
+  assert.equal(r[2].displayLatex, '\\rho=1');
+  assert.equal(r[3].displayLatex, 'rho=2');
+  assert.equal(r[5].displayLatex, 'v_{\\mathrm{max}}=3');
+  assert.deepEqual(r[0].defines, ['\\rho']);
+  assert.deepEqual(r[4].defines, ['v.max']);
+  assert.deepEqual(r[2].references, ['\\rho']);
+});
+
+test('index subscript errors', () => {
+  const undef = last(run('x_j'));
+  assert.equal(undef.kind, 'invalid');
+  assert.equal(undef.error?.code, 'subscript-undefined');
+  assert.equal(undef.error?.message, 'subscript uses undefined variable j');
+  assert.equal(last(run('j\\coloneq1.5', 'x_j')).error?.code, 'subscript-not-integer');
+});
+
+test('undefined names, not-bound definitions and forward references', () => {
+  const r = run('y\\coloneq z+1', 'y=');
+  assert.deepEqual(r[0].diagnostics, [
+    { code: 'undefined-symbol', symbol: 'z', message: 'z is not defined' },
+    { code: 'not-bound', symbol: 'y', message: 'y was not defined because this cell uses undefined names' },
+  ]);
+  assert.deepEqual(codes(r[1]), ['undefined-symbol']);
+  assert.equal(r[1].displayLatex, undefined);
+  assert.deepEqual(codes(run('a=', 'a\\coloneq1')[0]), ['undefined-symbol']);
+});
+
+test('messages use the student spelling of Greek names', () => {
+  assert.equal(last(run('\\psi=')).diagnostics[0].message, '\\psi is not defined');
+});
+
+test('a later definition replaces an earlier one for the cells below it', () => {
+  const r = run('a\\coloneq1', 'a=', 'a\\coloneq2', 'a=');
+  assert.equal(r[1].displayLatex, 'a=1');
+  assert.equal(r[3].displayLatex, 'a=2');
+});
+
+test('built-in units cannot be redefined and stay intact', () => {
+  const r = run('meter\\coloneq3', '2\\cdot meter=');
+  assert.equal(r[0].kind, 'invalid');
+  assert.equal(r[1].displayLatex, '2\\cdot meter=2\\cdot meter');
+});
+
+test('results that are not numbers give a diagnostic, not a crash', () => {
+  for (const s of ['\\frac{1}{0}=', 'meter+second=']) {
+    const r = last(run(s));
+    assert.equal(r.displayLatex, undefined, s);
+    assert.deepEqual(codes(r), ['not-a-number'], s);
+  }
+});
+
+test('an invalid cell does not stop the cells below it', () => {
+  const r = run('2a', 'b\\coloneq2', 'b=');
+  assert.equal(r[0].kind, 'invalid');
+  assert.equal(r[0].error?.code, 'implied-multiplication');
+  assert.equal(r[2].displayLatex, 'b=2');
+});
+
+test('an empty cell is empty', () => {
+  const r = run('');
+  assert.equal(r[0].kind, 'empty');
+  assert.deepEqual(r[0].diagnostics, []);
+});
+
+test('each evaluation is independent', () => {
+  run('a\\coloneq1');
+  assert.deepEqual(codes(last(run('a='))), ['undefined-symbol']);
+});

@@ -68,7 +68,12 @@ function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator): Token[] {
   for (let i = 0; i < tokens.length; ) {
     const tok = tokens[i];
     const n = readName(tokens, i, evalIndex);
-    if (n) {
+    if (n && n.internal.length === 1) {
+      // Single letters stay bare: the engine reads \operatorname{e} and \operatorname{i} as the
+      // constants even when e and i are declared as names (D018).
+      out.push({ t: 'name', text: n.internal });
+      i = n.next;
+    } else if (n) {
       out.push({ t: 'cmd', name: 'operatorname' }, { t: 'group', tokens: [{ t: 'name', text: n.internal }] });
       i = n.next;
     } else if (tok.t === 'name') { // a function word: sin -> \sin
