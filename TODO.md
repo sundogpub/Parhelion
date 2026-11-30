@@ -9,7 +9,7 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F019.
 - (Resolved 2026-11-30 by D019 / F027: `=` always displays a number.)
 - `ce.precision` is settable (21 digits by default; 50 worked for π, probe 29), which supports the deferred precision option.
 - (Resolved 2026-11-30 by D018 / F026: `e` and `i` are free names; the constants are Shift+Option+E / Shift+Option+I (changed from Cmd+E / Cmd+I, F029) and render upright in MathLive.) Remaining:
-  - Check Shift+Option+E and Shift+Option+I in real Safari and Firefox on macOS (Chrome confirmed 2026-11-30, F029).
+  - (Owner reports 2026-11-30 that Shift+Option+E/I and Ctrl+= work in their browser checks; Chrome confirmed in F029.)
   - Add a way to enter the constants without a shortcut (symbol button or MathLive virtual keyboard), since extensions or OS settings can claim any chord.
   - Check Shift+Alt+E / Shift+Alt+I on Windows/Linux (Alt+Shift alone switches keyboard layouts on Windows).
   - Make sure the normalizer never emits a bare `\mathrm{e}` or `\mathrm{i}`, which the engine reads as the constants (F026).
@@ -59,3 +59,10 @@ Raised 2026-11-30; the default is decided by D020 (evidence F027, F028). Remaini
 Raised 2026-11-30; evidence in `FINDINGS.md` F030 (and F021).
 
 - (Resolved 2026-11-30 by D021 / F031: results are shown in a read-only view, never in the editable field; confirmed by the owner's trial.)
+
+## Cell language
+
+Raised 2026-11-30; see `CELL_LANGUAGE.md` sections 9 and 10.
+
+- Comparison display: a bold-`=` cell computes true/false but shows nothing in the cell (the side panel shows the engine's `\top`). Decide what the cell shows.
+- User-defined functions (owner's request): `f(x):x^2`, then `f(2)=`. Probe the proposal in `CELL_LANGUAGE.md` section 9 (definition and call rules, values at definition vs. call time, recursion, engine support) before deciding.

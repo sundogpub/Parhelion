@@ -28,6 +28,7 @@ AI tutoring will be added only after the underlying mathematical notebook and de
 - `PROJECT.md` — project goals, architecture, design principles, and implementation phases
 - `DECISIONS.md` — significant architectural and technical decisions
 - `FINDINGS.md` — empirical results from prototypes and experiments
+- `CELL_LANGUAGE.md` — what a cell may contain, what it means, and how results and errors are shown
 - `TODO.md` — open items not yet decided
 - `CONCEPT.md` — original concept and implementation plan
 

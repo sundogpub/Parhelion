@@ -6,6 +6,7 @@ Web-based, Mathcad-style semantic math notebook for education (MathLive + Comput
 
 - `PROJECT.md`: goals, layer boundaries, phases, and the coding guidance for AI assistants (follow it). The "Immediate Next Task" section says what is current.
 - `DECISIONS.md`: numbered decisions D001… Check for "SUPERSEDED" before relying on one. The entry conventions (`:` definition, explicit `*`, full-name immutable units, `x=` display, bold `=` comparison, backslash Greek) are owner decisions; don't change them without being asked.
+- `CELL_LANGUAGE.md`: the current cell-language rules gathered from the decisions. Keep it in step with `DECISIONS.md` when a rule changes.
 - `FINDINGS.md`: empirical results F001… with the probes that produced them.
 - `TODO.md`: open questions. Don't silently resolve them in code; raise them.
 

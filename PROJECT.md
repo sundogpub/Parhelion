@@ -654,7 +654,7 @@ Phase 0 (technology probes) is complete: see the exit assessment at the end of `
 Before starting Phase 1:
 
 1. Settle the open items in `TODO.md` that Phase 1 code would build in: the `e`/`i` policy (a reserved `i` blocks `x_i`, D009), numeric display of constants, undo/copy behavior for the source/display swap (F021), on-cell error display, and the notebook-file questions (D017).
-2. Consolidate the current (non-superseded) entry conventions in D004–D016 into a single cell-language specification: what a cell may contain, what each form means, and the error each mistake produces.
+2. ~~Consolidate the entry conventions into a single cell-language specification~~: done, see `CELL_LANGUAGE.md`.
 
 Then build Phase 1 as new TypeScript code with tests, layered as language (tokenizer/parser replacing the regex normalizer), evaluation (replay with D002 eager binding), notebook model and serialization (D017), and UI. Turn the Phase 0 probe cases into assertion tests for the language and evaluation layers before building the UI. Put a rough notebook in front of a few students as early as possible.
 
