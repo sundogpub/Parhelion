@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ComputeEngine } from '@cortex-js/compute-engine';
+import { lex } from '../src/lang/lexer.ts';
+import { resolveNames, internalName, displayName, type IndexEvaluator } from '../src/lang/names.ts';
+
+const ce = new ComputeEngine();
+const noIndex: IndexEvaluator = () => { throw new Error('evalIndex must not be called'); };
+const parsed = (latex: string, evalIndex: IndexEvaluator = noIndex): unknown => ce.parse(resolveNames(lex(latex), evalIndex)).json;
+const target = (latex: string, evalIndex: IndexEvaluator = noIndex): string | null => internalName(lex(latex), evalIndex);
+
+test('multi-letter names are single symbols, not products', () => {
+  assert.deepEqual(parsed('ab\\cdot x2'), ['Multiply', 'ab', 'x2']);
+});
+
+test('function words and commands become the engine function', () => {
+  assert.deepEqual(parsed('\\sin\\left(x\\right)'), ['Sin', 'x']);
+  assert.deepEqual(parsed('sin(x)'), ['Sin', 'x']);
+});
+
+test('a Greek letter and its spelled-out word are different names; \\pi stays the constant', () => {
+  assert.equal(parsed('\\rho'), 'rho__');
+  assert.equal(parsed('rho'), 'rho');
+  assert.equal(parsed('\\pi'), 'Pi');
+});
+
+test('named subscripts', () => {
+  assert.equal(target('x.abs'), 'x_abs');
+  assert.equal(target('x_{\\mathrm{abs}}'), 'x_abs');
+  assert.equal(target('\\rho.air'), 'rho___air');
+  assert.equal(target('\\rho_{\\mathrm{air}}'), 'rho___air');
+  assert.equal(parsed('v.max'), 'v_max');
+});
+
+test('index subscripts are evaluated; literal integers are not', () => {
+  const seen: string[] = [];
+  const three = (s: string): number => { seen.push(s); return 3; };
+  assert.equal(target('x_{j+1}', three), 'x_3');
+  assert.equal(seen.length, 1);
+  assert.equal(target('x_2'), 'x_2');
+  assert.equal(target('x_{12}'), 'x_12');
+  assert.equal(parsed('x_j', three), 'x_3');
+});
+
+test('upright \\mathrm and \\operatorname names read as plain names', () => {
+  assert.equal(parsed('\\mathrm{meter}'), 'meter');
+  assert.equal(parsed('\\operatorname{meter}'), 'meter');
+});
+
+test('internalName is null when the tokens are not a single name', () => {
+  assert.equal(target('x+1'), null);
+  assert.equal(target('2'), null);
+});
+
+test('displayName gives the student spelling of an internal name', () => {
+  assert.equal(displayName('rho__'), '\\rho');
+  assert.equal(displayName('x_abs'), 'x.abs');
+  assert.equal(displayName('rho___air'), '\\rho.air');
+  assert.equal(displayName('rho___2'), '\\rho_2');
+  assert.equal(displayName('x_2'), 'x_2');
+  assert.equal(displayName('meter'), 'meter');
+});
