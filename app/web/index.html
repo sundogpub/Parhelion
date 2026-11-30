@@ -10,6 +10,11 @@
   header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem;
     background: #fff; border-bottom: 1px solid var(--line); }
   header h1 { font-size: 1rem; margin: 0; font-weight: 600; cursor: default; }
+  nav { display: flex; gap: .25rem; }
+  nav button { font: inherit; font-size: .85rem; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  nav button:hover { border-color: var(--muted); }
+  #status { font-size: .85rem; color: var(--muted); }
+  #status.error { color: var(--error); }
   main { max-width: 52rem; margin: 1rem auto; padding: 0 1rem; }
   .cell { margin: .35rem 0; }
   .slot { position: relative; }
@@ -30,7 +35,16 @@
 </style>
 </head>
 <body>
-<header><h1>Notebook</h1></header>
+<header>
+  <h1 id="file-name">Untitled</h1>
+  <nav>
+    <button id="new" type="button" title="New notebook">New</button>
+    <button id="open" type="button" title="Open… (⌘O)">Open…</button>
+    <button id="save" type="button" title="Save (⌘S)">Save</button>
+    <button id="save-as" type="button" title="Save As… (⇧⌘S)">Save As…</button>
+  </nav>
+  <span id="status" role="status"></span>
+</header>
 <main>
   <div id="cells"></div>
   <button id="add-cell" type="button" title="Add a cell at the end">+ cell</button>
