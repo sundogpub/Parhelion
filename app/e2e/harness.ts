@@ -1,0 +1,93 @@
+// End-to-end harness: serve app/ with esbuild (bundling src/main.ts in memory) and drive Google Chrome.
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import * as esbuild from 'esbuild';
+import { chromium, type Page } from 'playwright-core';
+
+const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+export const CHROME_PATH = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// Pass as a test option: tests are skipped (not failed) when Chrome is not installed.
+export const skipWithoutChrome: string | false = existsSync(CHROME_PATH) ? false : `Google Chrome not found at ${CHROME_PATH} (set CHROME_PATH)`;
+
+export async function startApp(query = ''): Promise<{ page: Page; close(): Promise<void> }> {
+  const ctx = await esbuild.context({
+    entryPoints: [resolve(APP_DIR, 'src/main.ts')], bundle: true, format: 'esm',
+    outfile: resolve(APP_DIR, 'web/dist/app.js'), logLevel: 'silent',
+  });
+  const { port } = await ctx.serve({ servedir: APP_DIR, host: '127.0.0.1' });
+  const browser = await chromium.launch({ executablePath: CHROME_PATH });
+  const close = async (): Promise<void> => { await browser.close(); await ctx.dispose(); };
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.goto(`http://127.0.0.1:${port}/web/index.html${query ? `?${query}` : ''}`);
+    await page.waitForFunction(() => document.querySelectorAll('.cell math-field.edit').length > 0);
+    return { page, close };
+  } catch (e) {
+    await close(); // never leave a browser or server running when setup fails
+    throw e;
+  }
+}
+
+const cell = (page: Page, i: number) => page.locator('.cell').nth(i);
+
+// MathLive moves focus asynchronously, so helpers wait for focus to settle before returning.
+const waitForFocus = (page: Page, i: number) => page.waitForFunction(
+  (n) => [...document.querySelectorAll('.cell')].findIndex((c) => c.contains(document.activeElement)) === n, i);
+
+// Click into cell i (its result view if showing, else its field) and wait until it has focus.
+export async function focusCell(page: Page, i: number): Promise<void> {
+  await cell(page, i).locator('.slot').click();
+  await waitForFocus(page, i);
+}
+
+export async function typeInto(page: Page, i: number, keys: string): Promise<void> {
+  await focusCell(page, i);
+  await page.keyboard.type(keys);
+}
+
+// Move focus away from every cell.
+export async function clickOutside(page: Page): Promise<void> {
+  await page.locator('header h1').click();
+  await waitForFocus(page, -1);
+}
+
+export async function waitForFocusedCell(page: Page, i: number): Promise<void> {
+  await waitForFocus(page, i);
+}
+
+export async function sources(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __notebook(): { cells: { source: string }[] } }).__notebook().cells.map((c) => c.source));
+}
+
+export async function loadSources(page: Page, list: string[]): Promise<void> {
+  await page.evaluate((l) => (window as unknown as { __load(s: string[]): void }).__load(l), list);
+}
+
+// The result view's LaTeX if the view is standing in for the field, else null.
+export async function shown(page: Page, i: number): Promise<string | null> {
+  return cell(page, i).evaluate((el) => (el.querySelector('.slot')?.classList.contains('showing-view')
+    ? (el.querySelector('math-field.view') as unknown as { value: string }).value : null));
+}
+
+export async function message(page: Page, i: number): Promise<string> {
+  return (await cell(page, i).locator('.message').textContent()) ?? '';
+}
+
+export async function cellCount(page: Page): Promise<number> {
+  return page.locator('.cell').count();
+}
+
+// Index of the cell whose edit field has focus, or -1.
+export async function focusedCell(page: Page): Promise<number> {
+  return page.evaluate(() => [...document.querySelectorAll('.cell')].findIndex((c) => c.contains(document.activeElement)));
+}
+
+// Wait until the model's sources equal the expected list (MathLive applies keystrokes asynchronously).
+export async function waitForSources(page: Page, expected: string[]): Promise<void> {
+  await page.waitForFunction(
+    (e) => JSON.stringify((window as unknown as { __notebook(): { cells: { source: string }[] } }).__notebook().cells.map((c) => c.source)) === JSON.stringify(e),
+    expected);
+}
