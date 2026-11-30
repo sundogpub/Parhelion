@@ -9,7 +9,7 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F019.
 - (Resolved 2026-11-30 by D019 / F027: `=` always displays a number.)
 - `ce.precision` is settable (21 digits by default; 50 worked for π, probe 29), which supports the deferred precision option.
 - (Resolved 2026-11-30 by D018 / F026: `e` and `i` are free names; the constants are Shift+Option+E / Shift+Option+I (changed from Cmd+E / Cmd+I, F029) and render upright in MathLive.) Remaining:
-  - Check Shift+Option+E and Shift+Option+I in real Safari, Chrome and Firefox on macOS.
+  - Check Shift+Option+E and Shift+Option+I in real Safari and Firefox on macOS (Chrome confirmed 2026-11-30, F029).
   - Add a way to enter the constants without a shortcut (symbol button or MathLive virtual keyboard), since extensions or OS settings can claim any chord.
   - Check Shift+Alt+E / Shift+Alt+I on Windows/Linux (Alt+Shift alone switches keyboard layouts on Windows).
   - Make sure the normalizer never emits a bare `\mathrm{e}` or `\mathrm{i}`, which the engine reads as the constants (F026).

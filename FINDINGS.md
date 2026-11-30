@@ -424,6 +424,7 @@ Consequences observed:
 - In the owner's Chrome, Cmd+E opened the Claude in Chrome extension instead of inserting the constant, and the cell then showed a parse error (its exact source was not captured). Extension shortcuts are handled by the browser before the page receives the key, so `preventDefault` in the page cannot reclaim them. Any student's extension set could claim any Cmd chord in the same way.
 - Headless Google Chrome (no extensions) inserted `\exponentialE` for Cmd+E and evaluated it without error, which confirms the failure was the extension, not the sandbox.
 - Shift+Option+E and Shift+Option+I are unused: our Greek-capitals layout leaves E and I unbound (Latin look-alikes) and MathLive has no default on either. Bound by physical key (`shift+alt+[KeyE]`), they insert `\exponentialE` / `\imaginaryI` in both headless browsers, with the adjacent Greek chords (Option+E → ε, Shift+Option+D → Δ) unaffected.
+- Owner's manual test in real Google Chrome on macOS (with extensions installed): Shift+Option+E and Shift+Option+I insert the constants as intended. In the same browser, Shift+Cmd+I is claimed system-wide by a mail app, another example of Cmd chords being unavailable to the page.
 - Not yet tested: Shift+Option+E/I in real Safari and Firefox, and Shift+Alt on Windows/Linux.
 
 **Implication:** Cmd chords belong to the browser and its extensions and are unreliable for entry. The constants move to Shift+Option+E/I, keeping all special-symbol entry on the Option modifier. See D018 (updated).
