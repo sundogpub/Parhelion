@@ -414,6 +414,20 @@ Consequences observed:
 
 **Implication:** The display format is about 40 lines, independent of the engine, and easy to unit-test. It belongs in the Phase 1 display layer as a pure function. See D020.
 
+### F029 — Browser extensions can take Cmd shortcuts before the page sees them; Shift+Option+E/I are free
+
+**Question:** Do the D018 chords (Cmd+E / Cmd+I) work in a real browser, not only in headless Chromium (F026)?
+
+**Test / experiment:** Owner's manual test in Google Chrome on macOS (2026-11-30); probe 47 rerun in headless Chromium and in headless Google Chrome; probe 25 for MathLive's default bindings.
+
+**Result:**
+- In the owner's Chrome, Cmd+E opened the Claude in Chrome extension instead of inserting the constant, and the cell then showed a parse error (its exact source was not captured). Extension shortcuts are handled by the browser before the page receives the key, so `preventDefault` in the page cannot reclaim them. Any student's extension set could claim any Cmd chord in the same way.
+- Headless Google Chrome (no extensions) inserted `\exponentialE` for Cmd+E and evaluated it without error, which confirms the failure was the extension, not the sandbox.
+- Shift+Option+E and Shift+Option+I are unused: our Greek-capitals layout leaves E and I unbound (Latin look-alikes) and MathLive has no default on either. Bound by physical key (`shift+alt+[KeyE]`), they insert `\exponentialE` / `\imaginaryI` in both headless browsers, with the adjacent Greek chords (Option+E → ε, Shift+Option+D → Δ) unaffected.
+- Not yet tested: Shift+Option+E/I in real Safari and Firefox, and Shift+Alt on Windows/Linux.
+
+**Implication:** Cmd chords belong to the browser and its extensions and are unreliable for entry. The constants move to Shift+Option+E/I, keeping all special-symbol entry on the Option modifier. See D018 (updated).
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

@@ -347,24 +347,28 @@ Student testing shows that download-style saving in Safari/Firefox loses work or
 
 ---
 
-### D018 — Plain `e` and `i` are ordinary names; the constants are entered with Cmd+E / Cmd+I (decided)
+### D018 — Plain `e` and `i` are ordinary names; the constants are entered with Shift+Option+E / Shift+Option+I (decided; chord changed from Cmd+E / Cmd+I, F029)
 
 **Decision:**  
-`e` and `i` typed as plain letters are ordinary student variables, like any other single-letter name. Euler's number and the imaginary unit are entered with Cmd+E and Cmd+I, stored as `\exponentialE` and `\imaginaryI`, and rendered upright. π is unchanged: it is the Greek letter `\pi` (Option+P), which is already the constant (D016). Option/Alt remains reserved for Greek letters.
+`e` and `i` typed as plain letters are ordinary student variables, like any other single-letter name. Euler's number and the imaginary unit are entered with Shift+Option+E and Shift+Option+I (Shift+Alt on other platforms), stored as `\exponentialE` and `\imaginaryI`, and rendered upright. π is unchanged: it is the Greek letter `\pi` (Option+P), which is already the constant (D016). Option/Alt is the modifier for special symbols: Greek letters, and these two constants in the Shift+Option slots that the Greek-capitals layout leaves free (capital Epsilon and Iota are Latin look-alikes). Cmd chords are left to the browser.
+
+The chord was first Cmd+E / Cmd+I. In real Chrome, Cmd+E was taken by a browser extension's shortcut before the page saw it (F029), and no page can override that.
 
 **Reason:**  
 Project owner's direction. A reserved `i` blocks `x_i` indexing (D009) and a reserved `e` blocks a common variable name. A modifier key keeps the constants one keystroke away without making the letters ambiguous, consistent with D013/D016 (Greek by modifier, plain spellings free).
 
 **Evidence / context:**  
-F026; probes 46, 47. Implemented in `phase0/replay.mjs` (two `ce.declare` calls per engine) and `phase0/greek-keys.mjs` (`constantBindings`).
+F026, F029; probes 46, 47. Implemented in `phase0/replay.mjs` (two `ce.declare` calls per engine) and `phase0/greek-keys.mjs` (`constantBindings`).
 
 **Alternatives considered:**  
 - Keep `e`/`i` reserved with a clear error: blocks indexing.
 - Option+E / Option+I: taken by ε and ι in the Greek layout.
+- Cmd+E / Cmd+I (first choice): can be claimed by browser extensions or browser menus (F029).
+- Ctrl+E / Ctrl+I on macOS: would remove MathLive's Ctrl+E (move to end), and Ctrl+E is the browser search bar on Windows/Linux.
 - Backslash commands only (`\exponentialE`): not typeable by students.
 
 **Revisit if:**  
-Real-browser testing shows Cmd+E or Cmd+I cannot be captured reliably (Safari/Firefox page commands), or the Windows/Linux equivalent cannot avoid Ctrl+E (browser search bar). In either case another chord can be substituted without changing the stored form. Also revisit if students do not notice the upright/italic difference and confuse the constant with a variable `e`.
+Real-browser testing shows Shift+Option+E or Shift+Option+I cannot be captured reliably in Safari or Firefox, or Shift+Alt+letter clashes with Windows/Linux keyboard-layout switching. In either case another chord can be substituted without changing the stored form. A way to enter the constants that needs no shortcut (a symbol button or the MathLive virtual keyboard) is still worth adding for students whose setup claims the chord. Also revisit if students do not notice the upright/italic difference and confuse the constant with a variable `e`.
 
 ---
 

@@ -13,10 +13,12 @@ const cap = (c) => c.toUpperCase();
 
 // MathLive keybinding entries, by physical key (layout independent: Option+letter on macOS
 // otherwise reports a composed character such as "å").
-// D018: the constants e and i by Cmd+E / Cmd+I (Ctrl on other platforms, untested); Option/Alt stays Greek.
+// D018: the constants e and i by Shift+Option+E / Shift+Option+I (Shift+Alt elsewhere). These slots are
+// free because capital Epsilon/Iota are Latin look-alikes and unbound above. Cmd chords were dropped:
+// browser extensions can claim them before the page sees the key (Cmd+E, F026).
 export const constantBindings = () => [
-  { key: 'meta+[KeyE]', command: ['insert', '\\exponentialE'] },
-  { key: 'meta+[KeyI]', command: ['insert', '\\imaginaryI'] },
+  { key: 'shift+alt+[KeyE]', command: ['insert', '\\exponentialE'] },
+  { key: 'shift+alt+[KeyI]', command: ['insert', '\\imaginaryI'] },
 ];
 
 export const greekBindings = () => [
