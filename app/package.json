@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js",
     "serve": "npm run build && esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js --servedir=. --serve=8766",
-    "e2e": "node --test 'e2e/**/*.test.ts'"
+    "e2e": "node --test --test-concurrency=1 'e2e/**/*.test.ts'"
   },
   "dependencies": {
     "@cortex-js/compute-engine": "0.148.0",
