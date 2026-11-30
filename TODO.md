@@ -64,5 +64,7 @@ Raised 2026-11-30; evidence in `FINDINGS.md` F030 (and F021).
 
 Raised 2026-11-30; see `CELL_LANGUAGE.md` sections 9 and 10.
 
-- Comparison display: a bold-`=` cell computes true/false but shows nothing in the cell (the side panel shows the engine's `\top`). Decide what the cell shows.
+- (Resolved 2026-11-30 by D022 / F032: comparisons show true/false.)
+- MathLive's menu and virtual keyboard insert constructs the language does not support (matrices, integrals, sums). Decide whether Phase 1 limits them, and add specific "not supported yet" errors (F032).
+- The normalizer mangles LaTeX environments (`\begin{pmatrix}`) and big-operator limits (`\int_0^1`, `\sum_{n=1}`); fix when those constructs are added (F032).
 - User-defined functions (owner's request): `f(x):x^2`, then `f(2)=`. Probe the proposal in `CELL_LANGUAGE.md` section 9 (definition and call rules, values at definition vs. call time, recursion, engine support) before deciding.

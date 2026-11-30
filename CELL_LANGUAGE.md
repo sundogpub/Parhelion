@@ -23,7 +23,7 @@ Status (2026-11-30): all rules below are implemented in the Phase 0 sandbox (`ph
 | Definition | `x:3*meter` | x := 3·meter | Binds `x` to the value of the right side | D004 |
 | Display | `x=` | x = 3·meter | Shows the value of the left side | D012, D015 |
 | Display in units | `x=centimeter` | x = 300·centimeter | Shows the value in units of the right side | D015 |
-| Comparison | `x` Ctrl+= `y` | x **=** y | Tests equality; result is true/false | D015 |
+| Comparison | `x` Ctrl+= `y` | x **=** y   true | Tests equality; shows true or false | D015, D022 |
 | Expression | `x+1` | x + 1 | Evaluated and checked; nothing is shown | — |
 
 Rules:
@@ -109,6 +109,7 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
 | Invalid operation on quantities | `meter+second` | quantity-op-unevaluated (Phase 0 heuristic) | diagnostic |
+| Comparison cannot be decided | `L` bold= `3*second` | comparison-undecided | diagnostic |
 
 Message wording is Phase 0 text and needs rewriting for students. Errors must be shown on the cell itself, not only in a side panel (TODO).
 
@@ -161,8 +162,8 @@ Questions to answer with a probe first:
 
 These affect the language and are tracked in `TODO.md`:
 
-- **Comparison result display:** a comparison computes true/false but the cell currently shows nothing; the side panel shows the engine's `\top`. Decide what the cell shows (for example "true"/"false", or 1/0 as Mathcad did).
-- **Comparison of incompatible quantities** (`L ≡ 3 second`) is left unevaluated without a clear error.
+- **Comparison of incompatible quantities** (`L ≡ 3 second`) shows nothing and gets a `comparison-undecided` diagnostic; a student-readable dimension error is Phase 2 work.
+- **Menu and virtual keyboard:** MathLive's menu (☰) and on-screen keyboard (⌨) can insert matrices, integrals, sums and other constructs the language does not support; today these give "cannot parse this expression" (F032). Decide whether Phase 1 limits them to supported constructs and adds "not supported yet" errors.
 - **Dimension checking** is still a Phase 0 heuristic (D003); it is Phase 2 work.
 - **Upright multi-letter names** (D010): `kilopascal` currently renders as italic letters, like a product of variables.
 - **Unit table and abbreviations:** comprehensive set, naming of common abbreviations (`psi`, `lb`, `deg`).

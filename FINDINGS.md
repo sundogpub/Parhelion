@@ -457,6 +457,20 @@ Consequences observed:
 
 **Implication:** Showing the result in a separate read-only element fixes the F030 undo problem and keeps the field's undo history purely the student's own typing. It also means copying from the editable field copies the source (the F021 copy concern), since the result is never in it. See D021.
 
+### F032 — Comparisons can show true/false; MathLive's menu and keyboard offer far more than the cell language accepts
+
+**Question:** (1) Can a comparison cell show its result? (2) The owner noticed that MathLive's menu (☰) and virtual keyboard (⌨) insert constructs such as matrices; are they supported?
+
+**Test / experiment:** Owner's sandbox test (2026-11-30): `A:=` followed by a 2×2 matrix from the menu gave "cannot parse this expression", so `A=` reported A undefined. Probe 51 (comparisons through the replay); a Node check of the engine and our normalizer on a matrix, an integral, a sum, an nth root, an absolute value and d/dx.
+
+**Result:**
+- Comparisons: the engine returns `True`/`False` for decidable comparisons, including across units (`L ≡ 300·centimeter` with L = 3 m is `True`). Appending `\quad\text{true}` or `\text{false}` to the source gives a readable result in the D021 view. An incompatible comparison (`L ≡ 3·second`) stays unevaluated and now gets a `comparison-undecided` diagnostic. Before this, the cell showed nothing and the side panel showed the engine's `\top`.
+- Matrices: the Compute Engine parses `\begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}` as a `Matrix` and evaluates `\det` of it (−2). The failure is ours: the normalizer lexes the environment name `pmatrix` as an identifier (`\begin{\operatorname{pmatrix}}`).
+- `\int_0^1 x\,dx` and `\sum_{n=1}^{3} n` fail in our normalizer, which treats `_0` and `_{n=1}` as index subscripts. `\sqrt[3]{8}` (Root), `|x|` (Abs) and `\frac{d}{dx}x^2` (D) pass through.
+- MathLive's menu and virtual keyboard can insert many such constructs (matrices, integrals, sums, limits, colors, text). Most are outside the Phase 1 scope (PROJECT.md: matrices and calculus are Phase 7), and today they produce a generic "cannot parse" error.
+
+**Implication:** Comparison display is a small change (D022). For the editor, what students can insert should match what the cell language supports: limit MathLive's menu and virtual keyboard to supported constructs, and give a specific "not supported yet" error for others (for example pasted matrices). The engine's own support for matrices, roots and derivatives is good news for Phase 7, but our lexer must learn to leave LaTeX environments and big-operator limits alone.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

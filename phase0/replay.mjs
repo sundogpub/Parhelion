@@ -115,6 +115,12 @@ export function replay(nb, { mathcad = false } = {}) {
       const res = rhs.evaluate();
       out.result = res.json;
       out.resultLatex = res.latex;
+      // D022: a comparison (bold =) shows true/false after the expression; undecided shows nothing + diagnostic
+      if (isRel && out.undefinedRefs.length === 0) {
+        if (res.json === 'True' || res.json === 'False')
+          out.displayLatex = `${cell.source}\\quad\\text{${res.json === 'True' ? 'true' : 'false'}}`;
+        else out.diagnostics.push({ code: 'comparison-undecided' });
+      }
       // D019: '=' always shows a number (constants, rationals, roots resolved); the stored result stays exact
       if (dm && out.undefinedRefs.length === 0) { out.display = valueLatex(res.N()); out.displayLatex = cell.source + out.display; }
       if (req && out.undefinedRefs.length === 0) {

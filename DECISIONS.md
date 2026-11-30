@@ -413,6 +413,26 @@ Exercises need a different precision, or teaching significant figures calls for 
 
 ---
 
+### D022 — A comparison cell shows "true" or "false" (decided)
+
+**Decision:**  
+A comparison (bold `=`, D015) shows its result after the expression as the word **true** or **false**: `x = y   true`. If the comparison cannot be decided (incompatible quantities, symbolic leftovers), nothing is shown and the cell gets a diagnostic.
+
+**Reason:**  
+Project owner's choice. Words are clearer to students than Mathcad's 1/0 or the engine's ⊤/⊥.
+
+**Evidence / context:**  
+F032; probe 51. `displayLatex` for relations in `phase0/replay.mjs`.
+
+**Alternatives considered:**  
+- 1/0 (Mathcad): compact, but reads as a number.
+- ⊤/⊥ (engine LaTeX): unfamiliar to most students.
+
+**Revisit if:**  
+Comparisons are used inside larger expressions (booleans as values), where a numeric or symbolic form may be needed.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
