@@ -45,6 +45,8 @@ const BOLD_EQ = /\\mathrel\{\\(?:bm|mathbf|boldsymbol)\{=\}\}|\\(?:bm|mathbf|bol
 
 export function replay(nb, { mathcad = false } = {}) {
   const ce = new ComputeEngine();
+  // D018: plain e and i are ordinary names; the constants are \exponentialE / \imaginaryI (Cmd+E / Cmd+I)
+  ce.declare('e', 'unknown'); ce.declare('i', 'unknown');
   const values = new Map(); // name -> evaluated value defined so far
   const builtins = new Set(); // immutable names (units)
   if (mathcad) // units are data: ordinary symbols bound to Quantity(1, base)

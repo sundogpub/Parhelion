@@ -347,4 +347,25 @@ Student testing shows that download-style saving in Safari/Firefox loses work or
 
 ---
 
+### D018 — Plain `e` and `i` are ordinary names; the constants are entered with Cmd+E / Cmd+I (decided)
+
+**Decision:**  
+`e` and `i` typed as plain letters are ordinary student variables, like any other single-letter name. Euler's number and the imaginary unit are entered with Cmd+E and Cmd+I, stored as `\exponentialE` and `\imaginaryI`, and rendered upright. π is unchanged: it is the Greek letter `\pi` (Option+P), which is already the constant (D016). Option/Alt remains reserved for Greek letters.
+
+**Reason:**  
+Project owner's direction. A reserved `i` blocks `x_i` indexing (D009) and a reserved `e` blocks a common variable name. A modifier key keeps the constants one keystroke away without making the letters ambiguous, consistent with D013/D016 (Greek by modifier, plain spellings free).
+
+**Evidence / context:**  
+F026; probes 46, 47. Implemented in `phase0/replay.mjs` (two `ce.declare` calls per engine) and `phase0/greek-keys.mjs` (`constantBindings`).
+
+**Alternatives considered:**  
+- Keep `e`/`i` reserved with a clear error: blocks indexing.
+- Option+E / Option+I: taken by ε and ι in the Greek layout.
+- Backslash commands only (`\exponentialE`): not typeable by students.
+
+**Revisit if:**  
+Real-browser testing shows Cmd+E or Cmd+I cannot be captured reliably (Safari/Firefox page commands), or the Windows/Linux equivalent cannot avoid Ctrl+E (browser search bar). In either case another chord can be substituted without changing the stored form. Also revisit if students do not notice the upright/italic difference and confuse the constant with a variable `e`.
+
+---
+
 _No change to the core stack (MathLive + Compute Engine, no SymPy, no custom editor, no framework) has been made._

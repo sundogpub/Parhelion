@@ -369,6 +369,22 @@ Consequences observed:
 
 **Implication:** The backslash rule is cheap and removes a family of confusing errors. It supersedes the reserved-spelling part of D013 (the Alt chords stay). Names are case-sensitive: `PSI` and `psi` are different names, so no technical complication arises from capitalization; `psi` is the conventional unit spelling.
 
+### F026 — `e` and `i` can be freed as names; Cmd+E / Cmd+I enter the constants, which render upright
+
+**Question:** Can plain `e` and `i` be ordinary student variables (so `x_i` indexing works) while the constants are entered with a modified keystroke, without clashing with the Option/Alt Greek layout?
+
+**Test / experiment:** probe 46 (engine and full Mathcad-mode replay), probe 47 (real keystrokes in the sandbox, headless Chromium), and MathLive's default keybinding list (probe 25).
+
+**Result:**
+- No clash: Greek uses Option/Alt (Option+E is ε, Option+I is ι). MathLive has no default binding on Cmd+E or Cmd+I. Its only nearby defaults are Ctrl+E / Shift+Ctrl+E on macOS (move/extend to the end of the field), which matters only if non-Mac platforms use Ctrl for the constants.
+- With `ce.declare('e','unknown')` and `ce.declare('i','unknown')` on each fresh engine, the replay accepts `e := 3` and `i := 2`, `x_i := 5` defines `x_2`, and `e+i=` shows 5. The constants stay separate: `\exponentialE` parses to `ExponentialE`, `\imaginaryI` to `["Complex",0,1]`, and `\exponentialE^{\imaginaryI\cdot\pi}=` gives −1 with `i` defined as 2.
+- Bindings `meta+[KeyE]` → `\exponentialE` and `meta+[KeyI]` → `\imaginaryI` insert the constants. MathLive renders them **upright** while plain `e` and `i` stay italic (computed `font-style` `normal` vs `italic`), the ISO convention for constants vs variables.
+- `\mathrm{e}` and `\mathrm{i}` also parse as the constants. Our normalizer produces `\mathrm{…}` for named subscripts (D009) and may for upright names (D010), so it must never emit a bare single-letter `\mathrm{e}` / `\mathrm{i}` that reaches the engine.
+- Constants still stay symbolic in display cells (`2\cdot\exponentialE=` shows `2·e`, not 5.436…), the separate numeric-resolution item from F019.
+- Not tested: real browsers with their menus. On macOS, Safari and Firefox use Cmd+I for page-level commands (mail page, page info) and Cmd+E is "use selection for find"; whether the field's handler pre-empts them is unverified. On Windows/Linux the Ctrl equivalents clash with browser shortcuts (Ctrl+E focuses the search bar).
+
+**Implication:** The owner's preferred scheme works on the existing stack with two engine declarations and two keybindings, and it unblocks indexed variables. The upright rendering gives students a visible distinction. Remaining risk is browser shortcut interception, which only a real-browser check can settle. See D018.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

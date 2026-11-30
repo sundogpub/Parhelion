@@ -13,6 +13,12 @@ const cap = (c) => c.toUpperCase();
 
 // MathLive keybinding entries, by physical key (layout independent: Option+letter on macOS
 // otherwise reports a composed character such as "å").
+// D018: the constants e and i by Cmd+E / Cmd+I (Ctrl on other platforms, untested); Option/Alt stays Greek.
+export const constantBindings = () => [
+  { key: 'meta+[KeyE]', command: ['insert', '\\exponentialE'] },
+  { key: 'meta+[KeyI]', command: ['insert', '\\imaginaryI'] },
+];
+
 export const greekBindings = () => [
   ...Object.entries(GREEK_LOWER).map(([k, n]) => ({ key: `alt+[Key${cap(k)}]`, command: ['insert', `\\${n}`] })),
   ...Object.entries(GREEK_UPPER).map(([k, n]) => ({ key: `shift+alt+[Key${cap(k)}]`, command: ['insert', `\\${n}`] })),
@@ -27,5 +33,5 @@ export function withGreek(defaults) {
   const norm = (key) => key.toLowerCase().replace(/\[key([a-z])\]/, '$1');
   const dropped = [];
   const kept = defaults.filter((b) => (taken.has(norm(b.key)) ? (dropped.push(b), false) : true));
-  return { bindings: [...kept, ...greekBindings()], dropped };
+  return { bindings: [...kept, ...greekBindings(), ...constantBindings()], dropped };
 }

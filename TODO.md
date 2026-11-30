@@ -7,9 +7,11 @@ Open items that are not yet decisions. Move to `DECISIONS.md` once resolved.
 Raised 2026-10-12; evidence in `FINDINGS.md` F019.
 
 - Decide when `=` display cells resolve constants numerically (`x := π; x=` currently shows `x=π`, while `π*r^2=` with a unit shows a number). Mathcad-style always-numeric is the likely default; precision/format options are already deferred.
-- Decide the policy for `e` and `i`: the engine reserves both as constants even as plain letters (`e := 3` and `i := 2` fail). `i` is the natural index in `x_i`, so this blocks indexed variables in practice. Options: free them for student variables and enter the constants another way, or keep them reserved with a clear error (like the Greek spellings, D013).
-- Lead from probe 29 (2026-10-12): `ce.declare('e','real')` and `ce.declare('i','integer')` before the first assignment make `e := 3` and `i := 2` work, so freeing the letters is feasible per engine instance (not yet tried inside the full replay). `ce.precision` is settable (21 digits by default; 50 worked for π), which supports the deferred precision option.
-- Check that the engine's LaTeX for constants (`\exponentialE`, `\imaginaryI`) renders in MathLive.
+- `ce.precision` is settable (21 digits by default; 50 worked for π, probe 29), which supports the deferred precision option.
+- (Resolved 2026-11-30 by D018 / F026: `e` and `i` are free names; the constants are Cmd+E / Cmd+I and render upright in MathLive.) Remaining:
+  - Check Cmd+E and Cmd+I in real Safari, Chrome and Firefox on macOS: does the field capture them before the browser's page commands?
+  - Choose the Windows/Linux chord. Ctrl+E is the browser search bar there; it should match whatever modifier the bold `=` (Ctrl+=, D015) ends up using.
+  - Make sure the normalizer never emits a bare `\mathrm{e}` or `\mathrm{i}`, which the engine reads as the constants (F026).
 
 ## Display-unit request (`x=<quantity>`)
 
