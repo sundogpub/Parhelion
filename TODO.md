@@ -50,8 +50,8 @@ Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
 
 Raised 2026-11-30; the default is decided by D020 (evidence F027, F028). Remaining:
 
-- Confirm trailing-zero trimming: it currently shows `7` and `0.5`, not `7.000` and `0.5000`. Keeping zeros would make every result show exactly 4 significant figures.
-- Decide whether students can change the format per cell or per notebook (deferred option), and whether the format is saved in the file (D017).
+- (Settled 2026-11-30: trailing zeros stay trimmed by default, D020.)
+- Later (owner's direction 2026-11-30): user options for display precision (default 4 significant figures) and trailing zeros (default trimmed). Still to decide then: per cell or per notebook, and whether the setting is saved in the file (D017).
 - Check how `1.234\times10^{-2}` and `2\,\imaginaryI` look in a MathLive display cell, and whether units after a scientific number need parentheses or extra spacing.
 
 ## Result display vs. undo (Phase 1 UI)
