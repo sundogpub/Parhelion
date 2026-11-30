@@ -6,7 +6,7 @@ Open items that are not yet decisions. Move to `DECISIONS.md` once resolved.
 
 Raised 2026-10-12; evidence in `FINDINGS.md` F019.
 
-- Decide when `=` display cells resolve constants numerically (`x := π; x=` currently shows `x=π`, while `π*r^2=` with a unit shows a number). Mathcad-style always-numeric is the likely default; precision/format options are already deferred.
+- (Resolved 2026-11-30 by D019 / F027: `=` always displays a number.)
 - `ce.precision` is settable (21 digits by default; 50 worked for π, probe 29), which supports the deferred precision option.
 - (Resolved 2026-11-30 by D018 / F026: `e` and `i` are free names; the constants are Cmd+E / Cmd+I and render upright in MathLive.) Remaining:
   - Check Cmd+E and Cmd+I in real Safari, Chrome and Firefox on macOS: does the field capture them before the browser's page commands?
@@ -44,3 +44,13 @@ Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
 - Choose autosave storage (localStorage vs. IndexedDB), how often to write, and how to offer recovery on the next visit (silently restore vs. ask).
 - Decide what "New" and "Open" do when there are unsaved changes, and how the current file name is shown.
 - Decide whether loading a file written by a different Compute Engine version only warns, or re-runs and reports cells whose results changed.
+
+## Number display format
+
+Raised 2026-11-30; evidence in `FINDINGS.md` F027. Needed in Phase 1, since D019 makes every display numeric.
+
+- Choose the default format: significant digits vs. decimal places (Mathcad used 3 decimal places), trailing zeros, and when to switch to scientific notation.
+- Make precision consistent: the engine currently shows 25 digits for π, 21 for e and 1/3, and 17 for quantities.
+- Hide floating-point noise in unit conversions (`125663.70614359171` for π·(2 m)² in cm²).
+- Format complex results as `2i`, not `2.0\imaginaryI`.
+- Decide whether students can change the format per cell or per notebook (deferred option), and whether the format is saved in the file (D017).

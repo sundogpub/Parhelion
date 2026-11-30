@@ -385,6 +385,20 @@ Consequences observed:
 
 **Implication:** The owner's preferred scheme works on the existing stack with two engine declarations and two keybindings, and it unblocks indexed variables. The upright rendering gives students a visible distinction. Remaining risk is browser shortcut interception, which only a real-browser check can settle. See D018.
 
+### F027 — Always-numeric `=` display works with one `.N()`; number formatting becomes the visible problem
+
+**Question:** Can every `=` display cell show a number (π, e, roots, rationals, trig of exact arguments) while definitions keep exact values?
+
+**Test / experiment:** probe 48 (Mathcad-mode replay). `replay.mjs` now applies `.N()` to the value shown by `x=` and to the ratio in `x=<quantity>`; the stored `result` is untouched.
+
+**Result:**
+- All cases display numbers: `x := π; x=` → 3.14159…, `2·e=` → 5.43656…, `1/3=` → 0.333…, `√2=` → 1.41421…, `sin(π/6)=` → 0.5, `n/2=` with n = 7 → 3.5, `e·meter=` → 2.71828…·meter, `e^(iπ)=` → −1. The `result` field stays exact (`"Pi"`, `["Rational",1,3]`, `["Sqrt",2]`).
+- Quantities were already numeric before this change: the engine folds π into a `Quantity` magnitude when a unit is present (`π·r^2` with r in meters is stored as 12.566…·m²). So for unit-bearing values the exact form is already lost at definition time; only unitless values keep exact forms.
+- The display now exposes raw engine precision, and it is inconsistent: 25 digits for π, 21 for e and 1/3, 17 (double) for quantities, plus floating-point noise in conversions (`A=centimeter^2` → 125663.70614359171).
+- Complex results display as `2.0\imaginaryI` for `√−4`, not `2i`.
+
+**Implication:** The numeric policy itself costs nothing. A display number format (significant digits or decimal places, trailing zeros, exponent threshold) is now needed before students see results, so the deferred precision/format option must become a Phase 1 default. See D019.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

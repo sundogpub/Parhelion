@@ -368,4 +368,24 @@ Real-browser testing shows Cmd+E or Cmd+I cannot be captured reliably (Safari/Fi
 
 ---
 
+### D019 — `=` always displays a number; stored results stay exact (decided)
+
+**Decision:**  
+A display cell (`x=` or `x=<quantity>`) always shows a numeric value: constants (π, e, i), rationals, roots and functions of exact arguments are evaluated numerically for display. The value bound by a definition is not changed; whatever the engine holds (exact for unitless values, numeric for quantities) stays as it is. Complex results display numerically as well.
+
+**Reason:**  
+Project owner's direction; matches Mathcad, where `=` always gives a number. Students using `=` want the answer, and a display of `x=π` reads as no answer.
+
+**Evidence / context:**  
+F027; probe 48. One `.N()` on the displayed value in `phase0/replay.mjs`.
+
+**Alternatives considered:**  
+- Show exact forms when available (`x=π`, `1/3=1/3`): CAS-style, but not what the worksheet model promises.
+- Make definitions numeric too: loses exactness that later symbolic features (Phase 7) might use, and gains nothing for display.
+
+**Revisit if:**  
+Exercises need exact answers (fractions, surds) to be shown; a separate exact-display operator could then be added without changing `=`.
+
+---
+
 _No change to the core stack (MathLive + Compute Engine, no SymPy, no custom editor, no framework) has been made._

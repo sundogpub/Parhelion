@@ -115,11 +115,12 @@ export function replay(nb, { mathcad = false } = {}) {
       const res = rhs.evaluate();
       out.result = res.json;
       out.resultLatex = res.latex;
-      if (dm && out.undefinedRefs.length === 0) { out.display = valueLatex(res); out.displayLatex = cell.source + out.display; }
+      // D019: '=' always shows a number (constants, rationals, roots resolved); the stored result stays exact
+      if (dm && out.undefinedRefs.length === 0) { out.display = valueLatex(res.N()); out.displayLatex = cell.source + out.display; }
       if (req && out.undefinedRefs.length === 0) {
         // value / requested quantity: a plain number is the magnitude to show with the requested unit;
         // a remaining quantity's unit is the leftover, shown after it (F022)
-        const R = ce.box(['Divide', res, reqExpr.evaluate()]).evaluate();
+        const R = ce.box(['Divide', res, reqExpr.evaluate()]).evaluate().N();
         const isQ = R.operator === 'Quantity';
         const mag = numText(isQ ? R.ops[0].json : R.json) ?? R.latex;
         out.display = `${mag}\\cdot ${req.raw[1].trim()}${isQ ? `\\cdot ${unitLatex(R.ops[1].json)}` : ''}`;
