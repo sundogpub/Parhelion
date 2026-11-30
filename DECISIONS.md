@@ -406,6 +406,7 @@ F028; probes 48, 49. `formatNumber` / `numText` in `phase0/normalize.mjs`.
 **Alternatives considered:**  
 - Fixed decimal places (early Mathcad's 3): shows 0.000 for small values and spurious digits for large ones.
 - Raw engine precision: inconsistent (17–25 digits) and noisy (F027).
+- Tracking significant figures of entered numbers and limiting displayed results to them (e.g. `10·kilopascal` shown as `1.0×10⁴·pascal`, `1 + 0.01 = 1`): considered and dropped by the owner (2026-11-30). Exact numbers (the 2 in `2·π·r`, exponents, counts) cannot be told apart from measured ones without extra notation or guessing; conventions for counting significant figures differ (`10` is 1 figure by the usual rule); and significant-figure arithmetic is only a rough stand-in for uncertainty. Mathcad does not do it either. If ever wanted, it would fit better as an optional diagnostic in sig-fig exercises (Phase 4+) than as a display rule.
 
 **Revisit if:**  
 Exercises need a different precision, or teaching significant figures calls for keeping trailing zeros (`7.000`, `0.5000`). A per-notebook or per-cell format option remains deferred.
