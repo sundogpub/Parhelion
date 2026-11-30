@@ -433,6 +433,26 @@ Comparisons are used inside larger expressions (booleans as values), where a num
 
 ---
 
+### D023 — Editor offers only what the cell language supports; long-term, support as much of MathLive as possible (decided)
+
+**Decision:**  
+(1) In Phase 1, MathLive's menu (☰) and virtual keyboard (⌨) are limited to constructs the cell language supports (Greek letters, fractions, powers, roots, built-in functions, units). (2) Anything unsupported that still reaches a cell (for example pasted LaTeX) gets a specific error naming the construct ("matrices are not supported yet"), not "cannot parse this expression". (3) Long-term goal: support as many of MathLive's constructs as possible. Each time the language gains a construct (matrices, sums, integrals, derivatives, …), the matching menu and keyboard entries are turned back on.
+
+**Reason:**  
+Project owner's direction. Offering students inputs that then fail is confusing, but the restriction is a stage, not a boundary: the owner wants the notebook to grow toward MathLive's full repertoire.
+
+**Evidence / context:**  
+F032: the Compute Engine already parses and evaluates matrices (`det` = −2), nth roots and `d/dx`; the failures were in our normalizer (environment names, big-operator limits). Much of the later work is therefore in our lexing layer, not in the engine.
+
+**Alternatives considered:**  
+- Leave the menu and keyboard fully open, with generic errors for unsupported input.
+- Keep a permanently small language (PROJECT.md's earlier "do not aim to become a general-purpose CAS"); the owner prefers broad support over time, still added deliberately and tested.
+
+**Revisit if:**  
+Students need a construct before its phase, or MathLive's menu/keyboard cannot be customized finely enough.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

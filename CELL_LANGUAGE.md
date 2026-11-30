@@ -163,7 +163,7 @@ Questions to answer with a probe first:
 These affect the language and are tracked in `TODO.md`:
 
 - **Comparison of incompatible quantities** (`L ≡ 3 second`) shows nothing and gets a `comparison-undecided` diagnostic; a student-readable dimension error is Phase 2 work.
-- **Menu and virtual keyboard:** MathLive's menu (☰) and on-screen keyboard (⌨) can insert matrices, integrals, sums and other constructs the language does not support; today these give "cannot parse this expression" (F032). Decide whether Phase 1 limits them to supported constructs and adds "not supported yet" errors.
+- **Menu and virtual keyboard** (decided, D023): Phase 1 limits them to supported constructs; other input gets a specific "not supported yet" error. Long-term, the language grows toward MathLive's full set of constructs. Still to do: choose the exact menu and keyboard contents.
 - **Dimension checking** is still a Phase 0 heuristic (D003); it is Phase 2 work.
 - **Upright multi-letter names** (D010): `kilopascal` currently renders as italic letters, like a product of variables.
 - **Unit table and abbreviations:** comprehensive set, naming of common abbreviations (`psi`, `lb`, `deg`).

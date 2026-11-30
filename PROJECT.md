@@ -517,7 +517,7 @@ Only after the core concept works, consider:
 
 Add capabilities in response to educational requirements.
 
-Do not aim to become a general-purpose CAS by default.
+Do not aim to become a general-purpose CAS by default. The owner's long-term goal (D023) is nevertheless to support as many of MathLive's input constructs as possible, added one at a time with tests; the Compute Engine already handles several of them (F032).
 
 ---
 
