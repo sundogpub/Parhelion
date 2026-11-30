@@ -143,11 +143,10 @@ f(2)=           displays 4
 
 - **Syntax:** a name directly followed by `(` is always function syntax, because implied multiplication never exists (D007). `name(p1, p2, …) := expression` defines; `name(arguments)` calls. Implied multiplication stays an error where no name precedes the parenthesis: `2(a+b)`, `(a+b)(a-b)`, `2a`.
 - **Parameters** are local to the definition; they need not be defined earlier, and they hide any outer name with the same spelling.
-- **Other names in the body** take their values at the call, as in common programming languages: with `f(x):=a*x`, `a:=2`, `f(3)=` shows 6; after `a:=5`, `f(3)=` shows 15.
+- **Other names in the body** must be defined above the definition (otherwise the definition is an error), and take their values at the call, as in common programming languages: with `a:=2`, `f(x):=a*x`, `f(3)=` shows 6; after a later `a:=5`, `f(3)=` shows 15.
 - **Units** pass through: `KE(m, v) := m*v^2/2`, `KE(2*kilogram, 3*meter/second)=` shows 9·joule.
 - **No recursion:** a function may not refer to itself.
 - **Errors:** `f=` or `f(1,2)` for a one-argument `f` → "f requires 1 argument". `a(b)` where `a` is not a function → "a is not a function. For a product, use a*(b)". The same applies to units: `meter(2)` is an error.
-- **Open:** must names used in the body be defined above the definition (catching typos early), or only above each call? Values come from the call either way.
 
 The Compute Engine supports definition, calls, call-time values, parameter scoping and units natively (F033). Our layer adds reference analysis that excludes parameters, the arity errors and the recursion check.
 
