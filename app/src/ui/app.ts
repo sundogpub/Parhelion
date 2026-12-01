@@ -166,12 +166,15 @@ export class NotebookApp {
   }
 
   // Add a section break after the current cell (else at the end) and put the cursor in its title (D029).
+  // A math cell that is still mounting counts as current: it is where the student is typing.
   insertSection(): void {
-    const after = this.current !== null && this.views.has(this.current) ? this.current : this.nb.cells[this.nb.cells.length - 1].id;
+    const current = this.pending?.view.id ?? this.current;
+    const after = current !== null && this.views.has(current) ? current : this.nb.cells[this.nb.cells.length - 1].id;
     this.insertAfter(after, 'section');
   }
 
   private insertAfter(afterId: string, type: CellType = 'math'): void {
+    this.pending = null; // a new insertion supersedes any cell still being set up (its held keys are dropped)
     const { notebook, id } = insertCellAfter(this.nb, afterId, this.opts.nextId, '', type);
     this.nb = notebook;
     const view = viewFor(notebook.cells.find((c) => c.id === id) as Cell, this.handlers);

@@ -80,3 +80,16 @@ test('editing a title marks the notebook unsaved', opts, async () => {
   await page.keyboard.type('x');
   assert.match((await page.locator('#file-name').textContent()) ?? '', / •$/);
 });
+
+test('a section added while a new math cell is still loading goes below that cell and keeps its title (review #1)', opts, async () => {
+  await loadSources(page, ['a\\coloneq1']);
+  await focusCell(page, 0);
+  await page.keyboard.press('Enter');             // new math cell 1, still mounting
+  await page.keyboard.press('Control+Shift+Enter'); // at once: a break below cell 1
+  await page.keyboard.type('Part 2');
+  await waitForFocusedCell(page, 2);
+  assert.deepEqual(await sources(page), ['a\\coloneq1', '', 'Part 2']);
+  assert.equal(await isSection(2), true);
+  await new Promise((r) => setTimeout(r, 300));  // the math cell's late mount must not take focus back
+  await waitForFocusedCell(page, 2);
+});

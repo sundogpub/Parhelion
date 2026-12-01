@@ -89,7 +89,8 @@ export class CellView {
     return done;
   }
 
-  blur(): void { this.edit.blur(); }
+  // Also cancels a focus requested before mounting, so a superseded new cell cannot take focus later.
+  blur(): void { this.pendingFocus = null; this.edit.blur(); }
 
   get isMounted(): boolean { return this.mounted; }
 
