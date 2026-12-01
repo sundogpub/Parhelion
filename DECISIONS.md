@@ -515,6 +515,26 @@ Students need to explore "what if" variants of a function in one notebook (the w
 
 ---
 
+### D027 — A variable a function uses cannot be redefined below that function (decided; extends D024)
+
+**Decision:**  
+(1) A variable used in a function's body (an "outside variable", not a parameter) cannot be defined again in any cell below the function's definition. The later definition is an error on its own cell, for example: "a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above." This applies even if the redefinition would itself fail, and it applies to indexed names (`x_1`) after the index is resolved. (2) Redefinitions of the variable above the function are unaffected; the function uses the latest of them. (3) D024's call-time rule is kept as written. Under this rule, the value at any call always equals the value at the definition, so the two readings can no longer differ.
+
+**Reason:**  
+Project owner's direction (2026-11-30). With call-time values, a redefinition far below a function silently changes what the function computes, and the student must keep track of which value is current. This is the scope problem the owner ran into in Mathcad. Forbidding the redefinition removes that problem. The workaround, passing the value as a parameter, is also the better habit to teach.
+
+**Evidence / context:**  
+Raised during review of the Phase 1c plan, together with D026.
+
+**Alternatives considered:**  
+- Allow the redefinition, with a warning on the redefining cell and on affected calls. This keeps "what if" exploration, but the warnings are easy to miss in a long notebook.
+- Values fixed at the definition (D024's alternative). The student still has to know which value was current at the definition.
+
+**Revisit if:**  
+The lost freedom to reuse a name later in a notebook (for example `a` for acceleration, then for area) proves costly. A notebook "clear" or section reset (TODO.md) is the owner's suggested remedy.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

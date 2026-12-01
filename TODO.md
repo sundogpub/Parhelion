@@ -82,3 +82,14 @@ Raised by the owner 2026-11-30.
   - The editing control. A text or Markdown cell needs a plain text editor, not a `math-field`. Decide what the keys are for changing type (Jupyter uses Esc then M/Y/R) and whether there is a toolbar control too.
   - What a cell's source becomes when its type changes, and how undo behaves across a type change.
   - Whether the AI layer (Phase 5) relies on cell types to tell prose and instructions apart from math.
+
+## Clearing names for a new section ("clear")
+
+Raised by the owner 2026-11-30, alongside D026 and D027.
+
+- Add a statement or cell that makes the rest of the notebook start from scratch. It would forget every variable and function defined above it, so that a later section can reuse names such as `a` without the scope problems familiar from Mathcad. Under D026 and D027, the "defined once" and "cannot be redefined" rules would then apply per section.
+- Questions:
+  - How it is written: a keyword cell (`clear`), a section-break cell (this ties in with the cell-types item above), or a toolbar action.
+  - Whether it can keep chosen names (for example `clear` except `g`, `rho`).
+  - What units do: built-in units are never cleared, but should user-defined unit abbreviations such as `cm` be?
+  - How it is shown, so that a reader sees where the scope starts again.
