@@ -217,6 +217,7 @@ export class NotebookApp {
   private render(): void {
     this.host.replaceChildren();
     this.views.clear();
+    this.current = null; // a reopened file may reuse cell ids; no cell is current until one is focused
     for (const cell of this.nb.cells) {
       const view = viewFor(cell, this.handlers);
       this.views.set(cell.id, view);

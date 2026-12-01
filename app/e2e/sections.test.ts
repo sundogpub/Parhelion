@@ -93,3 +93,12 @@ test('a section added while a new math cell is still loading goes below that cel
   await new Promise((r) => setTimeout(r, 300));  // the math cell's late mount must not take focus back
   await waitForFocusedCell(page, 2);
 });
+
+test('after reopening a notebook, New section goes at the end until a cell is clicked', opts, async () => {
+  await loadSources(page, ['x\\coloneq1', 'y\\coloneq2', 'z\\coloneq3']);
+  await focusCell(page, 0);
+  await page.evaluate(() => (window as unknown as { __reopen(): void }).__reopen());
+  await page.locator('#new-section').click();
+  await waitForFocusedCell(page, 3);
+  assert.equal(await isSection(3), true);
+});

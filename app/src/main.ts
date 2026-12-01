@@ -27,6 +27,7 @@ document.getElementById('add-cell')?.addEventListener('click', () => app.appendC
 // For end-to-end tests only.
 Object.assign(window, {
   __notebook: () => app.notebook,
+  __reopen: () => app.load(app.notebook, null), // as if the same file were opened again (same cell ids)
   // A string is a math cell's source; { section } is a section break with that title.
   __load: (list: (string | { section: string })[]) => app.load({ cells: list.map((c) =>
     typeof c === 'string' ? { id: nextId(), source: c } : { id: nextId(), source: c.section, type: 'section' as const }) }, null),
