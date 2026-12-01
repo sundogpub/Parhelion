@@ -1,0 +1,99 @@
+// One cell's DOM: the editable field (source only), the read-only result view (D021), and a message line.
+import { MathfieldElement } from 'mathlive';
+import type { Cell } from '../notebook/model.ts';
+import type { CellResult } from '../eval/evaluate.ts';
+import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
+import { notebookMenuItems } from './menu.ts';
+
+export type MoveDirection = 'upward' | 'downward' | 'forward' | 'backward';
+export interface CellHandlers {
+  onInput(id: string, source: string): void;
+  onKey(id: string, e: KeyboardEvent): void;
+  onMoveOut(id: string, direction: MoveDirection): void;
+}
+
+export class CellView {
+  readonly id: string;
+  readonly root: HTMLElement;
+  readonly edit: MathfieldElement;
+  readonly view: MathfieldElement;
+  private readonly slot: HTMLElement;
+  private readonly messageLine: HTMLElement;
+  private focused = false;
+  private mounted = false;
+  private pendingFocus: 'start' | 'end' | null = null;
+  private focusWaiters: (() => void)[] = [];
+  private result: CellResult | null = null;
+
+  constructor(cell: Cell, handlers: CellHandlers) {
+    this.id = cell.id;
+    this.root = document.createElement('div');
+    this.root.className = 'cell';
+    this.root.dataset.id = cell.id;
+    this.slot = document.createElement('div');
+    this.slot.className = 'slot';
+    this.edit = new MathfieldElement();
+    this.edit.className = 'edit';
+    this.edit.value = cell.source;
+    this.view = new MathfieldElement();
+    this.view.className = 'view';
+    this.view.setAttribute('read-only', '');
+    this.view.tabIndex = -1;
+    this.messageLine = document.createElement('div');
+    this.messageLine.className = 'message';
+    this.slot.append(this.edit, this.view);
+    this.root.append(this.slot, this.messageLine);
+
+    // MathLive sets a field up asynchronously; focusing before 'mount' does nothing, so it is deferred.
+    this.edit.addEventListener('mount', () => {
+      this.mounted = true;
+      // Shortcuts and bindings can only be set once the field is mounted (F010).
+      this.edit.inlineShortcuts = { ...INLINE_SHORTCUTS };
+      this.edit.keybindings = keybindingsFor(this.edit.keybindings);
+      this.edit.menuItems = notebookMenuItems(this.edit.menuItems);
+      if (this.pendingFocus) this.focus(this.pendingFocus);
+    });
+    this.edit.addEventListener('input', () => handlers.onInput(this.id, this.edit.value));
+    this.edit.addEventListener('focusin', () => {
+      this.focused = true;
+      this.applyView();
+      for (const resolve of this.focusWaiters.splice(0)) resolve();
+    });
+    this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
+    this.edit.addEventListener('keydown', (e) => handlers.onKey(this.id, e), true); // before MathLive's own handling
+    this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
+    this.view.addEventListener('mount', () => { this.view.menuItems = []; });
+    // Clicking the result view edits the cell; the view itself never takes focus.
+    this.view.addEventListener('pointerdown', (e) => { e.preventDefault(); this.focus('end'); });
+  }
+
+  show(result: CellResult): void {
+    this.result = result;
+    if (result.displayLatex !== undefined && this.view.value !== result.displayLatex) this.view.value = result.displayLatex;
+    const text = result.error ? result.error.message : result.diagnostics.map((d) => d.message).join('; ');
+    this.messageLine.textContent = text;
+    this.messageLine.className = `message${result.error ? ' error' : text ? ' diagnostic' : ''}`;
+    this.applyView();
+  }
+
+  // Focus the field; resolves once it actually has focus (MathLive mounts and focuses asynchronously).
+  focus(at: 'start' | 'end'): Promise<void> {
+    const done = new Promise<void>((resolve) => this.focusWaiters.push(resolve));
+    if (!this.mounted) { this.pendingFocus = at; return done; }
+    this.pendingFocus = null;
+    this.edit.focus();
+    this.edit.position = at === 'end' ? this.edit.lastOffset : 0;
+    if (this.focused) for (const resolve of this.focusWaiters.splice(0)) resolve();
+    return done;
+  }
+
+  get isMounted(): boolean { return this.mounted; }
+
+  // True while the student is typing a \command; Enter and Backspace then belong to MathLive.
+  get inLatexMode(): boolean { return this.edit.mode === 'latex'; }
+
+  // The view stands in for the field iff the cell is not focused and has something to display.
+  private applyView(): void {
+    this.slot.classList.toggle('showing-view', !this.focused && this.result?.displayLatex !== undefined);
+  }
+}

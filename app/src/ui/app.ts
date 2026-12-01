@@ -1,0 +1,254 @@
+// The notebook UI: renders the model as cell views, re-evaluates the whole notebook on every change,
+// and runs the file commands (New, Open, Save, Save As) with unsaved-change tracking and autosave (D017).
+import { newNotebook, updateCell, insertCellAfter, deleteCell, type IdFactory, type Notebook } from '../notebook/model.ts';
+import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
+import { evaluateNotebook } from '../eval/evaluate.ts';
+import type { FileAccess } from '../platform/files.ts';
+import type { AutosaveStore } from '../platform/autosave.ts';
+import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
+
+export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
+export interface Chrome { fileName: HTMLElement; status: HTMLElement } // the toolbar elements the app writes to
+
+const DEFAULT_NAME = 'notebook.smnb';
+const RESTORED = 'Restored unsaved work from your last session.';
+
+export class NotebookApp {
+  private nb: Notebook;
+  private fileName: string | null = null;
+  private handle: unknown | null = null;
+  private savedText: string; // serialized notebook at the last New, Open or Save
+  private saving = false;
+  // A new cell whose field has not mounted yet, and the keys typed meanwhile (replayed into it).
+  private pending: { view: CellView; keys: string[] } | null = null;
+  private readonly views = new Map<string, CellView>();
+  private readonly host: HTMLElement;
+  private readonly chrome: Chrome;
+  private readonly opts: AppOptions;
+  private readonly handlers: CellHandlers = {
+    onInput: (id, source) => this.onInput(id, source),
+    onKey: (id, e) => this.onKey(id, e),
+    onMoveOut: (id, direction) => this.onMoveOut(id, direction),
+  };
+
+  constructor(host: HTMLElement, chrome: Chrome, opts: AppOptions) {
+    this.host = host;
+    this.chrome = chrome;
+    this.opts = opts;
+    this.nb = newNotebook(opts.nextId);
+    this.savedText = serializeNotebook(this.nb);
+    this.render();
+    void this.views.get(this.nb.cells[0].id)?.focus('end');
+    void this.restoreAutosave();
+    window.addEventListener('keydown', (e) => this.onGlobalKey(e), true);
+    window.addEventListener('pointerdown', () => { this.pending = null; }, true); // a click ends any typing hold
+    window.addEventListener('beforeunload', (e) => { if (this.dirty) e.preventDefault(); });
+  }
+
+  get notebook(): Notebook { return this.nb; }
+
+  private get dirty(): boolean { return serializeNotebook(this.nb) !== this.savedText; }
+
+  // Show a notebook as opened: not dirty, autosave cleared.
+  load(nb: Notebook, fileName: string | null, handle: unknown | null = null): void {
+    this.nb = nb;
+    this.fileName = fileName;
+    this.handle = handle;
+    this.savedText = serializeNotebook(nb);
+    this.opts.autosave.clear();
+    this.render();
+  }
+
+  newNotebook(): void {
+    if (this.dirty && !window.confirm('Discard unsaved changes?')) return;
+    this.load(newNotebook(this.opts.nextId), null);
+    this.setStatus('');
+    void this.views.get(this.nb.cells[0].id)?.focus('end');
+  }
+
+  async open(): Promise<void> {
+    if (this.dirty && !window.confirm('Discard unsaved changes?')) return;
+    let file;
+    try {
+      file = await this.opts.files.open();
+    } catch (e) {
+      this.setStatus(`Could not open the file: ${e instanceof Error ? e.message : String(e)}`, 'error');
+      return;
+    }
+    if (!file) return;
+    try {
+      const { notebook, savedEngine, engineChanged } = parseNotebookFile(file.text, this.opts.nextId);
+      this.load(notebook, file.name, file.handle);
+      this.setStatus(engineChanged ? `This notebook was saved with a different math engine version (${savedEngine}). Results may differ.` : '');
+    } catch (e) {
+      if (!(e instanceof FileFormatError)) throw e;
+      this.setStatus(e.message, 'error'); // the open notebook is left as it was
+    }
+  }
+
+  async save(asNew = false): Promise<void> {
+    if (this.saving) return; // a picker or write is already in progress
+    this.saving = true;
+    const text = serializeNotebook(this.nb);
+    const name = this.fileName ?? DEFAULT_NAME;
+    try {
+      const result = await this.opts.files.save(text, asNew ? null : this.handle, name);
+      if (!result) return;
+      this.fileName = result.name;
+      this.handle = result.handle;
+      this.savedText = text;
+      this.setStatus('');
+      this.updateAutosave(); // edits typed during the save stay protected
+      this.updateTitle();
+    } catch (e) {
+      this.setStatus(`Could not save ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  // Append an empty cell at the end and focus it.
+  appendCell(): void {
+    this.insertAfter(this.nb.cells[this.nb.cells.length - 1].id);
+  }
+
+  private async restoreAutosave(): Promise<void> {
+    const saved = await this.opts.autosave.load();
+    if (!saved) return;
+    try {
+      this.nb = parseNotebookFile(saved.text, this.opts.nextId).notebook;
+    } catch {
+      this.opts.autosave.clear();
+      return;
+    }
+    this.fileName = saved.name;
+    this.handle = null;
+    // Work saved by a download (which the app cannot confirm) is shown as saved; anything else as unsaved.
+    this.savedText = saved.saved ? serializeNotebook(this.nb) : '';
+    if (!saved.saved) this.setStatus(RESTORED);
+    this.render();
+    void this.views.get(this.nb.cells[0].id)?.focus('end');
+  }
+
+  // Unsaved work is always kept. In download mode the last saved text is kept too, because the app
+  // cannot know whether the browser actually wrote the file. Otherwise a clean notebook needs no autosave.
+  private updateAutosave(): void {
+    const text = serializeNotebook(this.nb);
+    if (text !== this.savedText) this.opts.autosave.write({ text, name: this.fileName, saved: false });
+    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true });
+    else this.opts.autosave.clear();
+  }
+
+  private setStatus(text: string, kind: 'note' | 'error' = 'note'): void {
+    this.chrome.status.textContent = text;
+    this.chrome.status.className = kind;
+  }
+
+  private updateTitle(): void {
+    const name = this.fileName ?? 'Untitled';
+    const mark = this.dirty ? ' •' : '';
+    this.chrome.fileName.textContent = name + mark;
+    document.title = `${name}${mark} — Notebook`;
+  }
+
+  // Every change to the model: re-evaluate, autosave, update the unsaved marker.
+  private changed(): void {
+    this.evaluate();
+    this.updateAutosave();
+    this.updateTitle();
+  }
+
+  private insertAfter(afterId: string): void {
+    const { notebook, id } = insertCellAfter(this.nb, afterId, this.opts.nextId);
+    this.nb = notebook;
+    const view = new CellView({ id, source: '' }, this.handlers);
+    this.views.set(id, view);
+    this.views.get(afterId)?.root.after(view.root);
+    this.changed();
+    // Until the new field has mounted, keys must not reach the old one (they would change its meaning):
+    // take focus away from it, buffer what is typed, and replay it into the new cell.
+    this.views.get(afterId)?.edit.blur();
+    const pending = { view, keys: [] as string[] };
+    this.pending = pending;
+    const stop = (): void => { if (this.pending === pending) this.pending = null; };
+    setTimeout(stop, 1000); // never hold keys for long, whatever happens to focus
+    void view.focus('end').then(() => {
+      if (this.pending !== pending) return;
+      stop();
+      for (const key of pending.keys) {
+        if (key === 'Backspace') view.edit.executeCommand('deleteBackward');
+        else view.edit.executeCommand(['typedText', key]);
+      }
+    });
+  }
+
+  private remove(id: string): void {
+    const { notebook, focusId } = deleteCell(this.nb, id, this.opts.nextId);
+    this.nb = notebook;
+    this.views.get(id)?.root.remove();
+    this.views.delete(id);
+    this.changed();
+    void this.views.get(focusId)?.focus('end');
+  }
+
+  private neighbour(id: string, step: -1 | 1): CellView | undefined {
+    const cell = this.nb.cells[this.nb.cells.findIndex((c) => c.id === id) + step];
+    return cell ? this.views.get(cell.id) : undefined;
+  }
+
+  private render(): void {
+    this.host.replaceChildren();
+    this.views.clear();
+    for (const cell of this.nb.cells) {
+      const view = new CellView(cell, this.handlers);
+      this.views.set(cell.id, view);
+      this.host.append(view.root);
+    }
+    this.evaluate();
+    this.updateTitle();
+  }
+
+  private evaluate(): void {
+    for (const r of evaluateNotebook(this.nb.cells)) this.views.get(r.id)?.show(r);
+  }
+
+  private onInput(id: string, source: string): void {
+    this.nb = updateCell(this.nb, id, source);
+    this.changed();
+  }
+
+  // Cmd/Ctrl+S save, Shift+Cmd/Ctrl+S save as, Cmd/Ctrl+O open; the browser's own actions are prevented.
+  private onGlobalKey(e: KeyboardEvent): void {
+    if (this.pending) {
+      // A new cell is still being set up: hold plain typing and Backspace for it, drop anything else.
+      if (!e.metaKey && !e.ctrlKey && (e.key.length === 1 || e.key === 'Backspace')) this.pending.keys.push(e.key);
+      if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); return; }
+    }
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 's') { e.preventDefault(); e.stopPropagation(); void this.save(e.shiftKey); }
+    else if (key === 'o' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); void this.open(); }
+  }
+
+  // Enter: new cell below. Backspace in an empty cell: delete it (never the only cell).
+  private onKey(id: string, e: KeyboardEvent): void {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (this.views.get(id)?.inLatexMode) return; // Enter/Backspace finish or edit a \command
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.insertAfter(id);
+    } else if (e.key === 'Backspace' && !e.shiftKey && this.nb.cells.length > 1
+               && this.nb.cells.find((c) => c.id === id)?.source === '') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.remove(id);
+    }
+  }
+
+  // An arrow (or Tab) at the edge of a field moves to the neighbouring cell.
+  private onMoveOut(id: string, direction: MoveDirection): void {
+    const back = direction === 'upward' || direction === 'backward';
+    void this.neighbour(id, back ? -1 : 1)?.focus(back ? 'end' : 'start');
+  }
+}

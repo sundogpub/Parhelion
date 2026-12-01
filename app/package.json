@@ -5,13 +5,19 @@
   "type": "module",
   "scripts": {
     "test": "node --test 'test/**/*.test.ts'",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js",
+    "serve": "npm run build && esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js --servedir=. --serve=8766",
+    "e2e": "node --test --test-concurrency=1 'e2e/**/*.test.ts'"
   },
   "dependencies": {
-    "@cortex-js/compute-engine": "0.148.0"
+    "@cortex-js/compute-engine": "0.148.0",
+    "mathlive": "0.111.0"
   },
   "devDependencies": {
     "@types/node": "25.9.12",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.63.0",
     "typescript": "7.0.2"
   }
 }

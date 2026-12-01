@@ -29,7 +29,7 @@ Syntax settled by D015 / F023 (plain `=` displays, bold `=` compares); evidence 
 Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 
 - (Update 2026-10-12: Greek spellings, including `psi`, are free names under D016.) `lb` and `deg` (engine function names), `Pi`, and about 25 other short names cannot be used as variable names. Decide whether to provide common units built in (`poundf`, `psi`, `degree`, …), allow the names, or keep errors.
-- Make the error for an invalid cell visible on the cell itself, not only in the side panel (UI).
+- (Done in Phase 1b: errors and diagnostics are shown under each cell.)
 - Consider listing the full reserved set in one place for students/instructors.
 
 ## Unit set
@@ -42,8 +42,9 @@ Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
 
 - Confirm current Safari and Firefox support for `showOpenFilePicker` / `showSaveFilePicker` before building the fallback.
 - Settle the file extension (`.smnb` is tentative) and whether files should also open from a URL (needed for instructor exercises, Phase 4).
-- Choose autosave storage (localStorage vs. IndexedDB), how often to write, and how to offer recovery on the next visit (silently restore vs. ask).
-- Decide what "New" and "Open" do when there are unsaved changes, and how the current file name is shown.
+- (Decided in Phase 1b: localStorage, written on every change; restored silently on the next visit with the notice "Restored unsaved work from your last session."; cleared by Save, Open and New.)
+- (Decided in Phase 1b: New and Open ask "Discard unsaved changes?"; the file name is shown in the toolbar and page title, with • when unsaved.)
+- Owner to check in Chrome: Save overwrites the opened file in place (File System Access API; not testable automatically). Safari/Firefox use the download fallback.
 - Decide whether loading a file written by a different Compute Engine version only warns, or re-runs and reports cells whose results changed.
 
 ## Number display format
@@ -65,6 +66,6 @@ Raised 2026-11-30; evidence in `FINDINGS.md` F030 (and F021).
 Raised 2026-11-30; see `CELL_LANGUAGE.md` sections 9 and 10.
 
 - (Resolved 2026-11-30 by D022 / F032: comparisons show true/false.)
-- (Decided 2026-11-30 by D023: Phase 1 limits the menu and virtual keyboard to supported constructs; long-term, support as much of MathLive as possible.) Remaining: choose the exact Phase 1 menu and keyboard contents, and the list of constructs that get "not supported yet" errors.
+- (Decided 2026-11-30 by D023: Phase 1 limits the menu and virtual keyboard to supported constructs; long-term, support as much of MathLive as possible.) Phase 1b contents: menu = Insert (absolute value, nth root), cut, copy, paste, select all; virtual keyboard = a digits-and-operators layout plus MathLive's Greek layout (`app/src/ui/menu.ts`). "Not supported yet" errors cover matrices, integrals, sums, products and limits.
 - The normalizer mangles LaTeX environments (`\begin{pmatrix}`) and big-operator limits (`\int_0^1`, `\sum_{n=1}`); fix when those constructs are added (F032).
 - (Decided 2026-11-30 by D024 / F033: user-defined functions, call-time values, no recursion, arity errors.) Body names must be defined above the definition (owner, 2026-11-30). Remaining: run functions through the notebook replay (parameters in reference analysis, recursion check).
