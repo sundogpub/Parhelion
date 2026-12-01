@@ -19,7 +19,7 @@ test('serialize writes exactly the D017 header and the cells', () => {
   assert.equal(json.formatVersion, 1);
   assert.equal(json.app, '0.1.0');
   assert.equal(json.engine, ENGINE_VERSION);
-  assert.deepEqual(json.cells, nb.cells);
+  assert.deepEqual(json.cells, nb.cells.map((c) => ({ id: c.id, type: 'math', source: c.source })));
 });
 
 test('round trip keeps cells, including unparseable sources', () => {
@@ -53,4 +53,16 @@ test('a different engine version is reported', () => {
 test('duplicate cell ids are replaced so edits cannot overwrite another cell (review #6)', () => {
   const r = parseNotebookFile(file({ cells: [{ id: 'same', source: 'x' }, { id: 'same', source: 'y' }] }), counter());
   assert.deepEqual(r.notebook.cells, [{ id: 'same', source: 'x' }, { id: 'n1', source: 'y' }]);
+});
+
+test('section cells round-trip; every cell is written with its type', () => {
+  const withSection: Notebook = { cells: [{ id: 'a', source: 'x\\coloneq3' }, { id: 's', source: 'Part 2', type: 'section' }] };
+  const json = JSON.parse(serializeNotebook(withSection));
+  assert.deepEqual(json.cells.map((c: { type: string }) => c.type), ['math', 'section']);
+  assert.deepEqual(parseNotebookFile(serializeNotebook(withSection), counter()).notebook, withSection);
+});
+
+test('a cell without type is math; an unknown type is not a notebook', () => {
+  assert.deepEqual(parseNotebookFile(file({ cells: [{ id: 'a', source: 'x' }] }), counter()).notebook.cells, [{ id: 'a', source: 'x' }]);
+  assertFileError(file({ cells: [{ id: 'a', type: 'markdown', source: 'x' }] }), 'not-a-notebook');
 });

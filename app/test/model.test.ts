@@ -49,3 +49,10 @@ test('a 100-cell notebook evaluates in under 300 ms', () => {
   assert.equal(results[results.length - 1].displayLatex, 'x_{100}=100');
   assert.ok(ms < 300, `took ${ms.toFixed(0)} ms`);
 });
+
+test('insertCellAfter can add a section cell; updateCell keeps the type', () => {
+  const { notebook, id } = insertCellAfter(nb3, 'a', counter(), 'Part 2', 'section');
+  assert.deepEqual(notebook.cells[1], { id, source: 'Part 2', type: 'section' });
+  assert.deepEqual(updateCell(notebook, id, 'Part B').cells[1], { id, source: 'Part B', type: 'section' });
+  assert.equal('type' in insertCellAfter(nb3, 'a', counter()).notebook.cells[1], false); // math cells carry no type
+});
