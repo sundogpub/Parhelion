@@ -114,6 +114,9 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Second definition of a function (D026) | `f(x):x^2`, then `f(t):t^3` or `f:3` | f is already defined as a function above. Edit that definition instead. | error |
 | Variable reused as a function (D026) | `y:2`, then `y(t):2*t` | y is already defined as a variable above, so it cannot also be a function | error |
 | Redefining a variable a function uses (D027) | `a:2`, `g(x):a*x`, then `a:5` | a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above. | error |
+| Function named like a math-engine function or constant | `Power(V,I):V*I`, `N(t):…`, `Pi(x):x` | "Power" is a built-in name of the math engine and cannot be a function name | error |
+| Subscript uses a function parameter | `g(n):x_{n}` | subscript "n" uses a parameter of the function, which is not allowed | error |
+| Subscript calls a function | `x_{f(1)}` | subscript "f(1)" calls a function, which is not supported | error |
 | Unsupported construct | a pasted matrix | matrices are not supported yet (also integrals, sums, products, limits) | error |
 | Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
