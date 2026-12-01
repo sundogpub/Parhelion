@@ -1,6 +1,7 @@
 // A cell's kind and its parts, parsed to MathJSON (CELL_LANGUAGE.md §2, §4, §7).
 import type { ComputeEngine } from '@cortex-js/compute-engine';
 import { lex, print, type Token } from './lexer.ts';
+import { lex as lexInner } from './lexer.ts';
 import { resolveNames, internalName, displayName, ENGINE_RESERVED, FUNCTIONS, type IndexEvaluator } from './names.ts';
 import { CellError } from './errors.ts';
 import { scanCalls, parseFunctionHead, mentions, type FunctionTable } from './functions.ts';
@@ -83,14 +84,19 @@ function functionDefinition(head: { name: string; params: Token[][] }, body: Tok
                             evalIndex: IndexEvaluator, builtins: ReadonlySet<string>, fns: FunctionTable): ParsedCell {
   const { name } = head;
   checkTargetName(name, builtins);
-  if (mentions(body, name, evalIndex)) throw new CellError('recursive-function', displayName(name));
   const params = head.params.map((slice) => internalName(slice, evalIndex));
+  // A subscript is resolved once, when the body is parsed, so it cannot depend on a parameter.
+  const bodyIndex: IndexEvaluator = (inner) => {
+    if (params.some((p) => p !== null && mentions(lexInner(inner), p, bodyIndex))) throw new CellError('subscript-parameter', inner);
+    return evalIndex(inner);
+  };
+  if (mentions(body, name, bodyIndex)) throw new CellError('recursive-function', displayName(name));
   const valid = params.every((p): p is string => p !== null && !builtins.has(p) && !fns.has(p) && !ENGINE_RESERVED.has(p))
     && new Set(params).size === params.length;
   if (!valid) throw new CellError('function-parameters', displayName(name));
   const hidden = new Set(params as string[]);
-  const calls = scanCalls(body, fns, evalIndex, hidden);
-  const s = parseSide(body, ce, evalIndex);
+  const calls = scanCalls(body, fns, bodyIndex, hidden);
+  const s = parseSide(body, ce, bodyIndex);
   return { kind: 'function-definition', target: name, params: params as string[], rhs: s.json,
            names: symbolsOf(s.raw).filter((n) => !hidden.has(n)), calls };
 }

@@ -5,9 +5,9 @@ import { lex } from '../lang/lexer.ts';
 import { resolveNames, internalName, displayName, type IndexEvaluator } from '../lang/names.ts';
 import { parseCell, symbolsOf, containsInvisibleOperator, type CellKind } from '../lang/cell.ts';
 import { CellError, type ErrorCode } from '../lang/errors.ts';
-import { parseFunctionHead, type FunctionTable } from '../lang/functions.ts';
+import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
-import { createEngine, unitLatex, valueLatex } from './units.ts';
+import { createEngine, unitLatex, valueLatex, isEngineFunction } from './units.ts';
 
 export interface CellSource { id: string; source: string }
 
@@ -80,9 +80,16 @@ function targetOf(source: string, evalIndex: IndexEvaluator): { name: string; ar
 }
 
 // A stand-in binding for a function whose definition failed: later raw parses then read its calls as
-// calls (F035). It is never evaluated, because calls to a function that is not ok are flagged first.
-function bindPlaceholder(ce: ComputeEngine, name: string, arity: number): void {
-  ce.assign(name, ce.box(['Function', 0, ...Array.from({ length: arity }, (_, i) => `p${i + 1}`)] as never));
+// calls (F035). It is never evaluated: calls to a function that is not ok are flagged first, and
+// subscripts cannot contain calls. Returns false if the engine refuses the name (a constant such as Pi).
+function bindPlaceholder(ce: ComputeEngine, name: string, arity: number): boolean {
+  if (isEngineFunction(name)) return false;
+  try {
+    ce.assign(name, ce.box(['Function', 0, ...Array.from({ length: arity }, (_, i) => `p${i + 1}`)] as never));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // D027's message: the variable, the function that uses it, and that function with the variable added.
@@ -98,6 +105,7 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
   const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map() };
 
   const evalIndex: IndexEvaluator = (inner) => {
+    if (containsCall(lex(inner), evalIndex)) throw new CellError('subscript-call', inner);
     const latex = resolveNames(lex(inner), evalIndex);
     const raw = ce.parse(latex, { form: 'raw' });
     if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
@@ -117,9 +125,9 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
       Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
       const t = targetOf(cell.source, evalIndex);
       if (t?.arity === undefined) markBroken(scope, t?.name ?? null);
-      else if (!scope.functions.has(t.name) && !scope.defined.has(t.name) && !scope.broken.has(t.name)) {
+      else if (!scope.functions.has(t.name) && !scope.defined.has(t.name) && !scope.broken.has(t.name)
+               && bindPlaceholder(ce, t.name, t.arity)) {
         scope.functions.set(t.name, { params: Array.from({ length: t.arity }, (_, i) => `p${i + 1}`), ok: false });
-        bindPlaceholder(ce, t.name, t.arity);
       }
     }
     return out;
@@ -145,16 +153,20 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     case 'function-definition': {
       const target = p.target as string;
       const params = p.params as string[];
+      if (isEngineFunction(target)) throw new CellError('engine-function-name', displayName(target));
       if (scope.functions.has(target)) throw new CellError('function-redefined', displayName(target));
       if (scope.defined.has(target) || scope.broken.has(target)) throw new CellError('variable-not-function', displayName(target));
       out.defines = [displayName(target)];
       if (blocked) {
         out.diagnostics.push(diag.notBound(displayName(target)));
-        scope.functions.set(target, { params, ok: false });
-        bindPlaceholder(ce, target, params.length);
+        if (bindPlaceholder(ce, target, params.length)) scope.functions.set(target, { params, ok: false });
         return;
       }
-      ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
+      try {
+        ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
+      } catch {
+        throw new CellError('engine-function-name', displayName(target)); // a constant or signature the engine refuses
+      }
       scope.functions.set(target, { params, ok: true });
       for (const n of p.names) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
       return;

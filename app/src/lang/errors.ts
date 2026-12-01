@@ -4,7 +4,8 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'engine-reserved' | 'multiple-equals' | 'define-combined' | 'subscript-undefined'
   | 'subscript-not-integer' | 'unparseable' | 'unsupported' | 'invalid-definition-target'
   | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters'
-  | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function';
+  | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
+  | 'engine-function-name' | 'subscript-parameter' | 'subscript-call';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -25,6 +26,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'function-redefined': (d) => `${d} is already defined as a function above. Edit that definition instead.`, // D026
   'variable-not-function': (d) => `${d} is already defined as a variable above, so it cannot also be a function`, // D026
   'variable-used-by-function': (d) => d as string, // D027; the finished sentence
+  'engine-function-name': (d) => `"${d}" is a built-in name of the math engine and cannot be a function name`,
+  'subscript-parameter': (d) => `subscript "${d}" uses a parameter of the function, which is not allowed`,
+  'subscript-call': (d) => `subscript "${d}" calls a function, which is not supported`,
 };
 
 export class CellError extends Error {

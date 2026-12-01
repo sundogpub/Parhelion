@@ -84,3 +84,39 @@ test('calls to a function whose definition failed are diagnostics, not parse err
 test('a function defined below its call is not yet known', () => {
   assert.equal(run('f\\left(2\\right)=', 'f\\left(x\\right)\\coloneq x^2')[0].error?.code, 'not-a-function');
 });
+
+// Final review fixes
+test('a function cannot take the name of a math-engine function or constant (review #1)', () => {
+  const r = run('V\\coloneq2', 'I\\coloneq3', 'Power\\left(V,I\\right)\\coloneq V\\cdot I', 'x\\coloneq2^3', 'x=');
+  assert.equal(r[2].error?.code, 'engine-function-name');
+  assert.equal(r[2].error?.message, '"Power" is a built-in name of the math engine and cannot be a function name');
+  assert.equal(r[4].displayLatex, 'x=8');
+  assert.equal(last(run('Add\\left(x,y\\right)\\coloneq0', '2+3=')).displayLatex, '2+3=5');
+  // Unit-like names stay usable: a function V(t) does not break volts.
+  const v = run('V\\left(t\\right)\\coloneq2\\cdot t', 'V\\left(3\\right)=', 'x\\coloneq6\\cdot\\frac{volt}{2\\cdot ampere}', 'x=');
+  assert.deepEqual([v[1].displayLatex, v[3].displayLatex], ['V\\left(3\\right)=6', 'x=3\\cdot ohm']);
+});
+
+test('no single cell can make evaluation throw (review #2)', () => {
+  const heads = ['Pi\\left(x\\right)', 'GoldenRatio\\left(x\\right)', 'ExponentialE\\left(x\\right)', 'True\\left(x\\right)',
+    'NaN\\left(x\\right)', 'Half\\left(x\\right)', 'Range\\left(x,y\\right)', 'Square\\left(x,y\\right)',
+    'Subtract\\left(x,y\\right)', 'Exp\\left(x,y\\right)', 'Tuple\\left(x,y\\right)'];
+  for (const h of heads) {
+    const r = run(`${h}\\coloneq x`, '1+1=');
+    assert.equal(r[0].kind, 'invalid', h);
+    assert.equal(r[1].displayLatex, '1+1=2', h);
+  }
+});
+
+test('a subscript in a function body cannot use a parameter (review #3)', () => {
+  const r = run('n\\coloneq1', 'x_1\\coloneq5', 'x_2\\coloneq7', 'g\\left(n\\right)\\coloneq x_{n}');
+  assert.equal(r[3].error?.code, 'subscript-parameter');
+  assert.equal(r[3].error?.message, 'subscript "n" uses a parameter of the function, which is not allowed');
+});
+
+test('a subscript cannot call a user-defined function (review #4)', () => {
+  const r = run('f\\left(x\\right)\\coloneq z', 'x_0\\coloneq7', 'x_{f\\left(1\\right)}=');
+  assert.equal(r[2].error?.code, 'subscript-call');
+  assert.equal(r[2].error?.message, 'subscript "f\\left(1\\right)" calls a function, which is not supported');
+  assert.equal(last(run('x_0\\coloneq7', 'x_{\\sin\\left(0\\right)}=')).displayLatex, 'x_{\\sin\\left(0\\right)}=7');
+});

@@ -77,6 +77,19 @@ export function parseFunctionHead(left: Token[], evalIndex: IndexEvaluator): { n
   return next === left.length ? { name: n.internal, params: args } : null;
 }
 
+// True if tokens contain a call: a name directly followed by ( or \left( (at any depth).
+export function containsCall(tokens: Token[], evalIndex: IndexEvaluator): boolean {
+  for (let i = 0; i < tokens.length; ) {
+    const tok = tokens[i];
+    if (tok.t === 'group') { if (containsCall(tok.tokens, evalIndex)) return true; i++; continue; }
+    const n = readName(tokens, i, evalIndex);
+    if (!n) { i++; continue; }
+    if (isOpenParen(tokens, n.next)) return true;
+    i = n.next;
+  }
+  return false;
+}
+
 // True if any name in tokens (at any depth) is the given internal name.
 export function mentions(tokens: Token[], name: string, evalIndex: IndexEvaluator): boolean {
   for (let i = 0; i < tokens.length; ) {
