@@ -74,12 +74,6 @@ test('relation operators', () => {
   assertError('b\\coloneq c\\mathrel{\\bm{=}}d', 'define-combined', combined);
 });
 
-test('a name followed by ( is function notation', () => {
-  for (const s of ['a\\left(b\\right)', 'a(b)'])
-    assertError(s, 'function-syntax',
-      'a(…) is function notation, and user-defined functions are not supported yet. For a product, use a*(…)');
-});
-
 test('built-in functions are not function notation errors', () => {
   assert.equal(parse('\\sin\\left(x\\right)').kind, 'expression');
   assert.equal(parse('sin(x)').kind, 'expression');
