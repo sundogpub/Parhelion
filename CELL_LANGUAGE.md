@@ -57,7 +57,7 @@ Named subscripts work on Greek letters too: `\rho.air`. An index subscript may o
 
 - **Built-in units** (section 5) cannot be redefined: `meter := 3` is an error (D011).
 - **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`) are functions, not names (D005).
-- **Engine words** cannot be defined as names: `abs and arg cdf cov cth deg det dim erf gcd hom hsl hsv ker lb lcm lg li mod not or pdf rank rgb sgn tr var Pi` (F024).
+- **Engine words are ordinary names.** Inside the engine every student name carries a marker (D028), so words the engine uses itself, such as `lb`, `deg`, `mod`, `Pi`, `Power`, `N` and `D`, can be defined as variables or functions like any other name. (Before D028, the engine words listed in F024 could not be defined.)
 
 ## 4. Numbers, operators and functions
 
@@ -102,7 +102,6 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Implied multiplication | `2a`, `2(a+b)` | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
 | Name starts with a digit | `3a:4` | invalid variable name (names cannot start with a digit) | error |
 | Redefining a built-in | `meter:3` | cannot redefine built-in name "meter" | error |
-| Defining an engine word | `lb:2` | "lb" is a built-in function or word of the math engine and cannot be a variable name | error |
 | More than one plain `=` | `x=y=` | more than one "=": use the bold = (Ctrl+=) for comparisons | error |
 | `:=` and `=` together | `x:3=` | ":=" and "=" cannot be combined in one cell | error |
 | Index uses an undefined name | `x_j` | subscript uses undefined variable j | error |
@@ -114,7 +113,6 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Second definition of a function (D026) | `f(x):x^2`, then `f(t):t^3` or `f:3` | f is already defined as a function above. Edit that definition instead. | error |
 | Variable reused as a function (D026) | `y:2`, then `y(t):2*t` | y is already defined as a variable above, so it cannot also be a function | error |
 | Redefining a variable a function uses (D027) | `a:2`, `g(x):a*x`, then `a:5` | a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above. | error |
-| Function named like a math-engine function or constant | `Power(V,I):V*I`, `N(t):…`, `Pi(x):x` | "Power" is a built-in name of the math engine and cannot be a function name | error |
 | Subscript uses a function parameter | `g(n):x_{n}` | subscript "n" uses a parameter of the function, which is not allowed | error |
 | Subscript calls a function | `x_{f(1)}` | subscript "f(1)" calls a function, which is not supported | error |
 | Unsupported construct | a pasted matrix | matrices are not supported yet (also integrals, sums, products, limits) | error |

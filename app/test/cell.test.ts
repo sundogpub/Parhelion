@@ -6,7 +6,7 @@ import { CellError, type ErrorCode } from '../src/lang/errors.ts';
 import type { IndexEvaluator } from '../src/lang/names.ts';
 
 const ce = new ComputeEngine();
-const builtins = new Set(['meter']);
+const builtins = new Set(['u_meter']);
 const noIndex: IndexEvaluator = () => { throw new Error('evalIndex must not be called'); };
 const parse = (s: string) => parseCell(s, ce, noIndex, builtins);
 
@@ -24,7 +24,7 @@ test('cell kinds', () => {
   assert.equal(parse('  ').kind, 'empty');
   const def = parse('x\\coloneq3');
   assert.equal(def.kind, 'definition');
-  assert.equal(def.target, 'x');
+  assert.equal(def.target, 'u_x');
   assert.equal(def.rhs, 3);
   assert.equal(parse('x=').kind, 'display');
   const inUnits = parse('x=centimeter');
@@ -39,7 +39,7 @@ test('a typed := parses like \\coloneq', () => {
   for (const s of ['x\\coloneq=3', 'x:=3']) {
     const c = parse(s);
     assert.equal(c.kind, 'definition', s);
-    assert.equal(c.target, 'x', s);
+    assert.equal(c.target, 'u_x', s);
     assert.equal(c.rhs, 3, s);
   }
 });
@@ -60,8 +60,6 @@ test('definition targets', () => {
   assertError('3a\\coloneq4', 'name-starts-with-digit', 'invalid variable name (names cannot start with a digit)');
   assertError('meter\\coloneq3', 'builtin-redefinition', 'cannot redefine built-in name "meter"');
   assertError('sin\\coloneq3', 'builtin-redefinition', 'cannot redefine built-in name "sin"');
-  assertError('lb\\coloneq2', 'engine-reserved',
-    '"lb" is a built-in function or word of the math engine and cannot be a variable name');
   assertError('x+1\\coloneq3', 'invalid-definition-target', 'the left side of := must be a name');
 });
 

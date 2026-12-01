@@ -28,9 +28,9 @@ Syntax settled by D015 / F023 (plain `=` displays, bold `=` compares); evidence 
 
 Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 
-- (Update 2026-10-12: Greek spellings, including `psi`, are free names under D016.) `lb` and `deg` (engine function names), `Pi`, and about 25 other short names cannot be used as variable names. Decide whether to provide common units built in (`poundf`, `psi`, `degree`, …), allow the names, or keep errors.
+- (Update 2026-10-12: Greek spellings, including `psi`, are free names under D016.) (Resolved 2026-11-30 by D028 / F036: `lb`, `deg`, `Pi` and the other engine words are now ordinary names.) Still open: whether to provide common units built in (`poundf`, `psi`, `degree`, …).
 - (Done in Phase 1b: errors and diagnostics are shown under each cell.)
-- Consider listing the full reserved set in one place for students/instructors.
+- (No longer needed after D028: there is no reserved set beyond the built-in units and function words, listed in CELL_LANGUAGE.md.)
 
 ## Unit set
 

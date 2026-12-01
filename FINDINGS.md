@@ -353,6 +353,8 @@ Consequences observed:
 
 **Open questions:** Which common non-SI units to provide built-in; how to surface error text so it is visible next to the cell instead of only in the side panel (UI work).
 
+**Update (2026-11-30):** D028 removed the name collisions: student names are marked (`lb` → `u_lb`), so all the engine words above are now ordinary names (F036). The pound-force vs. pound-mass point stands.
+
 ### F025 — Backslash-only Greek: plain spellings become ordinary names, kept distinct from the letters
 
 **Question:** If Greek letters require a backslash (entered by Alt+letter or `\psi`), can `psi`, `rho`, `pi` be ordinary identifiers, and can `\psi` and `psi` coexist?
@@ -512,6 +514,20 @@ Consequences observed:
 - Parameters hide globals (`x:=100`, `h(x):=x+1`, `h(2)` gives 3).
 
 **Implication:** Phase 1c binds every function with `ce.assign` as soon as it is defined, and binds a placeholder function for a definition that failed, so later calls parse as calls. It never uses `ce.declare` for functions. Calls are validated at the token level (name, argument count) before the engine parses the cell.
+
+### F036 — Marked student names (`u_…`) parse as single symbols and never collide with engine names
+
+**Question:** Can every student name be prefixed with a marker inside the engine (D028), so that names such as `lb`, `Pi`, `e`, `Power` or `N` stop colliding with the engine's own names?
+
+**Test / experiment:** probe 54 (`phase0/probes/54-name-markers.mjs`), engine 0.148.0; the app's unit and E2E suites after the change.
+
+**Result:**
+- Unmarked, `\operatorname{lb}` parses as `Lb`, `\operatorname{mod}` as `Mod`, `\operatorname{Pi}` as the constant and `\operatorname{e}` as `ExponentialE` (the collisions behind F024 and D018).
+- Marked, every form parses back as exactly one symbol: `u_x`, `u_e`, `u_i`, `u_lb`, `u_mod`, `u_and`, `u_Pi`, `u_N`, `u_Power`, `u_x_abs`, `u_x_1`, `u_meter`, `u_u_x` (a name `u` with the label `x`).
+- Marked names behave normally in expressions (`2·u_x²/u_y`), and implied multiplication next to them is still visible (`2u_x` gives an `InvisibleOperator`).
+- Binding a student function to `u_Power` leaves the engine's `Power` intact (`2^3` gives 8, `u_Power(2,3)` gives 6). Binding `u_e := 3` leaves the constant e at 2.718….
+
+**Implication:** D028 is implemented in `app/src/lang/names.ts` (`MARK`, `mark`) and `app/src/eval/units.ts`. The forbidden-word list (`ENGINE_RESERVED`), the Phase 1c engine-function check and the `e`/`i` declarations are removed. Greek and Δ names keep their own `__` marker.
 
 ## Phase 0 exit assessment
 

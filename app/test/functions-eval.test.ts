@@ -86,10 +86,9 @@ test('a function defined below its call is not yet known', () => {
 });
 
 // Final review fixes
-test('a function cannot take the name of a math-engine function or constant (review #1)', () => {
+test('a function named like an engine function never changes the engine (review #1, D028)', () => {
   const r = run('V\\coloneq2', 'I\\coloneq3', 'Power\\left(V,I\\right)\\coloneq V\\cdot I', 'x\\coloneq2^3', 'x=');
-  assert.equal(r[2].error?.code, 'engine-function-name');
-  assert.equal(r[2].error?.message, '"Power" is a built-in name of the math engine and cannot be a function name');
+  assert.equal(r[2].kind, 'function-definition');
   assert.equal(r[4].displayLatex, 'x=8');
   assert.equal(last(run('Add\\left(x,y\\right)\\coloneq0', '2+3=')).displayLatex, '2+3=5');
   // Unit-like names stay usable: a function V(t) does not break volts.
@@ -103,7 +102,7 @@ test('no single cell can make evaluation throw (review #2)', () => {
     'Subtract\\left(x,y\\right)', 'Exp\\left(x,y\\right)', 'Tuple\\left(x,y\\right)'];
   for (const h of heads) {
     const r = run(`${h}\\coloneq x`, '1+1=');
-    assert.equal(r[0].kind, 'invalid', h);
+    assert.equal(r[0].kind, 'function-definition', h); // D028: these are ordinary student names now
     assert.equal(r[1].displayLatex, '1+1=2', h);
   }
 });

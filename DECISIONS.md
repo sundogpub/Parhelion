@@ -358,7 +358,7 @@ The chord was first Cmd+E / Cmd+I. In real Chrome, Cmd+E was taken by a browser 
 Project owner's direction. A reserved `i` blocks `x_i` indexing (D009) and a reserved `e` blocks a common variable name. A modifier key keeps the constants one keystroke away without making the letters ambiguous, consistent with D013/D016 (Greek by modifier, plain spellings free).
 
 **Evidence / context:**  
-F026, F029; probes 46, 47. Implemented in `phase0/replay.mjs` (two `ce.declare` calls per engine) and `phase0/greek-keys.mjs` (`constantBindings`).
+F026, F029; probes 46, 47. Implemented in `phase0/replay.mjs` (two `ce.declare` calls per engine) and `phase0/greek-keys.mjs` (`constantBindings`). In `app/`, D028 replaced the `ce.declare` calls: student `e` and `i` are the marked names `u_e` and `u_i`, which the engine never reads as the constants.
 
 **Alternatives considered:**  
 - Keep `e`/`i` reserved with a clear error: blocks indexing.
@@ -534,6 +534,26 @@ Raised during review of the Phase 1c plan, together with D026.
 
 **Revisit if:**  
 The lost freedom to reuse a name later in a notebook (for example `a` for acceleration, then for area) proves costly. A notebook "clear" or section reset (TODO.md) is the owner's suggested remedy.
+
+---
+
+### D028 — Student names carry a marker inside the engine, so they never collide with engine names (decided; implemented)
+
+**Decision:**  
+Every name a student or the unit table defines is given the prefix `u_` before it reaches the Compute Engine: `x` → `u_x`, `KE` → `u_KE`, `v.max` → `u_v_max`, `x_1` → `u_x_1`, `meter` → `u_meter`. Greek names and Δ/δ names keep their existing `__` marker (`rho__`, `Delta__x`), which already never collides with an engine name. `\pi` and the constants `\exponentialE` and `\imaginaryI` are not student names and are not marked. Students never see the marker: messages convert names back to their spelling (`displayName`).
+
+**Reason:**  
+Project owner's direction (2026-11-30). Collisions are then impossible by construction, instead of prevented by lists of forbidden names. This removes three workarounds: the list of engine words that could not be variables (`lb`, `deg`, `mod`, `Pi`, …; F024, `ENGINE_RESERVED`), the Phase 1c check that refused function names such as `Power`, `N` and `D`, and the rule that single-letter names are passed to the engine unwrapped because `\operatorname{e}` reads as the constant e (D018). Students cannot type `_` in a name, so a marked name can never be confused with a typed one.
+
+**Evidence / context:**  
+Raised by the owner after the Phase 1c final review found that a student function named `Power` replaced the engine's own Power. F036 (probe 54) checks that marked names parse back as single symbols in every position.
+
+**Alternatives considered:**  
+- Keep lists of forbidden names (`ENGINE_RESERVED`, the Phase 1c engine-function check): every engine upgrade can add names, and useful names (`lb`, `deg`, `N`, `D`) stay forbidden.
+- Mark Greek names too: unnecessary, since `__` already keeps them apart (checked: the engine's Greek names are `Beta`, `Gamma`, `Zeta` and `Pi`).
+
+**Revisit if:**  
+A future engine version gives `_` a special meaning inside `\operatorname{…}`, or another symbol source (MathJSON in saved files, AI output) needs to name student variables directly.
 
 ---
 

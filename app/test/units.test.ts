@@ -6,20 +6,21 @@ test('each createEngine call returns a new engine with the unit names as built-i
   const a = createEngine();
   const b = createEngine();
   assert.notEqual(a.ce, b.ce);
-  assert.ok(a.builtins.has('kilopascal'));
+  assert.ok(a.builtins.has('u_kilopascal')); // unit names are marked (D028)
   assert.equal(a.builtins.size, UNITS.length);
 });
 
-test('plain e and i are ordinary names (D018)', () => {
+test('student e and i are marked names; the constants stay the engine\'s (D018, D028)', () => {
   const { ce } = createEngine();
-  ce.assign('e', 3);
-  ce.assign('i', 2);
-  assert.equal(ce.parse('e+i').evaluate().json, 5);
+  ce.assign('u_e', 3);
+  ce.assign('u_i', 2);
+  assert.equal(ce.parse('\\operatorname{u_e}+\\operatorname{u_i}').evaluate().json, 5);
+  assert.equal(ce.parse('\\exponentialE').N().re.toFixed(3), '2.718');
 });
 
 test('units are quantities stored in SI', () => {
   const { ce } = createEngine();
-  const v = ce.parse('2\\cdot\\operatorname{kilometer}').evaluate();
+  const v = ce.parse('2\\cdot\\operatorname{u_kilometer}').evaluate();
   assert.equal(valueLatex(v), '2000\\cdot meter');
 });
 

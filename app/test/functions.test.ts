@@ -7,10 +7,10 @@ import type { IndexEvaluator } from '../src/lang/names.ts';
 
 // parseCell requires every function in the table to be bound in the engine (raw parsing depends on it).
 const ce = new ComputeEngine();
-ce.assign('f', ce.box(['Function', ['Power', 'x', 2], 'x'] as never));
-ce.assign('KE', ce.box(['Function', ['Multiply', 'm', 'v'], 'm', 'v'] as never));
-const fns = new Map([['f', 1], ['KE', 2]]);
-const builtins = new Set(['meter']);
+ce.assign('u_f', ce.box(['Function', ['Power', 'x', 2], 'x'] as never));
+ce.assign('u_KE', ce.box(['Function', ['Multiply', 'm', 'v'], 'm', 'v'] as never));
+const fns = new Map([['u_f', 1], ['u_KE', 2]]);
+const builtins = new Set(['u_meter']);
 const noIndex: IndexEvaluator = () => { throw new Error('evalIndex must not be called'); };
 const parse = (s: string) => parseCell(s, ce, noIndex, builtins, fns);
 
@@ -25,9 +25,9 @@ function assertError(source: string, code: ErrorCode, message?: string): void {
 
 test('calls are recognised in MathLive and plain forms, nested and inside fractions', () => {
   for (const s of ['f\\left(2\\right)=', 'f(2)=', '2\\cdot f\\left(3\\right)^2=', '\\frac{f\\left(2\\right)}{3}=', 'f\\left(f\\left(2\\right)\\right)='])
-    assert.deepEqual(parse(s).calls, ['f'], s);
-  assert.deepEqual(parse('KE\\left(\\frac{1}{2},3\\right)=').calls, ['KE']);
-  assert.deepEqual(parse('x\\coloneq f\\left(2\\right)').calls, ['f']);
+    assert.deepEqual(parse(s).calls, ['u_f'], s);
+  assert.deepEqual(parse('KE\\left(\\frac{1}{2},3\\right)=').calls, ['u_KE']);
+  assert.deepEqual(parse('x\\coloneq f\\left(2\\right)').calls, ['u_f']);
 });
 
 test('a call needs a function with the right number of arguments (D024)', () => {
@@ -54,14 +54,14 @@ test('built-in functions are unaffected', () => {
 test('a function definition has a name, parameters, body names and calls', () => {
   const g = parse('g\\left(x\\right)\\coloneq a\\cdot x');
   assert.equal(g.kind, 'function-definition');
-  assert.equal(g.target, 'g');
-  assert.deepEqual(g.params, ['x']);
-  assert.deepEqual(g.names, ['a']); // parameters are not names the body needs
+  assert.equal(g.target, 'u_g');
+  assert.deepEqual(g.params, ['u_x']);
+  assert.deepEqual(g.names, ['u_a']); // parameters are not names the body needs
   assert.deepEqual(g.calls, []);
   const ke = parse('KE\\left(m,v\\right)\\coloneq\\frac{m\\cdot v^2}{2}');
-  assert.deepEqual([ke.params, ke.names], [['m', 'v'], []]);
+  assert.deepEqual([ke.params, ke.names], [['u_m', 'u_v'], []]);
   const q = parse('q\\left(\\rho\\right)\\coloneq f\\left(\\rho\\right)+1');
-  assert.deepEqual([q.params, q.calls], [['rho__'], ['f']]);
+  assert.deepEqual([q.params, q.calls], [['rho__'], ['u_f']]);
   // A second definition of f parses; D026 is enforced by the evaluator, which knows the notebook.
   assert.equal(parse('f\\left(t\\right)\\coloneq3\\cdot t').kind, 'function-definition');
 });
