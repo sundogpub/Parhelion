@@ -85,3 +85,25 @@ test('the "+ cell" button appends a focused empty cell', opts, async () => {
   await waitForSources(page, ['a', '']);
   await waitForFocusedCell(page, 1);
 });
+
+// Final review fixes
+test('typing straight after Enter goes into the new cell, never the one above (review #1)', opts, async () => {
+  await loadSources(page, ['']);
+  await typeInto(page, 0, 'x:3');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('y'); // no wait for the new field to mount
+  await waitForSources(page, ['x\\coloneq3', 'y']);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.waitForTimeout(150);
+  assert.deepEqual((await sources(page)).slice(0, 2), ['x\\coloneq3', 'y']);
+});
+
+test('Enter while typing a \\command finishes the command instead of losing it (review #7)', opts, async () => {
+  await loadSources(page, ['']);
+  await typeInto(page, 0, '\\alpha');
+  await page.keyboard.press('Enter');
+  await waitForSources(page, ['\\alpha']);
+  assert.equal(await cellCount(page), 1);
+});

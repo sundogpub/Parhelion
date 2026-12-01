@@ -22,6 +22,7 @@ export class CellView {
   private focused = false;
   private mounted = false;
   private pendingFocus: 'start' | 'end' | null = null;
+  private focusWaiters: (() => void)[] = [];
   private result: CellResult | null = null;
 
   constructor(cell: Cell, handlers: CellHandlers) {
@@ -53,7 +54,11 @@ export class CellView {
       if (this.pendingFocus) this.focus(this.pendingFocus);
     });
     this.edit.addEventListener('input', () => handlers.onInput(this.id, this.edit.value));
-    this.edit.addEventListener('focusin', () => { this.focused = true; this.applyView(); });
+    this.edit.addEventListener('focusin', () => {
+      this.focused = true;
+      this.applyView();
+      for (const resolve of this.focusWaiters.splice(0)) resolve();
+    });
     this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
     this.edit.addEventListener('keydown', (e) => handlers.onKey(this.id, e), true); // before MathLive's own handling
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
@@ -71,12 +76,21 @@ export class CellView {
     this.applyView();
   }
 
-  focus(at: 'start' | 'end'): void {
-    if (!this.mounted) { this.pendingFocus = at; return; }
+  // Focus the field; resolves once it actually has focus (MathLive mounts and focuses asynchronously).
+  focus(at: 'start' | 'end'): Promise<void> {
+    const done = new Promise<void>((resolve) => this.focusWaiters.push(resolve));
+    if (!this.mounted) { this.pendingFocus = at; return done; }
     this.pendingFocus = null;
     this.edit.focus();
     this.edit.position = at === 'end' ? this.edit.lastOffset : 0;
+    if (this.focused) for (const resolve of this.focusWaiters.splice(0)) resolve();
+    return done;
   }
+
+  get isMounted(): boolean { return this.mounted; }
+
+  // True while the student is typing a \command; Enter and Backspace then belong to MathLive.
+  get inLatexMode(): boolean { return this.edit.mode === 'latex'; }
 
   // The view stands in for the field iff the cell is not focused and has something to display.
   private applyView(): void {

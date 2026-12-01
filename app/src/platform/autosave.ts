@@ -1,27 +1,76 @@
-// Crash protection (D017): the notebook is kept in browser storage between sessions. Storage can be
-// unavailable (private windows, blocked site data), so every access is guarded and failure is silent.
+// Crash protection (D017): each browser tab keeps its notebook in browser storage under its own key.
+// A tab's key survives reloads (the tab id is in sessionStorage). A tab holds a Web Lock for its whole
+// life, so on start a tab can tell the entries of closed or crashed tabs (no lock held) from those of
+// live tabs, and only adopts the former. Storage can be unavailable (private windows, blocked site
+// data), so every access is guarded and failure is silent.
+
+export interface AutosaveEntry {
+  text: string;          // serialized notebook
+  name: string | null;   // file name, if any
+  saved: boolean;        // true if this text was last saved (download mode cannot confirm the file was written)
+}
 
 export interface AutosaveStore {
-  load(): { text: string; name: string | null } | null;
-  write(text: string, name: string | null): void;
+  load(): Promise<AutosaveEntry | null>;
+  write(entry: AutosaveEntry): void;
   clear(): void;
 }
 
-export function localAutosave(key = 'smnb.autosave'): AutosaveStore {
+interface Stored extends AutosaveEntry { at: number }
+
+function tabId(): string {
+  try {
+    let id = sessionStorage.getItem('smnb.tab');
+    if (!id) { id = crypto.randomUUID(); sessionStorage.setItem('smnb.tab', id); }
+    return id;
+  } catch { return crypto.randomUUID(); }
+}
+
+function read(key: string): Stored | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<Stored>;
+    if (typeof v.text !== 'string') return null;
+    return { text: v.text, name: typeof v.name === 'string' ? v.name : null, saved: v.saved === true, at: typeof v.at === 'number' ? v.at : 0 };
+  } catch { return null; }
+}
+
+export function localAutosave(prefix = 'smnb.autosave'): AutosaveStore {
+  const id = tabId();
+  const own = `${prefix}.${id}`;
+  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+  // Held until the page goes away; the callback's promise never resolves.
+  void locks?.request(`${prefix}.tab.${id}`, () => new Promise<void>(() => {}));
+
+  const write = (entry: AutosaveEntry): void => {
+    try { localStorage.setItem(own, JSON.stringify({ ...entry, at: Date.now() })); } catch { /* storage unavailable */ }
+  };
+
   return {
-    load() {
+    async load() {
+      const mine = read(own);
+      if (mine) return mine;
+      if (!locks) return null;
+      // Adopt the most recent entry whose tab is gone (closed or crashed).
       try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const v = JSON.parse(raw) as { text?: unknown; name?: unknown };
-        return typeof v.text === 'string' ? { text: v.text, name: typeof v.name === 'string' ? v.name : null } : null;
+        const held = new Set(((await locks.query()).held ?? []).map((l) => l.name));
+        const orphans = Object.keys(localStorage)
+          .filter((k) => k.startsWith(`${prefix}.`) && !k.startsWith(`${prefix}.tab.`) && k !== own)
+          .filter((k) => !held.has(`${prefix}.tab.${k.slice(prefix.length + 1)}`))
+          .map((k) => ({ k, e: read(k) }))
+          .filter((o): o is { k: string; e: Stored } => o.e !== null)
+          .sort((a, b) => b.e.at - a.e.at);
+        const latest = orphans[0];
+        if (!latest) return null;
+        write(latest.e);
+        localStorage.removeItem(latest.k);
+        return latest.e;
       } catch { return null; }
     },
-    write(text, name) {
-      try { localStorage.setItem(key, JSON.stringify({ text, name })); } catch { /* storage unavailable */ }
-    },
+    write,
     clear() {
-      try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+      try { localStorage.removeItem(own); } catch { /* storage unavailable */ }
     },
   };
 }

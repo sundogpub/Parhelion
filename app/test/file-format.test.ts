@@ -49,3 +49,8 @@ test('a different engine version is reported', () => {
   assert.equal(r.engineChanged, true);
   assert.equal(r.savedEngine, '0.1.0');
 });
+
+test('duplicate cell ids are replaced so edits cannot overwrite another cell (review #6)', () => {
+  const r = parseNotebookFile(file({ cells: [{ id: 'same', source: 'x' }, { id: 'same', source: 'y' }] }), counter());
+  assert.deepEqual(r.notebook.cells, [{ id: 'same', source: 'x' }, { id: 'n1', source: 'y' }]);
+});

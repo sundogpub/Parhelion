@@ -11,7 +11,8 @@ export const CHROME_PATH = process.env.CHROME_PATH ?? '/Applications/Google Chro
 // Pass as a test option: tests are skipped (not failed) when Chrome is not installed.
 export const skipWithoutChrome: string | false = existsSync(CHROME_PATH) ? false : `Google Chrome not found at ${CHROME_PATH} (set CHROME_PATH)`;
 
-export async function startApp(query = ''): Promise<{ page: Page; close(): Promise<void> }> {
+// init: a script run in the page before the app loads (for example, to simulate file-picker failures).
+export async function startApp(query = '', init?: string): Promise<{ page: Page; close(): Promise<void> }> {
   const ctx = await esbuild.context({
     entryPoints: [resolve(APP_DIR, 'src/main.ts')], bundle: true, format: 'esm',
     outfile: resolve(APP_DIR, 'web/dist/app.js'), logLevel: 'silent',
@@ -20,8 +21,9 @@ export async function startApp(query = ''): Promise<{ page: Page; close(): Promi
   const browser = await chromium.launch({ executablePath: CHROME_PATH });
   const close = async (): Promise<void> => { await browser.close(); await ctx.dispose(); };
   try {
-    const page = await browser.newPage();
+    const page = await (await browser.newContext()).newPage(); // a context, so tests can open a second tab
     page.setDefaultTimeout(10_000);
+    if (init) await page.addInitScript(init);
     await page.goto(`http://127.0.0.1:${port}/web/index.html${query ? `?${query}` : ''}`);
     await page.waitForFunction(() => document.querySelectorAll('.cell math-field.edit').length > 0);
     return { page, close };

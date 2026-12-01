@@ -18,6 +18,15 @@ let savedPath = '';
 const status = async (): Promise<string> => (await page.locator('#status').textContent()) ?? '';
 const counter = () => { let n = 0; return () => `n${++n}`; };
 
+// Click New, accepting the discard prompt if (and only if) one appears during this click.
+async function clickNew(): Promise<void> {
+  const accept = (d: { accept(): Promise<void> }): void => void d.accept();
+  page.on('dialog', accept);
+  await page.locator('#new').click();
+  await page.waitForTimeout(50);
+  page.off('dialog', accept);
+}
+
 async function openFile(path: string): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#open').click();
@@ -46,8 +55,7 @@ test('Cmd+S saves the notebook as a file and clears the unsaved marker', opts, a
 });
 
 test('Open restores a saved notebook and shows its file name', opts, async () => {
-  page.once('dialog', (d) => void d.accept()); // discard the unsaved edit from the previous test
-  await page.locator('#new').click();
+  await clickNew(); // discards the unsaved edit from the previous test
   await waitForSources(page, ['']);
   await openFile(savedPath);
   await waitForSources(page, ['x\\coloneq3', 'x=']);
@@ -80,8 +88,7 @@ test('New with unsaved changes asks first', opts, async () => {
   await page.locator('#new').click();
   await page.waitForTimeout(100);
   assert.equal((await sources(page)).length, 2);
-  page.once('dialog', (d) => void d.accept());
-  await page.locator('#new').click();
+  await clickNew();
   await waitForSources(page, ['']);
   assert.match(await page.title(), /^Untitled — /);
 });
@@ -96,6 +103,40 @@ test('unsaved work survives a reload; a saved notebook is not restored', opts, a
   await page.keyboard.press('Meta+KeyS');
   await download;
   await page.waitForFunction(() => !document.title.includes('•'));
+  // Download mode cannot know the download succeeded, so the notebook is kept, shown as saved (review #5).
   await page.reload();
-  await waitForSources(page, ['']);
+  await waitForSources(page, ['y\\coloneq5']);
+  assert.ok(!(await page.title()).includes('•'));
+  assert.equal(await status(), '');
+});
+
+test('undoing back to the saved state does not leave stale work to restore (review #2)', opts, async () => {
+  await clickNew();
+  await typeInto(page, 0, 'x');
+  await waitForSources(page, ['x']);
+  const download = page.waitForEvent('download');
+  await page.keyboard.press('Meta+KeyS');
+  await download;
+  await page.waitForFunction(() => !document.title.includes('•'));
+  await page.keyboard.type('1');
+  await waitForSources(page, ['x1']);
+  await page.keyboard.press('Backspace');
+  await waitForSources(page, ['x']);
+  await page.reload();
+  await waitForSources(page, ['x']);
+  assert.ok(!(await page.title()).includes('•'));
+});
+
+test('a second tab does not take or erase the first tab\'s unsaved work (review #3)', opts, async () => {
+  await clickNew();
+  await typeInto(page, 0, 'a:1');
+  await waitForSources(page, ['a\\coloneq1']);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.waitForFunction(() => document.querySelectorAll('.cell math-field.edit').length > 0);
+  await other.waitForTimeout(300);
+  assert.deepEqual(await sources(other), ['']);
+  await other.close();
+  await page.reload();
+  await waitForSources(page, ['a\\coloneq1']);
 });

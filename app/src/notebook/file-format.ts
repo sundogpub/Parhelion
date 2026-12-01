@@ -34,10 +34,14 @@ export function parseNotebookFile(text: string, nextId: IdFactory): { notebook: 
   const d = data as Record<string, unknown>;
   if (d.format !== FORMAT || typeof d.formatVersion !== 'number' || !Array.isArray(d.cells)) throw new FileFormatError('not-a-notebook');
   if (d.formatVersion > FORMAT_VERSION) throw new FileFormatError('newer-format');
+  const seen = new Set<string>();
   const cells = d.cells.map((c: unknown) => {
     const cell = c as Record<string, unknown> | null;
     if (typeof cell !== 'object' || cell === null || typeof cell.source !== 'string') throw new FileFormatError('not-a-notebook');
-    return { id: typeof cell.id === 'string' && cell.id ? cell.id : nextId(), source: cell.source };
+    // A missing or repeated id gets a fresh one, so that editing one cell can never overwrite another.
+    const id = typeof cell.id === 'string' && cell.id && !seen.has(cell.id) ? cell.id : nextId();
+    seen.add(id);
+    return { id, source: cell.source };
   });
   const savedEngine = typeof d.engine === 'string' ? d.engine : null;
   return {
