@@ -24,7 +24,9 @@ function fsAccess(w: Required<PickerWindow>): FileAccess {
     mode: 'fs-access',
     async open() {
       try {
-        const [handle] = await w.showOpenFilePicker({ types: PICKER_TYPES });
+        // No type filter: macOS Chrome can grey out .smnb files (an unregistered type) in a filtered
+        // dialog. Anything that is not a notebook is rejected with a message when opened.
+        const [handle] = await w.showOpenFilePicker({});
         const file = await handle.getFile();
         return { name: file.name, text: await file.text(), handle };
       } catch (e) { if (isAbort(e)) return null; throw e; }

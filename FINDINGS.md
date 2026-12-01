@@ -487,6 +487,18 @@ Consequences observed:
 
 **Implication:** Functions need little engine work; the notebook layer must handle parameters in reference analysis, argument-count errors, the bare-name case, and a recursion check. See D024.
 
+### F034 — macOS Chrome's Open dialog can grey out .smnb files when filtered by type
+
+**Question:** Why did the first Open show a saved notebook greyed out and unselectable, when cancelling and opening again let it be selected (owner's manual trial, Phase 1b)?
+
+**Test / experiment:** `mdls` on a notebook saved by the app (`~/Downloads/test1.smnb`); E2E `e2e/open-picker.test.ts` with a fake picker that records its options.
+
+**Result:**
+- macOS gives `.smnb` a placeholder type, `dyn.ah62d4rv4ge81g5psqk`, because no installed app registers the extension. Its content-type tree is only `public.data` / `public.item`, so macOS does not treat the file as JSON.
+- Open passed the filter `{ 'application/json': ['.smnb'] }`. Chrome hands that filter to macOS's native dialog, which matches files by content type. Matching a placeholder type appears to be unreliable on the dialog's first showing. This could not be reproduced headless, so the mechanism is inferred, not observed.
+
+**Implication:** Open passes no type filter, so every file is selectable. Anything that is not a notebook is still rejected with a message (D017). Save keeps the filter so it suggests `.smnb`. Confirm by hand in Chrome on macOS.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
