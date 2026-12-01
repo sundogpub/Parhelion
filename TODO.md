@@ -69,3 +69,16 @@ Raised 2026-11-30; see `CELL_LANGUAGE.md` sections 9 and 10.
 - (Decided 2026-11-30 by D023: Phase 1 limits the menu and virtual keyboard to supported constructs; long-term, support as much of MathLive as possible.) Phase 1b contents: menu = Insert (absolute value, nth root), cut, copy, paste, select all; virtual keyboard = a digits-and-operators layout plus MathLive's Greek layout (`app/src/ui/menu.ts`). "Not supported yet" errors cover matrices, integrals, sums, products and limits.
 - The normalizer mangles LaTeX environments (`\begin{pmatrix}`) and big-operator limits (`\int_0^1`, `\sum_{n=1}`); fix when those constructs are added (F032).
 - (Decided 2026-11-30 by D024 / F033: user-defined functions, call-time values, no recursion, arity errors.) Body names must be defined above the definition (owner, 2026-11-30). Remaining: run functions through the notebook replay (parameters in reference analysis, recursion check).
+
+## Cell types (text, math, Markdown)
+
+Raised by the owner 2026-11-30.
+
+- Let each cell be switched between types, as in Jupyter: **raw text**, **computable** (today's math cell), and **Markdown**. The phase is not yet chosen.
+- Questions to settle before building it:
+  - The file format. Cells are `{id, source}` today (D017). An optional `type` field that defaults to math would keep existing files valid without a new `formatVersion`. Decide whether to do that or to bump the version.
+  - Evaluation. Text and Markdown cells are presumably skipped. Decide whether a Markdown cell may show defined values inline (for example, "the speed is {v}").
+  - Math inside Markdown (`$…$`). Decide whether it is rendered with MathLive's static renderer, and whether it is display-only.
+  - The editing control. A text or Markdown cell needs a plain text editor, not a `math-field`. Decide what the keys are for changing type (Jupyter uses Esc then M/Y/R) and whether there is a toolbar control too.
+  - What a cell's source becomes when its type changes, and how undo behaves across a type change.
+  - Whether the AI layer (Phase 5) relies on cell types to tell prose and instructions apart from math.
