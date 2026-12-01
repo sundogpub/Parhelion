@@ -3,7 +3,8 @@
 export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'builtin-redefinition'
   | 'engine-reserved' | 'multiple-equals' | 'define-combined' | 'subscript-undefined'
   | 'subscript-not-integer' | 'unparseable' | 'unsupported' | 'invalid-definition-target'
-  | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters';
+  | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters'
+  | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -21,6 +22,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'function-arity': (d) => d as string, // the finished sentence, e.g. "f requires 1 argument"
   'recursive-function': (d) => `${d} cannot refer to itself (recursive functions are not supported)`,
   'function-parameters': (d) => `the parameters of ${d} must be different names, none of them a unit or a function`,
+  'function-redefined': (d) => `${d} is already defined as a function above. Edit that definition instead.`, // D026
+  'variable-not-function': (d) => `${d} is already defined as a variable above, so it cannot also be a function`, // D026
+  'variable-used-by-function': (d) => d as string, // D027; the finished sentence
 };
 
 export class CellError extends Error {

@@ -5,6 +5,7 @@ import { lex } from '../lang/lexer.ts';
 import { resolveNames, internalName, displayName, type IndexEvaluator } from '../lang/names.ts';
 import { parseCell, symbolsOf, containsInvisibleOperator, type CellKind } from '../lang/cell.ts';
 import { CellError, type ErrorCode } from '../lang/errors.ts';
+import { parseFunctionHead, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
 
@@ -47,29 +48,54 @@ function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string
 }
 
 // Names known so far: those with a value, and those whose latest definition failed (so that later
-// uses are flagged instead of silently using an older value).
-interface Scope { defined: Set<string>; broken: Set<string>; builtins: ReadonlySet<string> }
+// uses are flagged instead of silently using an older value). Functions are defined once (D026);
+// a function whose definition failed stays known (ok: false) so later calls report it. usedBy maps a
+// variable to the first function whose body uses it: it cannot be redefined below that function (D027).
+interface FunctionEntry { params: string[]; ok: boolean }
+interface Scope {
+  defined: Set<string>; broken: Set<string>; builtins: ReadonlySet<string>;
+  functions: Map<string, FunctionEntry>; usedBy: Map<string, string>;
+}
 
 function markBroken(scope: Scope, target: string | null): void {
-  if (target === null || scope.builtins.has(target)) return;
+  if (target === null || scope.builtins.has(target) || scope.functions.has(target) || scope.usedBy.has(target)) return;
   scope.defined.delete(target);
   scope.broken.add(target);
 }
 
-// The definition target of a cell that failed to parse, if its left side is still a name.
-function targetOf(source: string, evalIndex: IndexEvaluator): string | null {
+// The definition target of a cell that failed, if its left side is still a name, or a function head
+// (then with its parameter count).
+function targetOf(source: string, evalIndex: IndexEvaluator): { name: string; arity?: number } | null {
   try {
     const tokens = lex(source);
     const d = tokens.findIndex((t) => t.t === 'define');
-    return d > 0 ? internalName(tokens.slice(0, d), evalIndex) : null;
+    if (d <= 0) return null;
+    const head = parseFunctionHead(tokens.slice(0, d), evalIndex);
+    if (head) return { name: head.name, arity: head.params.length };
+    const name = internalName(tokens.slice(0, d), evalIndex);
+    return name === null ? null : { name };
   } catch {
     return null;
   }
 }
 
+// A stand-in binding for a function whose definition failed: later raw parses then read its calls as
+// calls (F035). It is never evaluated, because calls to a function that is not ok are flagged first.
+function bindPlaceholder(ce: ComputeEngine, name: string, arity: number): void {
+  ce.assign(name, ce.box(['Function', 0, ...Array.from({ length: arity }, (_, i) => `p${i + 1}`)] as never));
+}
+
+// D027's message: the variable, the function that uses it, and that function with the variable added.
+function usedByMessage(variable: string, fn: string, entry: FunctionEntry): string {
+  const v = displayName(variable);
+  const f = displayName(fn);
+  const params = [...entry.params.map(displayName), v].join(', ');
+  return `${v} is used by the function ${f} above and cannot be redefined. Pass it as a parameter, ${f}(${params}), or edit the definition of ${v} above.`;
+}
+
 export function evaluateNotebook(cells: CellSource[]): CellResult[] {
   const { ce, builtins } = createEngine();
-  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins };
+  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map() };
 
   const evalIndex: IndexEvaluator = (inner) => {
     const latex = resolveNames(lex(inner), evalIndex);
@@ -89,7 +115,12 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
     } catch (e) {
       const err = e instanceof CellError ? e : new CellError('unparseable');
       Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
-      markBroken(scope, targetOf(cell.source, evalIndex));
+      const t = targetOf(cell.source, evalIndex);
+      if (t?.arity === undefined) markBroken(scope, t?.name ?? null);
+      else if (!scope.functions.has(t.name) && !scope.defined.has(t.name) && !scope.broken.has(t.name)) {
+        scope.functions.set(t.name, { params: Array.from({ length: t.arity }, (_, i) => `p${i + 1}`), ok: false });
+        bindPlaceholder(ce, t.name, t.arity);
+      }
     }
     return out;
   });
@@ -97,20 +128,45 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
 
 function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scope: Scope,
                       evalIndex: IndexEvaluator): void {
-  const p = parseCell(cell.source, ce, evalIndex, scope.builtins);
+  const table: FunctionTable = new Map([...scope.functions].map(([name, e]) => [name, e.params.length]));
+  const p = parseCell(cell.source, ce, evalIndex, scope.builtins, table);
   out.kind = p.kind;
   if (p.kind === 'empty') return;
 
-  out.references = p.names.map(displayName).sort();
+  out.references = [...p.names, ...p.calls].map(displayName).sort();
   const missing = p.names.filter((s) => !scope.defined.has(s));
   for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s)));
+  const brokenCalls = p.calls.filter((c) => !scope.functions.get(c)?.ok);
+  for (const c of brokenCalls) out.diagnostics.push(diag.undefinedSymbol(displayName(c), true));
+  const blocked = missing.length > 0 || brokenCalls.length > 0;
   const box = (json: unknown): BoxedExpression => ce.box(json as never);
 
   switch (p.kind) {
+    case 'function-definition': {
+      const target = p.target as string;
+      const params = p.params as string[];
+      if (scope.functions.has(target)) throw new CellError('function-redefined', displayName(target));
+      if (scope.defined.has(target) || scope.broken.has(target)) throw new CellError('variable-not-function', displayName(target));
+      out.defines = [displayName(target)];
+      if (blocked) {
+        out.diagnostics.push(diag.notBound(displayName(target)));
+        scope.functions.set(target, { params, ok: false });
+        bindPlaceholder(ce, target, params.length);
+        return;
+      }
+      ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
+      scope.functions.set(target, { params, ok: true });
+      for (const n of p.names) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
+      return;
+    }
     case 'definition': {
       const target = p.target as string;
+      if (scope.functions.has(target)) throw new CellError('function-redefined', displayName(target));
+      const user = scope.usedBy.get(target);
+      if (user !== undefined)
+        throw new CellError('variable-used-by-function', usedByMessage(target, user, scope.functions.get(user) as FunctionEntry));
       out.defines = [displayName(target)];
-      if (missing.length) {
+      if (blocked) {
         out.diagnostics.push(diag.notBound(displayName(target)));
         markBroken(scope, target);
         return;
@@ -123,7 +179,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       return;
     }
     case 'display': {
-      if (missing.length) return;
+      if (blocked) return;
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const shown = valueLatex(value.N());
@@ -132,7 +188,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       return;
     }
     case 'display-in-units': {
-      if (missing.length) return;
+      if (blocked) return;
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const ratio = ce.box(['Divide', value.json, box(p.rhs).evaluate().json] as never).evaluate().N();
@@ -142,7 +198,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       return;
     }
     case 'comparison': {
-      if (missing.length) return;
+      if (blocked) return;
       const res = ce.box(['Equal', p.lhs, p.rhs] as never).evaluate().json;
       if (res === 'True' || res === 'False')
         out.displayLatex = `${cell.source}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
