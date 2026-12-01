@@ -10,6 +10,7 @@ export interface CellHandlers {
   onInput(id: string, source: string): void;
   onKey(id: string, e: KeyboardEvent): void;
   onMoveOut(id: string, direction: MoveDirection): void;
+  onFocus(id: string): void; // the cell gained focus (the app remembers it as the current cell)
 }
 
 export class CellView {
@@ -56,6 +57,7 @@ export class CellView {
     this.edit.addEventListener('input', () => handlers.onInput(this.id, this.edit.value));
     this.edit.addEventListener('focusin', () => {
       this.focused = true;
+      handlers.onFocus(this.id);
       this.applyView();
       for (const resolve of this.focusWaiters.splice(0)) resolve();
     });
@@ -86,6 +88,8 @@ export class CellView {
     if (this.focused) for (const resolve of this.focusWaiters.splice(0)) resolve();
     return done;
   }
+
+  blur(): void { this.edit.blur(); }
 
   get isMounted(): boolean { return this.mounted; }
 

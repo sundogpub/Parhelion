@@ -20,11 +20,14 @@ byId('new').addEventListener('click', () => app.newNotebook());
 byId('open').addEventListener('click', () => void app.open());
 byId('save').addEventListener('click', () => void app.save());
 byId('save-as').addEventListener('click', () => void app.save(true));
+byId('new-section').addEventListener('click', () => app.insertSection());
 
 document.getElementById('add-cell')?.addEventListener('click', () => app.appendCell());
 
 // For end-to-end tests only.
 Object.assign(window, {
   __notebook: () => app.notebook,
-  __load: (sources: string[]) => app.load({ cells: sources.map((source) => ({ id: nextId(), source })) }, null),
+  // A string is a math cell's source; { section } is a section break with that title.
+  __load: (list: (string | { section: string })[]) => app.load({ cells: list.map((c) =>
+    typeof c === 'string' ? { id: nextId(), source: c } : { id: nextId(), source: c.section, type: 'section' as const }) }, null),
 });

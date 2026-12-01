@@ -1,11 +1,16 @@
 // The notebook UI: renders the model as cell views, re-evaluates the whole notebook on every change,
 // and runs the file commands (New, Open, Save, Save As) with unsaved-change tracking and autosave (D017).
-import { newNotebook, updateCell, insertCellAfter, deleteCell, type IdFactory, type Notebook } from '../notebook/model.ts';
+import { newNotebook, updateCell, insertCellAfter, deleteCell, cellType, type Cell, type CellType, type IdFactory, type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
 import type { FileAccess } from '../platform/files.ts';
 import type { AutosaveStore } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
+import { SectionView } from './section-view.ts';
+
+type View = CellView | SectionView; // a math cell, or a section break (D029)
+const viewFor = (cell: Cell, handlers: CellHandlers): View =>
+  cellType(cell) === 'section' ? new SectionView(cell, handlers) : new CellView(cell, handlers);
 
 export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
 export interface Chrome { fileName: HTMLElement; status: HTMLElement } // the toolbar elements the app writes to
@@ -21,7 +26,8 @@ export class NotebookApp {
   private saving = false;
   // A new cell whose field has not mounted yet, and the keys typed meanwhile (replayed into it).
   private pending: { view: CellView; keys: string[] } | null = null;
-  private readonly views = new Map<string, CellView>();
+  private readonly views = new Map<string, View>();
+  private current: string | null = null; // the last focused cell; survives a click on the toolbar
   private readonly host: HTMLElement;
   private readonly chrome: Chrome;
   private readonly opts: AppOptions;
@@ -29,6 +35,7 @@ export class NotebookApp {
     onInput: (id, source) => this.onInput(id, source),
     onKey: (id, e) => this.onKey(id, e),
     onMoveOut: (id, direction) => this.onMoveOut(id, direction),
+    onFocus: (id) => { this.current = id; },
   };
 
   constructor(host: HTMLElement, chrome: Chrome, opts: AppOptions) {
@@ -158,16 +165,24 @@ export class NotebookApp {
     this.updateTitle();
   }
 
-  private insertAfter(afterId: string): void {
-    const { notebook, id } = insertCellAfter(this.nb, afterId, this.opts.nextId);
+  // Add a section break after the current cell (else at the end) and put the cursor in its title (D029).
+  insertSection(): void {
+    const after = this.current !== null && this.views.has(this.current) ? this.current : this.nb.cells[this.nb.cells.length - 1].id;
+    this.insertAfter(after, 'section');
+  }
+
+  private insertAfter(afterId: string, type: CellType = 'math'): void {
+    const { notebook, id } = insertCellAfter(this.nb, afterId, this.opts.nextId, '', type);
     this.nb = notebook;
-    const view = new CellView({ id, source: '' }, this.handlers);
+    const view = viewFor(notebook.cells.find((c) => c.id === id) as Cell, this.handlers);
     this.views.set(id, view);
     this.views.get(afterId)?.root.after(view.root);
     this.changed();
+    this.views.get(afterId)?.blur();
+    // A title is a plain input that takes focus at once; keys typed next go straight to it.
+    if (view instanceof SectionView) { void view.focus('end'); return; }
     // Until the new field has mounted, keys must not reach the old one (they would change its meaning):
     // take focus away from it, buffer what is typed, and replay it into the new cell.
-    this.views.get(afterId)?.edit.blur();
     const pending = { view, keys: [] as string[] };
     this.pending = pending;
     const stop = (): void => { if (this.pending === pending) this.pending = null; };
@@ -191,7 +206,7 @@ export class NotebookApp {
     void this.views.get(focusId)?.focus('end');
   }
 
-  private neighbour(id: string, step: -1 | 1): CellView | undefined {
+  private neighbour(id: string, step: -1 | 1): View | undefined {
     const cell = this.nb.cells[this.nb.cells.findIndex((c) => c.id === id) + step];
     return cell ? this.views.get(cell.id) : undefined;
   }
@@ -200,7 +215,7 @@ export class NotebookApp {
     this.host.replaceChildren();
     this.views.clear();
     for (const cell of this.nb.cells) {
-      const view = new CellView(cell, this.handlers);
+      const view = viewFor(cell, this.handlers);
       this.views.set(cell.id, view);
       this.host.append(view.root);
     }
@@ -225,6 +240,8 @@ export class NotebookApp {
       if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); e.stopPropagation(); return; }
     }
     if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    // Ctrl+Shift+Enter (Control on every platform): new section break below the current cell (D029).
+    if (e.ctrlKey && e.shiftKey && !e.metaKey && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.insertSection(); return; }
     const key = e.key.toLowerCase();
     if (key === 's') { e.preventDefault(); e.stopPropagation(); void this.save(e.shiftKey); }
     else if (key === 'o' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); void this.open(); }
