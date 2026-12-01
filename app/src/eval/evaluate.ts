@@ -1,4 +1,4 @@
-// Notebook evaluation: replay all cells top to bottom on a fresh engine (D001), binding definitions
+// Notebook evaluation: replay all cells top to bottom (D001), on a fresh engine for each section (D029), binding definitions
 // ourselves (D002) and building the text each cell displays (D012, D015, D019, D020, D022).
 import { isFunction, type ComputeEngine, type BoxedExpression } from '@cortex-js/compute-engine';
 import { lex } from '../lang/lexer.ts';
@@ -9,14 +9,14 @@ import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/fun
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
 
-export interface CellSource { id: string; source: string }
+export interface CellSource { id: string; source: string; type?: 'section' }
 
 export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number';
 export interface Diagnostic { code: DiagnosticCode; message: string; symbol?: string }
 
 export interface CellResult {
   id: string;
-  kind: CellKind | 'invalid';
+  kind: CellKind | 'invalid' | 'section';
   error?: { code: ErrorCode; message: string };  // present iff kind === 'invalid'
   diagnostics: Diagnostic[];
   defines: string[];       // student spelling
@@ -26,10 +26,11 @@ export interface CellResult {
 }
 
 const diag = {
-  undefinedSymbol: (s: string, broken: boolean): Diagnostic => ({
-    code: 'undefined-symbol', symbol: s,
-    message: broken ? `${s} is not defined: its latest definition has an error` : `${s} is not defined`,
-  }),
+  // Below a section break the message says where the name is missing (D029).
+  undefinedSymbol: (s: string, broken: boolean, belowBreak: boolean): Diagnostic => {
+    const base = `${s} is not defined${belowBreak ? ' in this section' : ''}`;
+    return { code: 'undefined-symbol', symbol: s, message: broken ? `${base}: its latest definition has an error` : base };
+  },
   notBound: (s: string): Diagnostic =>
     ({ code: 'not-bound', symbol: s, message: `${s} was not defined because this cell uses undefined names` }),
   undecided: (): Diagnostic => ({ code: 'comparison-undecided', message: 'this comparison cannot be decided' }),
@@ -52,9 +53,10 @@ function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string
 // a function whose definition failed stays known (ok: false) so later calls report it. usedBy maps a
 // variable to the first function whose body uses it: it cannot be redefined below that function (D027).
 interface FunctionEntry { params: string[]; ok: boolean }
+// belowBreak: this scope belongs to a section that starts at a section break (D029).
 interface Scope {
   defined: Set<string>; broken: Set<string>; builtins: ReadonlySet<string>;
-  functions: Map<string, FunctionEntry>; usedBy: Map<string, string>;
+  functions: Map<string, FunctionEntry>; usedBy: Map<string, string>; belowBreak: boolean;
 }
 
 function markBroken(scope: Scope, target: string | null): void {
@@ -99,9 +101,12 @@ function usedByMessage(variable: string, fn: string, entry: FunctionEntry): stri
   return `${v} is used by the function ${f} above and cannot be redefined. Pass it as a parameter, ${f}(${params}), or edit the definition of ${v} above.`;
 }
 
-export function evaluateNotebook(cells: CellSource[]): CellResult[] {
+// Everything one section evaluates in: an engine, the names known so far, and the index evaluator.
+interface Section { ce: ComputeEngine; scope: Scope; evalIndex: IndexEvaluator }
+
+function newSection(belowBreak: boolean): Section {
   const { ce, builtins } = createEngine();
-  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map() };
+  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(), belowBreak };
 
   const evalIndex: IndexEvaluator = (inner) => {
     if (containsCall(lex(inner), evalIndex)) throw new CellError('subscript-call', inner);
@@ -114,8 +119,18 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
     if (!Number.isInteger(v)) throw new CellError('subscript-not-integer', inner);
     return v;
   };
+  return { ce, scope, evalIndex };
+}
 
+export function evaluateNotebook(cells: CellSource[]): CellResult[] {
+  let section = newSection(false);
   return cells.map((cell) => {
+    // A section break starts from scratch: nothing defined above it is visible below it (D029).
+    if (cell.type === 'section') {
+      section = newSection(true);
+      return { id: cell.id, kind: 'section', diagnostics: [], defines: [], references: [] };
+    }
+    const { ce, scope, evalIndex } = section;
     const out: CellResult = { id: cell.id, kind: 'invalid', diagnostics: [], defines: [], references: [] };
     try {
       evaluateCell(cell, out, ce, scope, evalIndex);
@@ -142,9 +157,9 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
 
   out.references = [...p.names, ...p.calls].map(displayName).sort();
   const missing = p.names.filter((s) => !scope.defined.has(s));
-  for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s)));
+  for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s), scope.belowBreak));
   const brokenCalls = p.calls.filter((c) => !scope.functions.get(c)?.ok);
-  for (const c of brokenCalls) out.diagnostics.push(diag.undefinedSymbol(displayName(c), true));
+  for (const c of brokenCalls) out.diagnostics.push(diag.undefinedSymbol(displayName(c), true, scope.belowBreak));
   const blocked = missing.length > 0 || brokenCalls.length > 0;
   const box = (json: unknown): BoxedExpression => ce.box(json as never);
 
