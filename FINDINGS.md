@@ -499,6 +499,20 @@ Consequences observed:
 
 **Implication:** Open passes no type filter, so every file is selectable. Anything that is not a notebook is still rejected with a message (D017). Save keeps the filter so it suggests `.smnb`. Confirm by hand in Chrome on macOS.
 
+### F035 — The engine reads a call as a call only once the name is bound to a function
+
+**Question:** Does the engine's raw (non-canonical) parse, which our implied-multiplication check relies on, read MathLive's `f\left(3\right)` as a call?
+
+**Test / experiment:** probe 53 (`phase0/probes/53-function-calls.mjs`), engine 0.148.0; earlier ad hoc probes while planning Phase 1c.
+
+**Result:**
+- In a fresh engine, every call form parses raw as implied multiplication: `f(2)` gives `["InvisibleOperator","f",["Delimiter",2]]`, and so do `f(3)^2`, `2\cdot f(3)` and the `\left(…\right)` forms. (A name the engine has already seen in a canonical parse of `f(…)` can parse differently, so results depend on earlier parses.)
+- After `ce.assign('f', ['Function', …])`, all of them parse as calls: `["f",2]`, `["Power",["f",3],2]`, `["Multiply",2,["f",3]]`. Real implied multiplication after a call, `f\left(3\right)\left(2\right)`, still shows an `InvisibleOperator`.
+- `ce.assign` can rebind a name from a function to a value and back (`f:=3` then `f·2` gives 6; `y:=2` then a function, `y(4)` gives 8). `ce.declare('g','function')` locks the type: a later `ce.assign('g',3)` gives an `incompatible-type` error.
+- Parameters hide globals (`x:=100`, `h(x):=x+1`, `h(2)` gives 3).
+
+**Implication:** Phase 1c binds every function with `ce.assign` as soon as it is defined, and binds a placeholder function for a definition that failed, so later calls parse as calls. It never uses `ce.declare` for functions. Calls are validated at the token level (name, argument count) before the engine parses the cell.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

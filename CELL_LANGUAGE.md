@@ -107,13 +107,19 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | `:=` and `=` together | `x:3=` | ":=" and "=" cannot be combined in one cell | error |
 | Index uses an undefined name | `x_j` | subscript uses undefined variable j | error |
 | Index is not an integer | `x_j`, j = 1.5 | subscript "j" is not an integer | error |
-| Function notation | `a(b)` | a(…) is function notation, and user-defined functions are not supported yet. For a product, use a*(…) | error |
+| Not a function | `a(b)`, `meter(2)` | a is not a function. For a product, use a*(…) | error |
+| Wrong number of arguments | `f=`, `f(1,2)` for a one-argument f | f requires 1 argument | error |
+| Function refers to itself | `r(n):n*r(n-1)` | r cannot refer to itself (recursive functions are not supported) | error |
+| Bad parameters | `h(x,x):x`, `h(2):3`, `h(meter):1` | the parameters of h must be different names, none of them a unit or a function | error |
+| Second definition of a function (D026) | `f(x):x^2`, then `f(t):t^3` or `f:3` | f is already defined as a function above. Edit that definition instead. | error |
+| Variable reused as a function (D026) | `y:2`, then `y(t):2*t` | y is already defined as a variable above, so it cannot also be a function | error |
+| Redefining a variable a function uses (D027) | `a:2`, `g(x):a*x`, then `a:5` | a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above. | error |
 | Unsupported construct | a pasted matrix | matrices are not supported yet (also integrals, sums, products, limits) | error |
 | Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
 | Result is not a finite number | `meter+second=`, `\frac{0}{0}=`, `\frac{1}{0}\cdot meter=` | not-a-number (a real dimension check is Phase 2) | diagnostic |
-| Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=` | y is not defined: its latest definition has an error | diagnostic |
+| Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=`; also a call to a function whose definition failed | y is not defined: its latest definition has an error | diagnostic |
 | Comparison cannot be decided | `L` bold= `3*second` | comparison-undecided | diagnostic |
 
 Message wording is Phase 0 text and needs rewriting for students. Errors and diagnostics are shown on the cell itself, under the field (Phase 1b).
@@ -142,7 +148,7 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 
 MathLive's own word shortcuts are switched off, so typing `second` or `min` stays as letters (D005).
 
-## 9. Planned: user-defined functions (D024)
+## 9. User-defined functions (D024, D026, D027)
 
 ```
 f(x):x^2        defines f
@@ -150,13 +156,15 @@ f(2)=           displays 4
 ```
 
 - **Syntax:** a name directly followed by `(` is always function syntax, because implied multiplication never exists (D007). `name(p1, p2, …) := expression` defines; `name(arguments)` calls. Implied multiplication stays an error where no name precedes the parenthesis: `2(a+b)`, `(a+b)(a-b)`, `2a`.
-- **Parameters** are local to the definition; they need not be defined earlier, and they hide any outer name with the same spelling.
-- **Other names in the body** must be defined above the definition (otherwise the definition is an error), and take their values at the call, as in common programming languages: with `a:=2`, `f(x):=a*x`, `f(3)=` shows 6; after a later `a:=5`, `f(3)=` shows 15.
+- **Parameters** are local to the definition; they need not be defined earlier, and they hide any outer name with the same spelling (`x:100`, `h(x):x+1`, `h(2)=` shows 3). They must be different plain names, none of them a unit or a function.
+- **Other names in the body** ("outside variables") must be defined above the definition. If one is not, the definition cell shows "a is not defined" and the function is not defined; calls to it then report "f is not defined: its latest definition has an error". A function uses the latest value above it: `a:2`, `a:3`, `g(x):a*x`, `g(3)=` shows 9.
+- **An outside variable cannot be redefined below the function (D027).** `a:2`, `g(x):a*x`, then `a:5` is an error on the `a:5` cell: "a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above." So the value at any call equals the value at the definition (D024's call-time rule can no longer make a difference).
+- **A function is defined once (D026).** To change it, edit its definition. A second definition below is an error, even if the first one failed. A name cannot be both a function and a variable, in either order (`f(x):x^2` then `f:3`; `y:2` then `y(t):2*t`).
 - **Units** pass through: `KE(m, v) := m*v^2/2`, `KE(2*kilogram, 3*meter/second)=` shows 9·joule.
-- **No recursion:** a function may not refer to itself.
-- **Errors:** `f=` or `f(1,2)` for a one-argument `f` → "f requires 1 argument". `a(b)` where `a` is not a function → "a is not a function. For a product, use a*(b)". The same applies to units: `meter(2)` is an error.
+- **No recursion:** a function may not refer to itself. Recursion through other functions is impossible, because a body can only call functions defined above it and those can never be redefined (D026).
+- **Errors:** `f=` or `f(1,2)` for a one-argument `f` → "f requires 1 argument". `a(b)` where `a` is not a function → "a is not a function. For a product, use a*(…)". The same applies to units: `meter(2)` is an error. A call above the function's definition is "not a function".
 
-The Compute Engine supports definition, calls, call-time values, parameter scoping and units natively (F033). Our layer adds reference analysis that excludes parameters, the arity errors and the recursion check.
+The Compute Engine binds and calls the functions (F033). Our layer checks calls at the token level before parsing, and binds a function as soon as it is defined: the engine reads `f\left(3\right)` as a call only when it already knows `f` (F035).
 
 ## 10. Open questions
 
