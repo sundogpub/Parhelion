@@ -557,6 +557,32 @@ A future engine version gives `_` a special meaning inside `\operatorname{…}`,
 
 ---
 
+### D029 — Section breaks: the notebook starts from scratch below a break (decided; implemented)
+
+**Decision:**  
+A notebook can contain **section-break cells**. Each one starts a fresh set of names: nothing a student defined above a break (variables or functions) is visible below it, and nothing carries across, not even to choose a message. Built-in units, built-in functions and the constants are available in every section. D026 and D027 apply within a section, so a later section may define `a` or `f(x)` again.
+- A break is shown as a full-width bar with the mark ⟲ and an optional plain-text title, which is never evaluated. While the bar is selected (and right after it is added) a line under the title reads "Starts fresh. Nothing defined above is used here."; it is also the tooltip of the mark.
+- It is added with the toolbar button "New section" or Ctrl+Shift+Enter (Control on every platform), below the current cell, with the cursor in its title. Enter in the title starts a math cell below; Backspace in an empty title removes the break (the two sections merge); arrows leave the title as they leave a math field.
+- Below a break, a missing name is reported as "v is not defined in this section" (or "…in this section: its latest definition has an error"), whether or not an earlier section defined it. Above any break the wording is unchanged. Calls are unchanged everywhere: a function from an earlier section gets "f is not a function. For a product, use f*(…)".
+- On disk every cell has a `type`, `"math"` or `"section"`; a section's `source` is its title. A missing `type` reads as math, any other value makes the file "not a notebook". `formatVersion` stays 1.
+
+**Reason:**  
+Project owner's direction (2026-11-30, designed 2026-12-01): a notebook often holds several unrelated problems, and without a reset a later problem inherits or collides with earlier names, the scope trap familiar from Mathcad. Under D026 and D027, reusing a name across problems would otherwise be forbidden outright. The owner chose a cell over a typed keyword so that a break cannot be made by accident and no name is taken from students; nothing carries over so that each section reads correctly on its own; calls keep "not a function" for simplicity (students learn it quickly). The reminder shows while selected rather than for a few seconds, so someone reopening the notebook can still see it.
+
+**Evidence / context:**  
+Design: `docs/superpowers/specs/2026-12-01-section-breaks-design.md`; plan: `docs/superpowers/plans/2026-12-01-section-breaks.md`. Implemented in `app/` with a fresh engine per section (`evaluateNotebook`), `SectionView` (`app/src/ui/section-view.ts`) and the cell `type` in `model.ts` and `file-format.ts`. No migration: no legacy files exist (owner, 2026-12-01).
+
+**Alternatives considered:**  
+- The word `clear` typed in a math cell: takes the name `clear` from students, a typo silently becomes an undefined name, and it looks like a variable.
+- An escaped command `\clear`: MathLive treats unknown commands as errors while typing; a command found nowhere else in the cell language.
+- A setup area seen by every section, or a list of names to keep: convenient, but a section then depends on something far away. Named blocks of common definitions that a section imports are recorded in `TODO.md` as a possible future feature.
+- Remembering earlier sections' function names to say "f is not defined in this section" for calls: more precise, but keeps state across sections that are meant to be independent.
+
+**Revisit if:**  
+Students repeatedly misread "f is not a function" after a break, or the cell-types work (`TODO.md`) changes how non-math cells are stored or added.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

@@ -12,6 +12,7 @@ Status (2026-11-30): all rules below are implemented in the Phase 0 sandbox (`ph
 
 - A notebook is an ordered list of cells, evaluated top to bottom on every change (D001).
 - A cell's **source** is the LaTeX produced by the MathLive field. Only the source is saved; values, semantic forms and diagnostics are recomputed (D001, D017).
+- A notebook is divided into **sections** by section-break cells (D029). Each section starts from scratch: a cell sees only built-in names and names defined earlier **in its own section**.
 - A cell may use names defined in **earlier** cells only. Forward references are errors (D002).
 - A name may be redefined by a later cell; cells below the redefinition see the new value (D002).
 - The editable field only ever contains the source. Results are shown in a separate read-only view (D021).
@@ -25,6 +26,7 @@ Status (2026-11-30): all rules below are implemented in the Phase 0 sandbox (`ph
 | Display in units | `x=centimeter` | x = 300·centimeter | Shows the value in units of the right side | D015 |
 | Comparison | `x` Ctrl+= `y` | x **=** y   true | Tests equality; shows true or false | D015, D022 |
 | Expression | `x+1` | x + 1 | Evaluated and checked; nothing is shown | — |
+| Section break | toolbar "New section" or Ctrl+Shift+Enter, then a title | a full-width bar: ⟲ title | Starts a new section; the title is plain text and never evaluated | D029 |
 
 Rules:
 
@@ -119,8 +121,9 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
+| Undefined name below a section break (D029) | `a:3`, a break, then `a=` | a is not defined in this section (also when an earlier section defined it; a call `f(2)` still reports "f is not a function…") | diagnostic |
 | Result is not a finite number | `meter+second=`, `\frac{0}{0}=`, `\frac{1}{0}\cdot meter=` | not-a-number (a real dimension check is Phase 2) | diagnostic |
-| Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=`; also a call to a function whose definition failed | y is not defined: its latest definition has an error | diagnostic |
+| Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=`; also a call to a function whose definition failed | y is not defined: its latest definition has an error (below a break: y is not defined in this section: its latest definition has an error) | diagnostic |
 | Comparison cannot be decided | `L` bold= `3*second` | comparison-undecided | diagnostic |
 
 Message wording is Phase 0 text and needs rewriting for students. Errors and diagnostics are shown on the cell itself, under the field (Phase 1b).
@@ -146,6 +149,10 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | Backspace in an empty cell | delete the cell (the last remaining cell is never deleted) |
 | ↑ / ↓ (or ← / →) at the edge of a cell | move to the previous / next cell |
 | Cmd+S / Shift+Cmd+S / Cmd+O | save / save as / open (Ctrl on other platforms) |
+| Ctrl+Shift+Enter | add a section break below the current cell, cursor in its title (Control on every platform; D029) |
+| Enter in a section title | start a math cell below the break |
+| Backspace in an empty section title | remove the break (the two sections merge) |
+| ↑ / ↓ in a title, ← / → at its edges | move to the previous / next cell |
 
 MathLive's own word shortcuts are switched off, so typing `second` or `min` stays as letters (D005).
 
@@ -160,6 +167,7 @@ f(2)=           displays 4
 - **Parameters** are local to the definition; they need not be defined earlier, and they hide any outer name with the same spelling (`x:100`, `h(x):x+1`, `h(2)=` shows 3). They must be different plain names, none of them a unit or a function.
 - **Other names in the body** ("outside variables") must be defined above the definition. If one is not, the definition cell shows "a is not defined" and the function is not defined; calls to it then report "f is not defined: its latest definition has an error". A function uses the latest value above it: `a:2`, `a:3`, `g(x):a*x`, `g(3)=` shows 9.
 - **An outside variable cannot be redefined below the function (D027).** `a:2`, `g(x):a*x`, then `a:5` is an error on the `a:5` cell: "a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above." So the value at any call equals the value at the definition (D024's call-time rule can no longer make a difference).
+- **Sections (D029):** these rules apply within a section. Below a section break a function or variable from an earlier section is unknown, so the section may define `f` or `a` again.
 - **A function is defined once (D026).** To change it, edit its definition. A second definition below is an error, even if the first one failed. A name cannot be both a function and a variable, in either order (`f(x):x^2` then `f:3`; `y:2` then `y(t):2*t`).
 - **Units** pass through: `KE(m, v) := m*v^2/2`, `KE(2*kilogram, 3*meter/second)=` shows 9·joule.
 - **No recursion:** a function may not refer to itself. Recursion through other functions is impossible, because a body can only call functions defined above it and those can never be redefined (D026).

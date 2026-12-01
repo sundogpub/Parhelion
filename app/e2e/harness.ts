@@ -39,9 +39,10 @@ const cell = (page: Page, i: number) => page.locator('.cell').nth(i);
 const waitForFocus = (page: Page, i: number) => page.waitForFunction(
   (n) => [...document.querySelectorAll('.cell')].findIndex((c) => c.contains(document.activeElement)) === n, i);
 
-// Click into cell i (its result view if showing, else its field) and wait until it has focus.
+// Click into cell i (its result view if showing, else its field; a section's title) and wait until it has focus.
 export async function focusCell(page: Page, i: number): Promise<void> {
-  await cell(page, i).locator('.slot').click();
+  const c = cell(page, i);
+  await (await c.evaluate((el) => el.classList.contains('section')) ? c.locator('input.title') : c.locator('.slot')).click();
   await waitForFocus(page, i);
 }
 
@@ -64,8 +65,10 @@ export async function sources(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __notebook(): { cells: { source: string }[] } }).__notebook().cells.map((c) => c.source));
 }
 
-export async function loadSources(page: Page, list: string[]): Promise<void> {
-  await page.evaluate((l) => (window as unknown as { __load(s: string[]): void }).__load(l), list);
+// A string is a math cell's source; { section } is a section break with that title (D029).
+export type LoadCell = string | { section: string };
+export async function loadSources(page: Page, list: LoadCell[]): Promise<void> {
+  await page.evaluate((l) => (window as unknown as { __load(s: LoadCell[]): void }).__load(l), list);
 }
 
 // The result view's LaTeX if the view is standing in for the field, else null.

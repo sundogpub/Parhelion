@@ -1,6 +1,6 @@
-// Notebook files (D017): JSON with a versioned header; only cell sources are stored.
+// Notebook files (D017): JSON with a versioned header; each cell is stored as its id, type and source (D029).
 import { APP_VERSION, ENGINE_VERSION } from '../version.ts';
-import { newNotebook, type IdFactory, type Notebook } from './model.ts';
+import { newNotebook, cellType, type Cell, type IdFactory, type Notebook } from './model.ts';
 
 export const FORMAT = 'semantic-math-notebook';
 export const FORMAT_VERSION = 1;
@@ -23,7 +23,7 @@ export class FileFormatError extends Error {
 export function serializeNotebook(nb: Notebook): string {
   return JSON.stringify({
     format: FORMAT, formatVersion: FORMAT_VERSION, app: APP_VERSION, engine: ENGINE_VERSION,
-    cells: nb.cells.map(({ id, source }) => ({ id, source })),
+    cells: nb.cells.map((c) => ({ id: c.id, type: cellType(c), source: c.source })),
   }, null, 2);
 }
 
@@ -38,10 +38,13 @@ export function parseNotebookFile(text: string, nextId: IdFactory): { notebook: 
   const cells = d.cells.map((c: unknown) => {
     const cell = c as Record<string, unknown> | null;
     if (typeof cell !== 'object' || cell === null || typeof cell.source !== 'string') throw new FileFormatError('not-a-notebook');
+    // A missing type is math (D029); any other value than math or section is not ours.
+    if (cell.type !== undefined && cell.type !== 'math' && cell.type !== 'section') throw new FileFormatError('not-a-notebook');
     // A missing or repeated id gets a fresh one, so that editing one cell can never overwrite another.
     const id = typeof cell.id === 'string' && cell.id && !seen.has(cell.id) ? cell.id : nextId();
     seen.add(id);
-    return { id, source: cell.source };
+    const out: Cell = cell.type === 'section' ? { id, source: cell.source, type: 'section' } : { id, source: cell.source };
+    return out;
   });
   const savedEngine = typeof d.engine === 'string' ? d.engine : null;
   return {

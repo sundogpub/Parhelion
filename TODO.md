@@ -67,6 +67,7 @@ Raised 2026-11-30; see `CELL_LANGUAGE.md` sections 9 and 10.
 
 - (Resolved 2026-11-30 by D022 / F032: comparisons show true/false.)
 - (Decided 2026-11-30 by D023: Phase 1 limits the menu and virtual keyboard to supported constructs; long-term, support as much of MathLive as possible.) Phase 1b contents: menu = Insert (absolute value, nth root), cut, copy, paste, select all; virtual keyboard = a digits-and-operators layout plus MathLive's Greek layout (`app/src/ui/menu.ts`). "Not supported yet" errors cover matrices, integrals, sums, products and limits.
+- (Settled 2026-12-01: `e` and `i` as function names need no special handling; since D028 they are ordinary names, and the owner sees no reason to treat them differently.)
 - The normalizer mangles LaTeX environments (`\begin{pmatrix}`) and big-operator limits (`\int_0^1`, `\sum_{n=1}`); fix when those constructs are added (F032).
 - (Decided 2026-11-30 by D024 / F033: user-defined functions, call-time values, no recursion, arity errors.) Body names must be defined above the definition (owner, 2026-11-30). Remaining: run functions through the notebook replay (parameters in reference analysis, recursion check).
 
@@ -82,12 +83,15 @@ Raised by the owner 2026-11-30.
   - The editing control. A text or Markdown cell needs a plain text editor, not a `math-field`. Decide what the keys are for changing type (Jupyter uses Esc then M/Y/R) and whether there is a toolbar control too.
   - What a cell's source becomes when its type changes, and how undo behaves across a type change.
   - Whether the AI layer (Phase 5) relies on cell types to tell prose and instructions apart from math.
+  - Note (D029): the cell `type` field now exists (`math` or `section`). A text or Markdown cell would add a value to it.
 
 ## Clearing names for a new section ("clear")
 
 Raised by the owner 2026-11-30, alongside D026 and D027.
 
-- Add a statement or cell that makes the rest of the notebook start from scratch. It would forget every variable and function defined above it, so that a later section can reuse names such as `a` without the scope problems familiar from Mathcad. Under D026 and D027, the "defined once" and "cannot be redefined" rules would then apply per section.
+- (Decided and implemented 2026-12-01 by D029: a section-break cell; nothing carries over; built-in units always available; the break is a bar whose reminder shows while selected.)
+- Possible future feature (owner, 2026-12-01): named blocks of common definitions (for example `g`, `cm`) that a section can import by name.
+- Original note: add a statement or cell that makes the rest of the notebook start from scratch. It would forget every variable and function defined above it, so that a later section can reuse names such as `a` without the scope problems familiar from Mathcad. Under D026 and D027, the "defined once" and "cannot be redefined" rules would then apply per section.
 - Questions:
   - How it is written: a keyword cell (`clear`), a section-break cell (this ties in with the cell-types item above), or a toolbar action.
   - Whether it can keep chosen names (for example `clear` except `g`, `rho`).
