@@ -494,6 +494,27 @@ Other prefix conventions are needed (for example ∂ or a differential d), or st
 
 ---
 
+### D026 — A function is defined once; its name cannot also be a variable (decided; extends D024)
+
+**Decision:**  
+(1) A function name may be defined only once in a notebook. To change a function, the student edits its definition cell. A second definition anywhere below is an error on the later cell: "f is already defined as a function above. Edit that definition instead." This holds even if the first definition has an error. (2) A name used for a function cannot be used as a variable, in either order: `f(x):x^2` then `f:3` is an error, and so is `y:2` then `y(t):2*t`. (3) Variables stay redefinable (D002), and parameters are unaffected. (4) D024 is otherwise unchanged: the other names in a function body take their values at the call.
+
+**Reason:**  
+Project owner's direction (2026-11-30). Redefining a function below a cell that uses it silently changes the earlier cell's meaning, and no use for it could be found. Combined with D024's rule that a body may use only functions defined above it, a single definition per function makes cycles between functions impossible. That removes the need for cycle detection and for tracking functions whose later redefinition breaks. Only direct self-reference (`f(x):f(x)+1`) still needs a check. One sentence ("a function is defined once") is easier for students than a rule that depends on which other functions use it.
+
+**Evidence / context:**  
+Raised during review of the Phase 1c plan (`docs/superpowers/plans/2026-11-30-phase1c-functions.md`). The plan's cycle example was `g(t):t+1`, `f(t):2*g(t)`, then `g(t):f(t)-1`. Without this rule, it needed cycle detection to keep the engine from looping forever.
+
+**Alternatives considered:**  
+- Allow redefinition, and detect cycles and broken dependencies (the first draft of the Phase 1c plan).
+- Forbid redefining only a function that another function uses: whether a cell is allowed would depend on cells elsewhere.
+- Mathcad's behavior: redefinition allowed, with a warning.
+
+**Revisit if:**  
+Students need to explore "what if" variants of a function in one notebook (the workaround is a new name, such as `f2`), or notebooks are assembled from parts that define the same helper function.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
