@@ -63,7 +63,7 @@ function readSub(tokens: Token[], j: number, evalIndex: IndexEvaluator): { suffi
   return { suffix: String(evalIndex(print(inner))), next: j + 2 };
 }
 
-function readName(tokens: Token[], i: number, evalIndex: IndexEvaluator): { internal: string; next: number } | null {
+export function readName(tokens: Token[], i: number, evalIndex: IndexEvaluator): { internal: string; next: number } | null {
   const b = readBase(tokens, i);
   if (!b) return null;
   const s = readSub(tokens, b.next, evalIndex);

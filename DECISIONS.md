@@ -453,13 +453,15 @@ Students need a construct before its phase, or MathLive's menu/keyboard cannot b
 
 ---
 
-### D024 — User-defined functions: syntax and semantics (decided; implementation in Phase 1 or later)
+### D024 — User-defined functions: syntax and semantics (decided; implemented in Phase 1c)
 
 **Decision:**  
 (1) A name directly followed by `(` is always function syntax, since implied multiplication never exists (D007). `f(x):x^2` defines; `f(2)` calls. (2) Parameters are local and hide outer names. (3) Other names in the body must be defined **above the definition** (otherwise an error at the definition, catching typos early), but they take their values **at the call**, as in common programming languages: with `a:=2`, `f(x):=a·x`, `f(3)` gives 6; after a later `a:=5`, `f(3)` gives 15. (4) No recursion: a function may not refer to itself. (5) Wrong use is an error naming the arity: `f=` or `f(1,2)` for a one-argument `f` gives "f requires 1 argument"; `a(b)` with `a` not a function gives "a is not a function. For a product, use a*(b)". Units pass through functions.
 
 **Reason:**  
 Project owner's direction (2026-11-30). Call-time values match what students know from programming and calculators; recursion has little use in the intended exercises.
+
+**Implementation note (Phase 1c):** undefined body names are reported on the definition cell as the usual "is not defined" diagnostics, and the function is not defined, rather than as a cell error. D026 and D027 extend this decision: under D027 the call-time rule can no longer give a different value from the definition.
 
 **Evidence / context:**  
 F033; probe 52. The engine provides parsing, binding, call-time lookup, parameter scoping and units. Our layer adds reference analysis that excludes parameters, the arity errors, and the recursion check.
@@ -494,7 +496,7 @@ Other prefix conventions are needed (for example ∂ or a differential d), or st
 
 ---
 
-### D026 — A function is defined once; its name cannot also be a variable (decided; extends D024)
+### D026 — A function is defined once; its name cannot also be a variable (decided; extends D024; implemented in Phase 1c)
 
 **Decision:**  
 (1) A function name may be defined only once in a notebook. To change a function, the student edits its definition cell. A second definition anywhere below is an error on the later cell: "f is already defined as a function above. Edit that definition instead." This holds even if the first definition has an error. (2) A name used for a function cannot be used as a variable, in either order: `f(x):x^2` then `f:3` is an error, and so is `y:2` then `y(t):2*t`. (3) Variables stay redefinable (D002), and parameters are unaffected. (4) D024 is otherwise unchanged: the other names in a function body take their values at the call.
@@ -515,7 +517,7 @@ Students need to explore "what if" variants of a function in one notebook (the w
 
 ---
 
-### D027 — A variable a function uses cannot be redefined below that function (decided; extends D024)
+### D027 — A variable a function uses cannot be redefined below that function (decided; extends D024; implemented in Phase 1c)
 
 **Decision:**  
 (1) A variable used in a function's body (an "outside variable", not a parameter) cannot be defined again in any cell below the function's definition. The later definition is an error on its own cell, for example: "a is used by the function g above and cannot be redefined. Pass it as a parameter, g(x, a), or edit the definition of a above." This applies even if the redefinition would itself fail, and it applies to indexed names (`x_1`) after the index is resolved. (2) Redefinitions of the variable above the function are unaffected; the function uses the latest of them. (3) D024's call-time rule is kept as written. Under this rule, the value at any call always equals the value at the definition, so the two readings can no longer differ.

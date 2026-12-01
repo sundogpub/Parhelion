@@ -2,7 +2,10 @@
 
 export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'builtin-redefinition'
   | 'engine-reserved' | 'multiple-equals' | 'define-combined' | 'subscript-undefined'
-  | 'subscript-not-integer' | 'unparseable' | 'function-syntax' | 'unsupported' | 'invalid-definition-target';
+  | 'subscript-not-integer' | 'unparseable' | 'unsupported' | 'invalid-definition-target'
+  | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters'
+  | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
+  | 'engine-function-name' | 'subscript-parameter' | 'subscript-call';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -14,9 +17,18 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'subscript-undefined': (d) => `subscript uses undefined variable ${d}`,
   'subscript-not-integer': (d) => `subscript "${d}" is not an integer`,
   'unparseable': () => 'cannot parse this expression',
-  'function-syntax': (d) => `${d}(…) is function notation, and user-defined functions are not supported yet. For a product, use ${d}*(…)`,
   'unsupported': (d) => `${d} are not supported yet`,
   'invalid-definition-target': () => 'the left side of := must be a name',
+  'not-a-function': (d) => `${d} is not a function. For a product, use ${d}*(…)`,
+  'function-arity': (d) => d as string, // the finished sentence, e.g. "f requires 1 argument"
+  'recursive-function': (d) => `${d} cannot refer to itself (recursive functions are not supported)`,
+  'function-parameters': (d) => `the parameters of ${d} must be different names, none of them a unit or a function`,
+  'function-redefined': (d) => `${d} is already defined as a function above. Edit that definition instead.`, // D026
+  'variable-not-function': (d) => `${d} is already defined as a variable above, so it cannot also be a function`, // D026
+  'variable-used-by-function': (d) => d as string, // D027; the finished sentence
+  'engine-function-name': (d) => `"${d}" is a built-in name of the math engine and cannot be a function name`,
+  'subscript-parameter': (d) => `subscript "${d}" uses a parameter of the function, which is not allowed`,
+  'subscript-call': (d) => `subscript "${d}" calls a function, which is not supported`,
 };
 
 export class CellError extends Error {
