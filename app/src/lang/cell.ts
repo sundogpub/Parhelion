@@ -2,7 +2,7 @@
 import type { ComputeEngine } from '@cortex-js/compute-engine';
 import { lex, print, type Token } from './lexer.ts';
 import { lex as lexInner } from './lexer.ts';
-import { resolveNames, internalName, displayName, ENGINE_RESERVED, FUNCTIONS, type IndexEvaluator } from './names.ts';
+import { resolveNames, internalName, displayName, FUNCTIONS, type IndexEvaluator } from './names.ts';
 import { CellError } from './errors.ts';
 import { scanCalls, parseFunctionHead, mentions, type FunctionTable } from './functions.ts';
 
@@ -65,8 +65,7 @@ function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator
 }
 
 function checkTargetName(target: string, builtins: ReadonlySet<string>): void {
-  if (builtins.has(target) || FUNCTIONS.has(target)) throw new CellError('builtin-redefinition', displayName(target));
-  if (ENGINE_RESERVED.has(target)) throw new CellError('engine-reserved', displayName(target));
+  if (builtins.has(target)) throw new CellError('builtin-redefinition', displayName(target));
 }
 
 function definitionTarget(tokens: Token[], evalIndex: IndexEvaluator, builtins: ReadonlySet<string>): string {
@@ -91,7 +90,7 @@ function functionDefinition(head: { name: string; params: Token[][] }, body: Tok
     return evalIndex(inner);
   };
   if (mentions(body, name, bodyIndex)) throw new CellError('recursive-function', displayName(name));
-  const valid = params.every((p): p is string => p !== null && !builtins.has(p) && !fns.has(p) && !ENGINE_RESERVED.has(p))
+  const valid = params.every((p): p is string => p !== null && !builtins.has(p) && !fns.has(p))
     && new Set(params).size === params.length;
   if (!valid) throw new CellError('function-parameters', displayName(name));
   const hidden = new Set(params as string[]);

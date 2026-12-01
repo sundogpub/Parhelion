@@ -1,8 +1,8 @@
 // Names (D004, D009, D016, F025): resolve the names in a cell's tokens to engine symbols.
-//   plain name           x, meter, x2        -> itself
+//   plain name           x, meter, x2        -> u_x, u_meter, u_x2   (D028: the u_ marker)
 //   Greek letter         \rho                -> rho__     (\pi is not renamed: it is the constant)
-//   named subscript      x.abs, x_{\mathrm{abs}}  -> x_abs;  \rho.air -> rho___air
-//   index subscript      x_{j+1}             -> x_<integer>, the subscript evaluated by evalIndex
+//   named subscript      x.abs, x_{\mathrm{abs}}  -> u_x_abs;  \rho.air -> rho___air
+//   index subscript      x_{j+1}             -> u_x_<integer>, the subscript evaluated by evalIndex
 //   difference name      \Delta x, \delta q   -> Delta__x, delta__q   (D025; \Delta.x stays Delta___x)
 // Students cannot type '_' inside a name, so internal names never collide with typed ones.
 import { print, type Token } from './lexer.ts';
@@ -20,11 +20,10 @@ export const GREEK: ReadonlySet<string> = new Set([
   'varepsilon', 'vartheta', 'varphi', 'varrho', 'varsigma',
 ]);
 
-// Words the engine reads as its own functions or keywords (F024); they cannot be defined as names.
-export const ENGINE_RESERVED: ReadonlySet<string> = new Set([
-  'abs', 'and', 'arg', 'cdf', 'cov', 'cth', 'deg', 'det', 'dim', 'erf', 'gcd', 'hom', 'hsl', 'hsv', 'ker',
-  'lb', 'lcm', 'lg', 'li', 'mod', 'not', 'or', 'pdf', 'rank', 'rgb', 'sgn', 'tr', 'var', 'Pi',
-]);
+// D028: every student name is marked inside the engine, so it can never collide with an engine name
+// (Power, N, lb, Pi, e, ...). Greek and Δ names carry their own "__" marker instead.
+export const MARK = 'u_';
+export const mark = (name: string): string => MARK + name;
 
 export type IndexEvaluator = (innerLatex: string) => number; // throws CellError
 
@@ -36,14 +35,14 @@ const PREFIX_LETTERS: ReadonlySet<string> = new Set(['Delta', 'delta']);
 // A base name starting at tokens[i]: its internal base and the index after it, or null.
 function readBase(tokens: Token[], i: number): { base: string; next: number } | null {
   const tok = tokens[i];
-  if (tok?.t === 'name' && !FUNCTIONS.has(tok.text)) return { base: tok.text, next: i + 1 };
+  if (tok?.t === 'name' && !FUNCTIONS.has(tok.text)) return { base: mark(tok.text), next: i + 1 };
   const following = tokens[i + 1];
   if (tok?.t === 'cmd' && PREFIX_LETTERS.has(tok.name) && following?.t === 'name')
     return { base: tok.name + GREEK_MARK + following.text, next: i + 2 };
   if (tok?.t === 'cmd' && GREEK.has(tok.name)) return { base: tok.name + GREEK_MARK, next: i + 1 };
   if (tok?.t === 'cmd' && (tok.name === 'mathrm' || tok.name === 'operatorname')) {
     const g = tokens[i + 1];
-    if (g?.t === 'group' && g.tokens.length === 1 && g.tokens[0].t === 'name') return { base: g.tokens[0].text, next: i + 2 };
+    if (g?.t === 'group' && g.tokens.length === 1 && g.tokens[0].t === 'name') return { base: mark(g.tokens[0].text), next: i + 2 };
   }
   return null;
 }
@@ -75,12 +74,7 @@ function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator): Token[] {
   for (let i = 0; i < tokens.length; ) {
     const tok = tokens[i];
     const n = readName(tokens, i, evalIndex);
-    if (n && n.internal.length === 1) {
-      // Single letters stay bare: the engine reads \operatorname{e} and \operatorname{i} as the
-      // constants even when e and i are declared as names (D018).
-      out.push({ t: 'name', text: n.internal });
-      i = n.next;
-    } else if (n) {
+    if (n) {
       out.push({ t: 'cmd', name: 'operatorname' }, { t: 'group', tokens: [{ t: 'name', text: n.internal }] });
       i = n.next;
     } else if (tok.t === 'name') { // a function word: sin -> \sin
@@ -117,6 +111,14 @@ export function displayName(internal: string): string {
     if (suffix === undefined) return head;
     return /^\d+$/.test(suffix) ? `${head}_${suffix}` : `${head}.${suffix}`;
   }
+  if (internal.startsWith(MARK)) {
+    const p = /^([A-Za-z][A-Za-z0-9]*?)(?:_([A-Za-z0-9]+))?$/.exec(internal.slice(MARK.length));
+    if (!p) return internal.slice(MARK.length);
+    const [, base, suffix] = p;
+    if (suffix === undefined) return base;
+    return /^\d+$/.test(suffix) ? `${base}_${suffix}` : `${base}.${suffix}`;
+  }
+  // Unmarked: a Greek name (rho__), or an engine name that reached a message (Pi, Ln, ...).
   const m = /^([A-Za-z][A-Za-z0-9]*?)(__)?(?:_([A-Za-z0-9]+))?$/.exec(internal);
   if (!m) return internal;
   const [, base, greek, suffix] = m;
