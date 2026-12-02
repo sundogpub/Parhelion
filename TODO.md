@@ -58,10 +58,16 @@ Raised by the owner 2026-12-02.
   - **A unit removed or renamed** in the table makes the cells that use it show the usual undefined-name error.
   - **Modules:** tables are importable and exchangeable, by analogy with Python's `import`. A course-specific module could hold a unit table and possibly function definitions, and be loaded into a notebook (perhaps under Settings). This subsumes the "named blocks of common definitions" idea under the section-break item below.
 - The immutable core (discussed 2026-12-02). The units are recognised by the Compute Engine, not MathLive; the engine's catalogue uses SI symbols (`m`, `kg`, `Pa`, `h`, `L`, …). Making the engine's whole catalogue the core *under those symbols* would forbid most single letters as variables (`m`, `s`, `g`, `h`, `N`, `L`, `A`, `K`, `V`, …), let an engine upgrade (pre-1.0) forbid names existing notebooks use, and fill the namespace with obscure units. Proposal: the core is everything the engine recognises **under full names only** (`meter`, `pascal`, `liter`, `hour`, …), which are almost never wanted as variables; the short symbols go in the editable default table, where section overrides apply. To check first: whether the engine exposes full names for its units (if not, keep our own mapping, as `app/src/eval/units.ts` does now).
+- Decided (owner, 2026-12-02):
+  - **Override rule (to start with):** a section may define a name from the unit table as a variable, unless that name has already been used as a unit earlier in the same section, in which case the definition is flagged as an error.
+  - **Modules are referenced, not copied:** a module is a JSON file (or similar) that a notebook refers to. Updating the module updates every notebook that uses it, without changing the notebooks themselves.
 - Questions still open:
-  - Whether to adopt the override check above, and whether an override applies from the top of the section or only from the defining cell down.
   - The proposal for the core.
-  - The form of a module (a notebook file with a special role, or its own format), how it is found and loaded, and whether a loaded module is copied into the notebook (self-contained, like images) or referenced.
+  - How a notebook refers to a module, given that a browser page cannot reopen a local file by path. A URL (for example a course website) works for everyone. A local file needs a stored file handle (Chromium only, with a permission prompt on each visit), which does not travel with a notebook sent to students.
+  - What happens when a module cannot be loaded (offline, moved, renamed). Every unit or function from it would become "not defined". One option is to keep the last loaded copy as a fallback and say that it is being used.
+  - Whether to tell the reader when a module has changed since the notebook was last saved, so that changed results are not a surprise (like the notice for a different math engine version, D017).
+  - How this sits with self-contained notebooks (owner's aim for images, D030): a notebook that uses a module is no longer a single complete file.
+  - Versioning: whether a notebook can ask for a particular version of a module.
 
 ## Notebook files (save/load)
 
