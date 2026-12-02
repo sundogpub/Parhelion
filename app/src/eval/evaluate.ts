@@ -9,14 +9,14 @@ import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/fun
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
 
-export interface CellSource { id: string; source: string; type?: 'section' }
+export interface CellSource { id: string; source: string; type?: 'raw' | 'markdown' | 'section' }
 
 export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number';
 export interface Diagnostic { code: DiagnosticCode; message: string; symbol?: string }
 
 export interface CellResult {
   id: string;
-  kind: CellKind | 'invalid' | 'section';
+  kind: CellKind | 'invalid' | 'section' | 'text';
   error?: { code: ErrorCode; message: string };  // present iff kind === 'invalid'
   diagnostics: Diagnostic[];
   defines: string[];       // student spelling
@@ -130,6 +130,8 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
       section = newSection(true);
       return { id: cell.id, kind: 'section', diagnostics: [], defines: [], references: [] };
     }
+    // Raw and Markdown cells are text: never evaluated, no effect on names (D030).
+    if (cell.type === 'raw' || cell.type === 'markdown') return { id: cell.id, kind: 'text', diagnostics: [], defines: [], references: [] };
     const { ce, scope, evalIndex } = section;
     const out: CellResult = { id: cell.id, kind: 'invalid', diagnostics: [], defines: [], references: [] };
     try {

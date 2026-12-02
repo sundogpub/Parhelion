@@ -1,9 +1,12 @@
-// The notebook model: an ordered list of cells, each stored as its source and type (D001, D029).
+// The notebook model: an ordered list of cells, each stored as its source and type (D001, D029, D030).
 // Every function returns a new notebook; inputs are not changed. A notebook never has zero cells.
 
-// A math cell has no type field; a section break (D029) has type 'section' and its title as source.
-export type CellType = 'math' | 'section';
-export interface Cell { id: string; source: string; type?: 'section' }
+// A math cell has no type field. A section break (D029) has type 'section' and its title as source;
+// raw and Markdown cells (D030) hold their text. A Markdown cell may carry images as attachments
+// (name -> data: URL); a cell switched away from Markdown keeps them until the notebook is saved.
+export type CellType = 'math' | 'raw' | 'markdown' | 'section';
+export type Attachments = Readonly<Record<string, string>>;
+export interface Cell { id: string; source: string; type?: 'raw' | 'markdown' | 'section'; attachments?: Attachments }
 export const cellType = (c: Cell): CellType => c.type ?? 'math';
 export interface Notebook { cells: Cell[] }
 export type IdFactory = () => string;
@@ -17,13 +20,42 @@ export function insertCellAfter(nb: Notebook, afterId: string | null, nextId: Id
                                 type: CellType = 'math'): { notebook: Notebook; id: string } {
   const id = nextId();
   const at = afterId === null ? 0 : nb.cells.findIndex((c) => c.id === afterId) + 1;
-  const cell: Cell = type === 'section' ? { id, source, type } : { id, source };
+  const cell: Cell = type === 'math' ? { id, source } : { id, source, type };
   const cells = [...nb.cells.slice(0, at), cell, ...nb.cells.slice(at)];
   return { notebook: { cells }, id };
 }
 
 export function updateCell(nb: Notebook, id: string, source: string): Notebook {
   return { cells: nb.cells.map((c) => (c.id === id ? { ...c, source } : c)) };
+}
+
+// Switch a cell between math, raw and Markdown (D030); its source and attachments are kept.
+export function setCellType(nb: Notebook, id: string, type: 'math' | 'raw' | 'markdown'): Notebook {
+  return { cells: nb.cells.map((c) => {
+    if (c.id !== id) return c;
+    const { type: _old, ...rest } = c;
+    return type === 'math' ? rest : { ...rest, type };
+  }) };
+}
+
+// A name for a new attachment in this cell: spaces become '-', and a taken name gets -2, -3, … before its extension.
+export function attachmentName(cell: Cell, wanted: string): string {
+  const name = wanted.replace(/\s+/g, '-');
+  const taken = cell.attachments ?? {};
+  if (!(name in taken)) return name;
+  const dot = name.lastIndexOf('.');
+  const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  for (let n = 2; ; n++) if (!(`${base}-${n}${ext}` in taken)) return `${base}-${n}${ext}`;
+}
+
+export function addAttachment(nb: Notebook, id: string, name: string, dataUrl: string): Notebook {
+  return { cells: nb.cells.map((c) => (c.id === id ? { ...c, attachments: { ...c.attachments, [name]: dataUrl } } : c)) };
+}
+
+// The attachments a Markdown cell's text refers to (as attachment:<name>); none for any other type.
+export function referencedAttachments(cell: Cell): Attachments {
+  if (cellType(cell) !== 'markdown') return {};
+  return Object.fromEntries(Object.entries(cell.attachments ?? {}).filter(([name]) => cell.source.includes(`attachment:${name}`)));
 }
 
 // Remove a cell; focus goes to the previous cell, else the next. Removing the only cell leaves one new empty cell.
