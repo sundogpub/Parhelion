@@ -46,12 +46,18 @@ Raised by the owner 2026-12-02.
   - **A notebook-level table of custom units**, each defined from the built-in units (`cm = 0.01 meter`, `psi = poundf/inch^2`). The table's units are global to the notebook: available in every section like the built-ins (D029), and rendered upright because the app knows they are units. The table is saved in the notebook file, so the notebook stays self-contained (like embedded images, D030).
   - **A user interface for creating and editing the table.** A teacher can predefine units with it, and any user (who may not be a student, and may have no teacher) can change them. Loading a shared table from a file into a notebook would copy it in.
   - **A unit name can be overridden per section.** A section that defines a name from the table (for example `m:3`, to use `m` as a variable or an index) uses it as an ordinary variable, in italics, throughout that section; other sections keep it as a unit. Named subscripts (`v.m`) are labels and never clash with units.
-- Questions to settle before building it:
-  - Whether per-section override also applies to the built-in units (`meter`), which are immutable today (D011), or only to the notebook's custom units.
-  - Whether a section's override applies to the whole section or only below the defining cell, and how a use of `m` above the override in the same section is reported.
-  - Where upright applies: the read-only result view only, or also the editable field while typing (MathLive would need `\mathrm{…}` in the source, which changes what is stored).
-  - What the table editor looks like (a dialog or a panel), how a custom unit's definition is checked (only built-in or earlier custom units on its right side, no cycles), and what happens to cells using a unit that is removed or renamed.
-  - Whether the comprehensive built-in unit set (section above) and common abbreviations should ship as a default table that users can edit, rather than as immutable built-ins.
+- Further direction (owner, 2026-12-02):
+  - **Built-in units stay immutable** (D011): whatever the notebook's table contains, `meter:3` is always an error. Only units from the notebook's table can be overridden, per section.
+  - **Overrides are section-only:** an override never reaches another section.
+  - **Upright in results only.** The editable field keeps showing the source as typed; the stored source does not change.
+  - **The table editor is a list of cells,** edited the usual way (a small notebook of unit definitions). Non-math cells (Markdown, raw) are allowed there for comments.
+  - **One editable table:** the comprehensive unit set and common abbreviations ship as the default contents of the notebook's table, which users can edit, rather than as more immutable built-ins. The immutable built-ins would then be a small core (presumably the SI base and named derived units, by full name) from which the table's units are defined.
+- Questions still open:
+  - Within its section, whether an override applies from the top of the section or only from the defining cell down, and how a use of `m` above the override is reported.
+  - Exactly which units form the immutable core, and which go in the default table.
+  - Where the table editor opens (a dialog, a side panel, or a special first part of the notebook), and how its cells are checked: only core units or earlier table units on the right side, each name defined once.
+  - What happens to cells that use a unit after it is removed or renamed in the table (presumably "not defined", like any other name).
+  - Whether a table can be saved to its own file and loaded into other notebooks (copied in), so a course can share one table.
 
 ## Notebook files (save/load)
 
