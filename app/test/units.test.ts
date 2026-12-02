@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createEngine, unitLatex, valueLatex, UNITS } from '../src/eval/units.ts';
+import { createEngine, unitLatex, valueLatex } from '../src/eval/units.ts';
+import { CORE_UNITS } from '../src/eval/core-units.ts';
 
 test('each createEngine call returns a new engine with the unit names as built-ins', () => {
   const a = createEngine();
   const b = createEngine();
   assert.notEqual(a.ce, b.ce);
   assert.ok(a.builtins.has('u_kilopascal')); // unit names are marked (D028)
-  assert.equal(a.builtins.size, UNITS.length);
+  assert.equal(a.builtins.size, CORE_UNITS.length);
 });
 
 test('student e and i are marked names; the constants stay the engine\'s (D018, D028)', () => {
@@ -19,7 +20,8 @@ test('student e and i are marked names; the constants stay the engine\'s (D018, 
 });
 
 test('units are quantities stored in SI', () => {
-  const { ce } = createEngine();
+  const { ce, bind } = createEngine();
+  bind(['u_kilometer']); // units are bound when first used
   const v = ce.parse('2\\cdot\\operatorname{u_kilometer}').evaluate();
   assert.equal(valueLatex(v), '2000\\cdot meter');
 });

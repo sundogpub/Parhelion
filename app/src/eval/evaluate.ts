@@ -57,6 +57,7 @@ interface FunctionEntry { params: string[]; ok: boolean }
 interface Scope {
   defined: Set<string>; broken: Set<string>; builtins: ReadonlySet<string>;
   functions: Map<string, FunctionEntry>; usedBy: Map<string, string>; belowBreak: boolean;
+  bind(names: Iterable<string>): void; // binds core units on first use (units.ts)
 }
 
 function markBroken(scope: Scope, target: string | null): void {
@@ -105,8 +106,8 @@ function usedByMessage(variable: string, fn: string, entry: FunctionEntry): stri
 interface Section { ce: ComputeEngine; scope: Scope; evalIndex: IndexEvaluator }
 
 function newSection(belowBreak: boolean): Section {
-  const { ce, builtins } = createEngine();
-  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(), belowBreak };
+  const { ce, builtins, bind } = createEngine();
+  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(), belowBreak, bind };
 
   const evalIndex: IndexEvaluator = (inner) => {
     if (containsCall(lex(inner), evalIndex)) throw new CellError('subscript-call', inner);
@@ -115,6 +116,7 @@ function newSection(belowBreak: boolean): Section {
     if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
     const missing = symbolsOf(raw.json).filter((s) => !scope.defined.has(s));
     if (missing.length) throw new CellError('subscript-undefined', missing.map(displayName).join(', '));
+    bind(symbolsOf(raw.json));
     const v = ce.parse(latex).evaluate().N().re;
     if (!Number.isInteger(v)) throw new CellError('subscript-not-integer', inner);
     return v;
@@ -156,6 +158,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
   const p = parseCell(cell.source, ce, evalIndex, scope.builtins, table);
   out.kind = p.kind;
   if (p.kind === 'empty') return;
+  scope.bind(p.names);
 
   out.references = [...p.names, ...p.calls].map(displayName).sort();
   const missing = p.names.filter((s) => !scope.defined.has(s));
