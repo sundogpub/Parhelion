@@ -40,11 +40,18 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 
 Raised by the owner 2026-12-02.
 
-- Render units upright (roman), not italic, as typeset physics does: `3·m`, not `3·𝑚`. This includes user-defined units such as `cm := 0.01*meter`, both where they are typed and in results.
+- Render units upright (roman), not italic, as typeset physics does: `3·m`, not `3·𝑚`.
+- Direction (owner, 2026-12-02):
+  - **Defer units that students define in cells** (`cm := 0.01*meter`): in a cell a unit looks like any other definition (`L := 3*meter`), so the app cannot tell it is a unit. Such definitions keep working as ordinary names, shown in italics.
+  - **A notebook-level table of custom units**, each defined from the built-in units (`cm = 0.01 meter`, `psi = poundf/inch^2`). The table's units are global to the notebook: available in every section like the built-ins (D029), and rendered upright because the app knows they are units. The table is saved in the notebook file, so the notebook stays self-contained (like embedded images, D030).
+  - **A user interface for creating and editing the table.** A teacher can predefine units with it, and any user (who may not be a student, and may have no teacher) can change them. Loading a shared table from a file into a notebook would copy it in.
+  - **A unit name can be overridden per section.** A section that defines a name from the table (for example `m:3`, to use `m` as a variable or an index) uses it as an ordinary variable, in italics, throughout that section; other sections keep it as a unit. Named subscripts (`v.m`) are labels and never clash with units.
 - Questions to settle before building it:
-  - How a student-defined name is known to be a unit. Every unit is an ordinary definition (D006), so `cm := 0.01*meter` and `L := 3*meter` look alike. Options include a definition whose right side is a number times units only, an explicit marker when defining a unit, or a separate kind of definition.
+  - Whether per-section override also applies to the built-in units (`meter`), which are immutable today (D011), or only to the notebook's custom units.
+  - Whether a section's override applies to the whole section or only below the defining cell, and how a use of `m` above the override in the same section is reported.
   - Where upright applies: the read-only result view only, or also the editable field while typing (MathLive would need `\mathrm{…}` in the source, which changes what is stored).
-  - Whether a name used both as a unit and as a variable in different sections (D029) is styled per section.
+  - What the table editor looks like (a dialog or a panel), how a custom unit's definition is checked (only built-in or earlier custom units on its right side, no cycles), and what happens to cells using a unit that is removed or renamed.
+  - Whether the comprehensive built-in unit set (section above) and common abbreviations should ship as a default table that users can edit, rather than as immutable built-ins.
 
 ## Notebook files (save/load)
 
