@@ -40,6 +40,7 @@ test('undo after a result was shown never changes the source (F030)', opts, asyn
   const seen: string[] = [];
   for (const key of ['Meta+KeyZ', 'Meta+KeyZ', 'Meta+KeyZ', 'Shift+Meta+KeyZ', 'Shift+Meta+KeyZ', 'Shift+Meta+KeyZ']) {
     await page.keyboard.press(key);
+    await page.waitForTimeout(60); // MathLive applies undo/redo asynchronously; read the settled source
     seen.push((await sources(page))[0]);
   }
   assert.ok(seen.every((s) => !s.includes('=6')), seen.join(' | '));
