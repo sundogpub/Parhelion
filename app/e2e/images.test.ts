@@ -90,3 +90,38 @@ test('the saved file keeps only referenced images', opts, async () => {
   const saved = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
   assert.deepEqual(saved.cells[0].attachments, { 'a.png': PNG });
 });
+
+const PNG_FILE = { name: 'pic.png', mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') };
+
+test('Insert image… puts the reference at the caret (review #3)', opts, async () => {
+  await loadSources(page, [{ markdown: 'AB' }]);
+  await focusCell(page, 0);
+  await cells().nth(0).locator('textarea.source').evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(1, 1));
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#insert-image').click();
+  await (await chooser).setFiles(PNG_FILE);
+  await waitForSource(0, /pic\.png/);
+  assert.deepEqual(await sources(page), ['A![pic.png](attachment:pic.png)B']);
+});
+
+test('dropping an image on a formatted Markdown cell adds it; a drop elsewhere never leaves the app (review)', opts, async () => {
+  await loadSources(page, [{ markdown: 'Text' }, 'x\\coloneq1']);
+  await clickOutside(page);
+  await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 10; c.height = 10;
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b as Blob), 'image/png'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'dropped.png', { type: 'image/png' }));
+    document.querySelector('.cell .rendered')?.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await waitForSource(0, /dropped\.png/);
+  assert.match((await sources(page))[0], /^Text!\[dropped\.png\]\(attachment:dropped\.png\)$/);
+  const prevented = await page.evaluate(() => {
+    const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.png', { type: 'image/png' }));
+    const over = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true });
+    const drop = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(over); document.body.dispatchEvent(drop);
+    return [over.defaultPrevented, drop.defaultPrevented];
+  });
+  assert.deepEqual(prevented, [true, true]);
+});

@@ -37,3 +37,22 @@ test('a notebook too large for crash protection says so, and the message clears 
   await waitForSources(page, ['y\\coloneq2+1+1']);
   assert.equal(await status(), '');
 });
+
+test('in download mode a save does not bring the too-large message back (review #4)', opts, async () => {
+  const dl = await startApp('files=download', FULL_STORAGE);
+  try {
+    const p = dl.page;
+    await p.evaluate(() => (window as unknown as { __load(s: string[]): void }).__load(['']));
+    await typeInto(p, 0, 'y:2');
+    await waitForSources(p, ['y\\coloneq2']);
+    await p.evaluate(() => { (window as unknown as { __full: boolean }).__full = true; });
+    await p.keyboard.type('+1');
+    await waitForSources(p, ['y\\coloneq2+1']);
+    assert.equal(await p.locator('#status').textContent(), MESSAGE);
+    const download = p.waitForEvent('download');
+    await p.keyboard.press('Meta+KeyS');
+    await download;
+    await p.waitForFunction(() => !document.title.includes('•'));
+    assert.equal(await p.locator('#status').textContent(), '');
+  } finally { await dl.close(); }
+});

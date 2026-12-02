@@ -44,3 +44,18 @@ test('attachment images use the embedded data; a missing one shows its alt text'
   assert.doesNotMatch(missing, /<img/);
   assert.match(missing, /a diagram/);
 });
+
+test('odd input never throws: a malformed attachment name, placeholder characters in the text (review #1)', () => {
+  const bad = renderMarkdown('![x](attachment:%E0)');
+  assert.match(bad, /x/);
+  assert.doesNotMatch(bad, /<img/);
+  assert.match(renderMarkdown('a 7 b $c$'), /a 7 b/);
+});
+
+test('LaTeX that would style or name page elements is shown as source (review #2)', () => {
+  for (const cmd of ['\\htmlStyle{position:fixed}{x}', '\\cssId{status}{x}', '\\class{a}{x}', '\\htmlData{a=b}{x}']) {
+    const html = renderMarkdown(`$${cmd}$`);
+    assert.match(html, /class="math-source"/, cmd);
+    assert.doesNotMatch(html, /style="[^"]*position:fixed|id="status"/, cmd);
+  }
+});

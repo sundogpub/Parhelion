@@ -62,6 +62,9 @@ export class NotebookApp {
     window.addEventListener('keydown', (e) => this.onGlobalKey(e), true);
     window.addEventListener('pointerdown', () => { this.pending = null; }, true); // a click ends any typing hold
     window.addEventListener('beforeunload', (e) => { if (this.dirty) e.preventDefault(); });
+    // A file dropped outside a Markdown cell must not make the browser open it and leave the notebook.
+    for (const type of ['dragover', 'drop'] as const)
+      window.addEventListener(type, (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   }
 
   get notebook(): Notebook { return this.nb; }
@@ -156,7 +159,8 @@ export class NotebookApp {
     const text = serializeNotebook(this.nb);
     let result: WriteResult = 'ok';
     if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false });
-    else if (this.opts.files.mode === 'download') result = this.opts.autosave.write({ text, name: this.fileName, saved: true });
+    // The copy kept after a download save is a convenience: the work is saved, so a refusal is not reported.
+    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true });
     else this.opts.autosave.clear();
     if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
     else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');
@@ -268,6 +272,7 @@ export class NotebookApp {
     const name = attachmentName(cell, image.name);
     this.nb = addAttachment(this.nb, id, name, image.dataUrl);
     view.setAttachments(this.nb.cells.find((c) => c.id === id)?.attachments ?? {});
+    if (document.activeElement !== view.textarea) void view.focus('end'); // dropped on the formatted text: add at the end
     view.insertAtCaret(`![${name}](attachment:${name})`); // updates the source through onInput
   }
 
@@ -281,7 +286,8 @@ export class NotebookApp {
     input.accept = IMAGE_TYPES.join(',');
     input.addEventListener('change', () => {
       const file = input.files?.[0];
-      void view.focus('end').then(() => { if (file) void this.addImage(id, file); });
+      view.textarea.focus(); // keeps the caret where it was, so the image goes there
+      if (file) void this.addImage(id, file);
     });
     input.click();
   }

@@ -36,7 +36,9 @@ function codeLines(lines: string[]): boolean[] {
 
 // Replace math outside code with placeholders (Jupyter's pairing: $$…$$, then $…$, left to right;
 // \$ is a literal dollar; an unclosed $ is literal). Math never extends into a code block.
-export function extractMath(source: string): { text: string; math: Math[] } {
+// The placeholder characters are removed from the text first, so typed ones can never be mistaken for math.
+export function extractMath(text: string): { text: string; math: Math[] } {
+  const source = text.replace(/[\uE000\uE001]/g, '');
   const lines = source.split('\n');
   const isCode = codeLines(lines);
   const inCode: boolean[] = [];
@@ -80,9 +82,14 @@ export function extractMath(source: string): { text: string; math: Math[] } {
   return { text: out, math };
 }
 
+// LaTeX commands that set HTML styles, ids, classes or data on the drawn math: a shared notebook could use
+// them to cover or imitate the app's own page, so such math is shown as source.
+const HTML_COMMANDS = /\\(htmlStyle|cssId|class|htmlData|style)\b/;
+
 function mathHtml({ latex, display }: Math): string {
   const delim = display ? '$$' : '$';
   const source = `<span class="math-source">${escapeHtml(delim + latex + delim)}</span>`;
+  if (HTML_COMMANDS.test(latex)) return source;
   try {
     const markup = convertLatexToMarkup(latex, { defaultMode: display ? 'math' : 'inline-math' });
     if (markup.includes('ML__error')) return source; // something MathLive cannot draw: show the source
@@ -103,7 +110,9 @@ function markdown(attachments: Attachments) {
     const token = tokens[idx];
     const src = String(token.attrGet('src') ?? '');
     if (src.startsWith('attachment:')) {
-      const data = attachments[decodeURIComponent(src.slice('attachment:'.length))];
+      let name: string | null;
+      try { name = decodeURIComponent(src.slice('attachment:'.length)); } catch { name = null; } // malformed % escape
+      const data = name !== null && Object.hasOwn(attachments, name) ? attachments[name] : undefined;
       if (data === undefined) return escapeHtml(self.renderInlineAsText(token.children ?? [], options, env));
       token.attrSet('src', data);
     }

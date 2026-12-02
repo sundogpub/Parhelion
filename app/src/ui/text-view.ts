@@ -70,8 +70,9 @@ export class TextView {
         e.preventDefault();
         for (const f of files) handlers.onImage(this.id, f);
       });
-      this.textarea.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
-      this.textarea.addEventListener('drop', (e) => {
+      // Drops are taken on the whole cell, so an image can be dropped on the formatted text too.
+      this.root.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+      this.root.addEventListener('drop', (e) => {
         const files = images(e.dataTransfer?.files);
         if (!files.length) return;
         e.preventDefault();
@@ -103,9 +104,14 @@ export class TextView {
   private render(): void {
     if (!this.rendered) return;
     const source = this.textarea.value;
-    this.rendered.innerHTML = source.trim() === ''
-      ? '<span class="placeholder">Empty Markdown cell</span>'
-      : renderMarkdown(source, this.attachments);
+    if (source.trim() === '') { this.rendered.innerHTML = '<span class="placeholder">Empty Markdown cell</span>'; return; }
+    try {
+      this.rendered.innerHTML = renderMarkdown(source, this.attachments);
+    } catch { // never let one cell's text break the notebook: show it unformatted
+      const pre = document.createElement('pre');
+      pre.textContent = source;
+      this.rendered.replaceChildren(pre);
+    }
   }
 
   setAttachments(attachments: Attachments): void {
