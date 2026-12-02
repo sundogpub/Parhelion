@@ -5,7 +5,7 @@ import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cell
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
 import type { FileAccess } from '../platform/files.ts';
-import type { AutosaveStore } from '../platform/autosave.ts';
+import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { SectionView } from './section-view.ts';
 import { TextView } from './text-view.ts';
@@ -26,6 +26,7 @@ export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: 
 
 const DEFAULT_NAME = 'notebook.smnb';
 const RESTORED = 'Restored unsaved work from your last session.';
+const TOO_LARGE = 'This notebook is too large for crash protection. Save it to keep your changes.';
 
 export class NotebookApp {
   private nb: Notebook;
@@ -150,11 +151,15 @@ export class NotebookApp {
 
   // Unsaved work is always kept. In download mode the last saved text is kept too, because the app
   // cannot know whether the browser actually wrote the file. Otherwise a clean notebook needs no autosave.
+  // A notebook too large for browser storage says so instead of losing crash protection silently (D030).
   private updateAutosave(): void {
     const text = serializeNotebook(this.nb);
-    if (text !== this.savedText) this.opts.autosave.write({ text, name: this.fileName, saved: false });
-    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true });
+    let result: WriteResult = 'ok';
+    if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false });
+    else if (this.opts.files.mode === 'download') result = this.opts.autosave.write({ text, name: this.fileName, saved: true });
     else this.opts.autosave.clear();
+    if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
+    else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');
   }
 
   private setStatus(text: string, kind: 'note' | 'error' = 'note'): void {
