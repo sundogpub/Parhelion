@@ -9,7 +9,7 @@ before(async () => { if (!skipWithoutChrome) { app = await startApp(); page = ap
 after(async () => { await app?.close(); });
 const opts = { skip: skipWithoutChrome };
 
-const cells = () => page.locator('.cell');
+const cells = () => page.locator('#cells .cell');
 const isSection = (i: number) => cells().nth(i).evaluate((el) => el.classList.contains('section'));
 const reminderVisible = (i: number) => cells().nth(i).locator('.reminder').isVisible();
 

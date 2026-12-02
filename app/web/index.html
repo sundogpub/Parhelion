@@ -63,6 +63,30 @@
   .rendered img { max-width: 100%; }
   .rendered pre, .rendered code { font-family: ui-monospace, Menlo, monospace; background: #f3f3f5; border-radius: 4px; }
   .rendered pre { padding: .4rem .6rem; overflow-x: auto; }
+  /* Settings menu and the Units dialog (D031) */
+  nav .settings { position: relative; }
+  #settings-menu { position: absolute; top: 110%; left: 0; z-index: 3; display: flex; flex-direction: column;
+    background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: .25rem; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+  #settings-menu[hidden] { display: none; }
+  #settings-menu button { border: none; text-align: left; white-space: nowrap; }
+  dialog#units { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); overflow-y: auto; border: 1px solid var(--line);
+    border-radius: 10px; padding: 0 1rem 1rem; color: var(--ink); background: var(--bg); }
+  dialog#units::backdrop { background: rgba(0,0,0,.25); }
+  dialog#units header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center;
+    background: var(--bg); padding: .75rem 0 .5rem; }
+  dialog#units h2 { font-size: 1.1rem; margin: 0; }
+  dialog#units h3 { font-size: .95rem; margin: 1rem 0 .4rem; color: var(--muted); }
+  dialog#units button { font: inherit; font-size: .85rem; padding: .15rem .5rem; border: 1px solid var(--line); border-radius: 6px;
+    background: #fff; cursor: pointer; }
+  dialog#units button.close { border: none; background: none; font-size: 1.1rem; }
+  #units-search { width: 100%; box-sizing: border-box; font: inherit; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 6px; }
+  dialog#units .unit-row { display: flex; align-items: flex-start; gap: .4rem; }
+  dialog#units .unit-row .cell { flex: 1; margin: .15rem 0; }
+  dialog#units .entry { font-size: 1.15rem; padding: .3rem .5rem; border: 1px solid transparent; border-radius: 6px; cursor: text; background: #fff; }
+  dialog#units .entry:hover, dialog#units .entry:focus { border-color: var(--line); outline: none; }
+  dialog#units .unit-row.changed { border-left: 3px solid var(--focus); padding-left: .3rem; }
+  dialog#units .unit-row.deleted .deleted-text { flex: 1; color: var(--muted); text-decoration: line-through; padding: .4rem .5rem; }
+  dialog#units .add-unit, dialog#units .add-comment, dialog#units .reset-all { margin: .4rem .4rem 0 0; }
   #add-cell { margin: .5rem 0; padding: .25rem .7rem; border: 1px dashed var(--line); border-radius: 6px;
     background: none; color: var(--muted); font: inherit; cursor: pointer; }
   #add-cell:hover { color: var(--ink); border-color: var(--muted); }
@@ -81,9 +105,14 @@
       <option value="math">Math</option><option value="markdown">Markdown</option><option value="raw">Raw text</option>
     </select></label>
     <button id="insert-image" type="button" title="Add an image to the selected Markdown cell" disabled>Insert image…</button>
+    <span class="settings">
+      <button id="settings" type="button" aria-haspopup="menu">Settings</button>
+      <span id="settings-menu" role="menu" hidden><button id="open-units" type="button" role="menuitem">Units…</button></span>
+    </span>
   </nav>
   <span id="status" role="status"></span>
 </header>
+<dialog id="units" aria-label="Units"></dialog>
 <main>
   <div id="cells"></div>
   <button id="add-cell" type="button" title="Add a cell at the end">+ cell</button>

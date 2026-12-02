@@ -11,7 +11,7 @@ after(async () => { await app?.close(); });
 const opts = { skip: skipWithoutChrome };
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
-const cells = () => page.locator('.cell');
+const cells = () => page.locator('#cells .cell');
 
 // Paste or drop a file onto cell i's text area: a w×h PNG drawn on a canvas, or a small text file.
 async function sendFile(i: number, kind: 'paste' | 'drop', name: string, type: string, w = 0, h = 0): Promise<void> {
@@ -26,7 +26,7 @@ async function sendFile(i: number, kind: 'paste' | 'drop', name: string, type: s
     } else file = new File(['hello'], name, { type });
     const dt = new DataTransfer();
     dt.items.add(file);
-    const area = document.querySelectorAll('.cell')[i].querySelector('textarea.source') as HTMLTextAreaElement;
+    const area = document.querySelectorAll('#cells .cell')[i].querySelector('textarea.source') as HTMLTextAreaElement;
     area.dispatchEvent(kind === 'paste'
       ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
       : new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
@@ -112,7 +112,7 @@ test('dropping an image on a formatted Markdown cell adds it; a drop elsewhere n
     const c = document.createElement('canvas'); c.width = 10; c.height = 10;
     const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b as Blob), 'image/png'));
     const dt = new DataTransfer(); dt.items.add(new File([blob], 'dropped.png', { type: 'image/png' }));
-    document.querySelector('.cell .rendered')?.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    document.querySelector('#cells .cell .rendered')?.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
   });
   await waitForSource(0, /dropped\.png/);
   assert.match((await sources(page))[0], /^Text!\[dropped\.png\]\(attachment:dropped\.png\)$/);

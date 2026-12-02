@@ -133,7 +133,7 @@ test('a second tab does not take or erase the first tab\'s unsaved work (review 
   await waitForSources(page, ['a\\coloneq1']);
   const other = await page.context().newPage();
   await other.goto(page.url());
-  await other.waitForFunction(() => document.querySelectorAll('.cell math-field.edit').length > 0);
+  await other.waitForFunction(() => document.querySelectorAll('#cells .cell math-field.edit').length > 0);
   await other.waitForTimeout(300);
   assert.deepEqual(await sources(other), ['']);
   await other.close();

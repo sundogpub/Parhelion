@@ -15,7 +15,7 @@ const ids = (items: Item[]): string[] => items.filter((i) => i.type !== 'divider
 test('the edit field menu offers only supported constructs (D023)', opts, async () => {
   await loadSources(page, ['x']);
   await focusCell(page, 0);
-  const menu = await page.locator('.cell').nth(0).locator('math-field.edit').evaluate(
+  const menu = await page.locator('#cells .cell').nth(0).locator('math-field.edit').evaluate(
     (mf) => JSON.parse(JSON.stringify((mf as unknown as { menuItems: unknown[] }).menuItems)) as Item[]);
   assert.deepEqual(ids(menu), ['insert', 'cut', 'copy', 'paste', 'select-all']);
   assert.deepEqual(ids(menu.find((i) => i.id === 'insert')?.submenu ?? []), ['insert-abs', 'insert-nth-root']);
@@ -24,7 +24,7 @@ test('the edit field menu offers only supported constructs (D023)', opts, async 
 test('the read-only result view has no menu', opts, async () => {
   await loadSources(page, ['x\\coloneq1', 'x=']);
   await page.waitForTimeout(100);
-  const n = await page.locator('.cell').nth(1).locator('math-field.view').evaluate((mf) => (mf as unknown as { menuItems: unknown[] }).menuItems.length);
+  const n = await page.locator('#cells .cell').nth(1).locator('math-field.view').evaluate((mf) => (mf as unknown as { menuItems: unknown[] }).menuItems.length);
   assert.equal(n, 0);
 });
 

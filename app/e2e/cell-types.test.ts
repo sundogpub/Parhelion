@@ -9,7 +9,7 @@ before(async () => { if (!skipWithoutChrome) { app = await startApp(); page = ap
 after(async () => { await app?.close(); });
 const opts = { skip: skipWithoutChrome };
 
-const cells = () => page.locator('.cell');
+const cells = () => page.locator('#cells .cell');
 const hasClass = (i: number, c: string) => cells().nth(i).evaluate((el, k) => el.classList.contains(k), c);
 const menu = () => page.locator('#cell-type');
 const caretToEnd = (i: number) => cells().nth(i).locator('textarea.source').evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));

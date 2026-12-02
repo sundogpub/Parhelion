@@ -314,6 +314,16 @@ export class NotebookApp {
     void view.focus('end');
   }
 
+  // The notebook's changes to the unit table (Units dialog, D031). No changes are kept as none.
+  get unitChanges(): Notebook['units'] { return this.nb.units; }
+
+  setUnits(changes: NonNullable<Notebook['units']>): void {
+    const none = !Object.keys(changes.edits).length && !changes.removed.length && !changes.cells.length;
+    const { units: _old, ...rest } = this.nb;
+    this.nb = none ? rest : { ...rest, units: changes };
+    this.changed();
+  }
+
   // The notebook's unit table, re-evaluated only when its changes do.
   private unitTable(): UnitTable {
     if (!this.table || this.table.changes !== this.nb.units)
