@@ -5,7 +5,7 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'subscript-not-integer' | 'unparseable' | 'unsupported' | 'invalid-definition-target'
   | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters'
   | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
-  | 'subscript-parameter' | 'subscript-call';
+  | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -18,6 +18,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'unparseable': () => 'cannot parse this expression',
   'unsupported': (d) => `${d} are not supported yet`,
   'invalid-definition-target': () => 'the left side of := must be a name',
+  'unit-not-definition': () => 'each entry in the unit table must define a unit, like psi:poundforce/inch^2', // D031
+  'unit-defined-twice': (d) => `${d} is already defined in the unit table`,
   'not-a-function': (d) => `${d} is not a function. For a product, use ${d}*(…)`,
   'function-arity': (d) => d as string, // the finished sentence, e.g. "f requires 1 argument"
   'recursive-function': (d) => `${d} cannot refer to itself (recursive functions are not supported)`,

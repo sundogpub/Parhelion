@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_UNITS, DEFAULT_UNITS_VERSION } from '../src/eval/default-units.ts';
+import { evaluateUnitTable, tableCells, NO_CHANGES, type UnitChanges } from '../src/eval/unit-table.ts';
+import type { Cell } from '../src/notebook/model.ts';
+
+const own = (...sources: (string | Cell)[]): Cell[] =>
+  sources.map((s, i) => (typeof s === 'string' ? { id: `own${i}`, source: s } : s));
+const changes = (c: Partial<UnitChanges>): UnitChanges => ({ ...NO_CHANGES, ...c });
+const errorOf = (t: ReturnType<typeof evaluateUnitTable>, id: string) => t.results.find((r) => r.id === id)?.error?.message;
+const messagesOf = (t: ReturnType<typeof evaluateUnitTable>, id: string) => t.results.find((r) => r.id === id)?.diagnostics.map((d) => d.message);
+
+test('the default table evaluates without errors and defines every symbol', () => {
+  const t = evaluateUnitTable(NO_CHANGES);
+  assert.deepEqual(t.results.filter((r) => r.error || r.diagnostics.length).map((r) => `${r.id}: ${r.error?.message ?? r.diagnostics[0].message}`), []);
+  assert.equal(t.symbols.length, DEFAULT_UNITS.length);
+  assert.equal(t.displayFor.get('Pa'), 'u_Pa');
+  assert.equal(t.displayFor.get('m'), 'u_m');
+  assert.equal(t.displayFor.get('kg'), 'u_kg');
+  assert.equal(NO_CHANGES.version, DEFAULT_UNITS_VERSION);
+});
+
+test('edits, removals and own cells (with comments) are applied in order', () => {
+  const t = evaluateUnitTable(changes({
+    edits: { psi: 'psi\\coloneq2\\cdot pascal' }, removed: ['ft'],
+    cells: own({ id: 'c', source: 'Pressure units', type: 'markdown' }, 'inH2O\\coloneq249.0889\\cdot pascal'),
+  }));
+  assert.ok(t.bindings.has('u_inH2O'));
+  assert.ok(!t.bindings.has('u_ft'));
+  assert.deepEqual(t.bindings.get('u_psi'), ['Quantity', 2, 'Pa']);
+  const { cells } = tableCells(changes({ edits: { psi: 'psi\\coloneq2\\cdot pascal' }, removed: ['ft'], cells: own('q\\coloneq meter') }));
+  assert.equal(cells.find((c) => c.id === 'default:psi')?.source, 'psi\\coloneq2\\cdot pascal');
+  assert.equal(cells.some((c) => c.id === 'default:ft'), false);
+  assert.equal(cells[cells.length - 1].id, 'own0');
+});
+
+test('a table entry must be a definition, is defined once, and may use only core units and entries above it', () => {
+  const t = evaluateUnitTable(changes({ cells: own('x=', 'q\\coloneq meter', 'q\\coloneq second', 'a\\coloneq b', 'b\\coloneq meter', 'meter\\coloneq3', '') }));
+  assert.equal(errorOf(t, 'own0'), 'each entry in the unit table must define a unit, like psi:poundforce/inch^2');
+  assert.equal(errorOf(t, 'own1'), undefined);
+  assert.equal(errorOf(t, 'own2'), 'q is already defined in the unit table');
+  assert.deepEqual(t.bindings.get('u_q'), ['Quantity', 1, 'm']); // the first definition stands
+  assert.deepEqual(messagesOf(t, 'own3'), ['b is not defined', 'a was not defined because this cell uses undefined names']);
+  assert.equal(errorOf(t, 'own5'), 'cannot redefine built-in name "meter"');
+  assert.equal(errorOf(t, 'own6'), undefined); // an empty cell is allowed
+});
+
+test('an own cell defining a default symbol replaces that default', () => {
+  const t = evaluateUnitTable(changes({ cells: own('m\\coloneq2\\cdot meter') }));
+  assert.deepEqual(t.bindings.get('u_m'), ['Quantity', 2, 'm']);
+  assert.equal(t.results.some((r) => r.id === 'default:m'), false);
+  assert.equal(t.displayFor.get('m'), undefined); // 2 meter is not exactly one meter
+});
