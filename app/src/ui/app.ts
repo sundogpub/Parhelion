@@ -1,19 +1,26 @@
 // The notebook UI: renders the model as cell views, re-evaluates the whole notebook on every change,
 // and runs the file commands (New, Open, Save, Save As) with unsaved-change tracking and autosave (D017).
-import { newNotebook, updateCell, insertCellAfter, deleteCell, cellType, type Cell, type CellType, type IdFactory, type Notebook } from '../notebook/model.ts';
+import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cellType, type Cell, type CellType, type IdFactory,
+         type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
 import type { FileAccess } from '../platform/files.ts';
 import type { AutosaveStore } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { SectionView } from './section-view.ts';
+import { TextView } from './text-view.ts';
 
-type View = CellView | SectionView; // a math cell, or a section break (D029)
-const viewFor = (cell: Cell, handlers: CellHandlers): View =>
-  cellType(cell) === 'section' ? new SectionView(cell, handlers) : new CellView(cell, handlers);
+type View = CellView | SectionView | TextView; // a math cell, a section break (D029), or a raw or Markdown cell (D030)
+function viewFor(cell: Cell, handlers: CellHandlers): View {
+  const type = cellType(cell);
+  if (type === 'section') return new SectionView(cell, handlers);
+  if (type === 'raw' || type === 'markdown') return new TextView(cell, handlers);
+  return new CellView(cell, handlers);
+}
 
 export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
-export interface Chrome { fileName: HTMLElement; status: HTMLElement } // the toolbar elements the app writes to
+// The toolbar elements the app writes to; cellType is the Cell menu (D030).
+export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
 const RESTORED = 'Restored unsaved work from your last session.';
@@ -35,7 +42,8 @@ export class NotebookApp {
     onInput: (id, source) => this.onInput(id, source),
     onKey: (id, e) => this.onKey(id, e),
     onMoveOut: (id, direction) => this.onMoveOut(id, direction),
-    onFocus: (id) => { this.current = id; },
+    onFocus: (id) => { this.current = id; this.updateMenu(); },
+    onNewCell: (id) => this.insertAfter(id),
   };
 
   constructor(host: HTMLElement, chrome: Chrome, opts: AppOptions) {
@@ -182,8 +190,8 @@ export class NotebookApp {
     this.views.get(afterId)?.root.after(view.root);
     this.changed();
     this.views.get(afterId)?.blur();
-    // A title is a plain input that takes focus at once; keys typed next go straight to it.
-    if (view instanceof SectionView) { void view.focus('end'); return; }
+    // A title or text area is a plain input that takes focus at once; keys typed next go straight to it.
+    if (!(view instanceof CellView)) { void view.focus('end'); return; }
     // Until the new field has mounted, keys must not reach the old one (they would change its meaning):
     // take focus away from it, buffer what is typed, and replay it into the new cell.
     const pending = { view, keys: [] as string[] };
@@ -225,6 +233,30 @@ export class NotebookApp {
     }
     this.evaluate();
     this.updateTitle();
+    this.updateMenu();
+  }
+
+  // The Cell menu shows the current cell's type; it is disabled with no current cell or on a section break (D030).
+  private updateMenu(): void {
+    const cell = this.nb.cells.find((c) => c.id === this.current);
+    const type = cell ? cellType(cell) : null;
+    this.chrome.cellType.disabled = type === null || type === 'section';
+    this.chrome.cellType.value = type === null || type === 'section' ? 'math' : type;
+  }
+
+  // Switch the current cell to another type, keeping its text; its view is replaced in place (D030).
+  setCurrentType(type: 'math' | 'raw' | 'markdown'): void {
+    const old = this.current === null ? undefined : this.views.get(this.current);
+    const cell = this.nb.cells.find((c) => c.id === this.current);
+    if (!old || !cell || cellType(cell) === 'section') return;
+    if (cellType(cell) === type) { void old.focus('end'); return; }
+    this.nb = setCellType(this.nb, cell.id, type);
+    const view = viewFor(this.nb.cells.find((c) => c.id === cell.id) as Cell, this.handlers);
+    old.root.replaceWith(view.root);
+    this.views.set(cell.id, view);
+    this.changed();
+    this.updateMenu();
+    void view.focus('end');
   }
 
   private evaluate(): void {

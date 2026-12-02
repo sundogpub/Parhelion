@@ -11,6 +11,7 @@ export interface CellHandlers {
   onKey(id: string, e: KeyboardEvent): void;
   onMoveOut(id: string, direction: MoveDirection): void;
   onFocus(id: string): void; // the cell gained focus (the app remembers it as the current cell)
+  onNewCell(id: string): void; // start a new math cell below (Shift+Enter in a text cell, D030)
 }
 
 export class CellView {
