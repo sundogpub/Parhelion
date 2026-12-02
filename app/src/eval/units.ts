@@ -1,5 +1,5 @@
 // Engine setup and units (D004, D006, D011, D018, D031): the core units (core-units.ts) are bound to SI quantities,
-// and results are displayed with full unit names.
+// and results are displayed upright with the section's table symbols, or full names.
 import { ComputeEngine, isFunction, type BoxedExpression } from '@cortex-js/compute-engine';
 import { numText } from '../lang/format.ts';
 import { mark } from '../lang/names.ts';
@@ -28,9 +28,10 @@ export function createEngine(): { ce: ComputeEngine; builtins: ReadonlySet<strin
   return { ce, builtins: BUILTINS, bind };
 }
 
-// Full-name LaTeX for an engine unit expression: repeated factors merged into powers, negative
-// exponents in a denominator. An unexpected expression returns fallback, or throws if none is given.
-export function unitLatex(unit: unknown, fallback?: string): string {
+// LaTeX for an engine unit expression, each unit upright (D031): the section's table symbol for it
+// (names: engine symbol -> symbol), else the core full name. Repeated factors are merged into powers,
+// negative exponents go in a denominator. An unexpected expression returns fallback, or throws if none is given.
+export function unitLatex(unit: unknown, fallback?: string, names?: ReadonlyMap<string, string>): string {
   const exps = new Map<string, number>();
   const walk = (x: unknown, sign: number): void => {
     if (typeof x === 'number') return; // a cancelled factor appears as 1
@@ -41,7 +42,8 @@ export function unitLatex(unit: unknown, fallback?: string): string {
     throw new Error(`unexpected unit expression ${JSON.stringify(x)}`);
   };
   try { walk(unit, 1); } catch (e) { if (fallback !== undefined) return fallback; throw e; }
-  const term = (u: string, e: number): string => `${NAME_FOR.get(u) ?? u}${Math.abs(e) === 1 ? '' : `^{${Math.abs(e)}}`}`;
+  const term = (u: string, e: number): string =>
+    `\\mathrm{${names?.get(u) ?? NAME_FOR.get(u) ?? u}}${Math.abs(e) === 1 ? '' : `^{${Math.abs(e)}}`}`;
   const part = (sgn: number): string =>
     [...exps].filter(([, e]) => e * sgn > 0).map(([u, e]) => term(u, e)).join('\\cdot ');
   const num = part(1);
@@ -50,11 +52,11 @@ export function unitLatex(unit: unknown, fallback?: string): string {
 }
 
 // Display LaTeX for a numeric value or a quantity with a numeric magnitude; null if not numeric.
-export function valueLatex(value: BoxedExpression): string | null {
+export function valueLatex(value: BoxedExpression, names?: ReadonlyMap<string, string>): string | null {
   if (isFunction(value) && value.operator === 'Quantity') {
     const [mag, unit] = value.ops;
     const magText = mag ? numText(mag.json) : null;
-    return magText === null ? null : `${magText}\\cdot ${unitLatex(unit.json, unit.latex)}`;
+    return magText === null ? null : `${magText}\\cdot ${unitLatex(unit.json, unit.latex, names)}`;
   }
   return numText(value.json);
 }

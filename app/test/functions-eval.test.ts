@@ -16,7 +16,7 @@ test('define and call; units pass through (D024)', () => {
   assert.equal(ke[0].kind, 'function-definition');
   assert.deepEqual(ke[0].defines, ['KE']);
   assert.equal(ke[0].displayLatex, undefined);
-  assert.equal(ke[1].displayLatex, 'KE\\left(2\\cdot kilogram,3\\cdot\\frac{meter}{second}\\right)=9\\cdot joule');
+  assert.equal(ke[1].displayLatex, 'KE\\left(2\\cdot \\mathrm{kilogram},3\\cdot\\frac{\\mathrm{meter}}{\\mathrm{second}}\\right)=9\\cdot \\mathrm{J}');
   assert.equal(last(run('f\\left(x\\right)\\coloneq x^2', 'y\\coloneq f\\left(3\\right)', 'y=')).displayLatex, 'y=9');
 });
 
@@ -93,7 +93,7 @@ test('a function named like an engine function never changes the engine (review 
   assert.equal(last(run('Add\\left(x,y\\right)\\coloneq0', '2+3=')).displayLatex, '2+3=5');
   // Unit-like names stay usable: a function V(t) does not break volts.
   const v = run('V\\left(t\\right)\\coloneq2\\cdot t', 'V\\left(3\\right)=', 'x\\coloneq6\\cdot\\frac{volt}{2\\cdot ampere}', 'x=');
-  assert.deepEqual([v[1].displayLatex, v[3].displayLatex], ['V\\left(3\\right)=6', 'x=3\\cdot ohm']);
+  assert.deepEqual([v[1].displayLatex, v[3].displayLatex], ['V\\left(3\\right)=6', 'x=3\\cdot \\mathrm{ohm}']);
 });
 
 test('no single cell can make evaluation throw (review #2)', () => {

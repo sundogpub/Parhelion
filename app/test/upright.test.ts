@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateNotebook, type CellResult } from '../src/eval/evaluate.ts';
+import { uprightUnits } from '../src/lang/upright.ts';
+
+const run = (...sources: string[]): CellResult[] => evaluateNotebook(sources.map((source, i) => ({ id: `c${i}`, source })));
+const last = (r: CellResult[]): CellResult => r[r.length - 1];
+const DEMO = ['\\rho\\coloneq1.2\\cdot\\frac{kilogram}{meter^3}', 'g\\coloneq9.81\\cdot\\frac{meter}{second^2}', 'h\\coloneq100\\cdot meter', 'p\\coloneq\\rho\\cdot g\\cdot h'];
+
+test('results show table symbols upright; the PROJECT.md example (D031)', () => {
+  assert.equal(last(run(...DEMO, 'p=')).displayLatex, 'p=1177\\cdot \\mathrm{Pa}');
+  assert.equal(last(run('a\\coloneq9.81\\cdot\\frac{m}{s^2}', 'a=')).displayLatex, 'a=9.81\\cdot \\frac{\\mathrm{m}}{\\mathrm{s}^{2}}');
+});
+
+test('typed unit names are upright in the result view; other names are not', () => {
+  assert.equal(last(run('x\\coloneq3\\cdot km', 'x=m')).displayLatex, 'x=3000\\cdot \\mathrm{m}');
+  assert.equal(last(run('x\\coloneq3\\cdot meter', 'x\\cdot meter=')).displayLatex, 'x\\cdot \\mathrm{meter}=3\\cdot \\mathrm{m}^{2}');
+  const isUnit = (n: string) => n === 'u_m' || n === 'u_km';
+  assert.equal(uprightUnits('m\\cdot g_{m}+\\operatorname{km}+\\rho+\\text{m}+x_m', isUnit), '\\mathrm{m}\\cdot g_{m}+\\operatorname{km}+\\rho+\\text{m}+x_m');
+  assert.equal(uprightUnits('\\frac{km}{m^2}', isUnit), '\\frac{\\mathrm{km}}{\\mathrm{m}^2}');
+});
+
+test('an overridden symbol falls back to the full name below the override', () => {
+  assert.equal(last(run('m\\coloneq3', 'L\\coloneq2\\cdot meter', 'L=')).displayLatex, 'L=2\\cdot \\mathrm{meter}');
+  assert.equal(last(run('m\\coloneq3', 'm+1=')).displayLatex, 'm+1=4');
+});

@@ -9,6 +9,7 @@ import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/fun
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
+import { uprightUnits } from '../lang/upright.ts';
 
 export interface CellSource { id: string; source: string; type?: 'raw' | 'markdown' | 'section' }
 
@@ -45,11 +46,11 @@ const diag = {
 };
 
 // Display of value / requested unit (D015): the magnitude, the unit as typed, then any leftover unit.
-function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string): string | null {
+function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string, names: ReadonlyMap<string, string>): string | null {
   if (isFunction(ratio) && ratio.operator === 'Quantity') {
     const [mag, unit] = ratio.ops;
     const m = numText(mag.json);
-    return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}\\cdot ${unitLatex(unit.json, unit.latex)}`;
+    return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}\\cdot ${unitLatex(unit.json, unit.latex, names)}`;
   }
   const m = numText(ratio.json);
   return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}`;
@@ -67,6 +68,7 @@ interface Scope {
   bind(names: Iterable<string>): void; // binds core and table units on first use
   settle(name: string): void;          // the section defines this name itself: never bind the table's value
   units: Set<string>;  // table units not overridden in this section so far (D031)
+  displayFor: ReadonlyMap<string, string>; // engine unit symbol -> table name (from the unit table)
   used: Set<string>;   // names used by cells above in this section (D032)
 }
 
@@ -131,7 +133,7 @@ function newSection(belowBreak: boolean, units: UnitTable): Section {
   };
   const scope: Scope = {
     defined: new Set([...builtins, ...units.symbols]), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(),
-    belowBreak, units: new Set(units.symbols), used: new Set(), bind, settle: (n) => { settled.add(n); },
+    belowBreak, units: new Set(units.symbols), displayFor: units.displayFor, used: new Set(), bind, settle: (n) => { settled.add(n); },
   };
 
   const evalIndex: IndexEvaluator = (inner) => {
@@ -186,6 +188,9 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
   if (p.kind === 'empty') return [];
   scope.bind(p.names);
   const uses = [...p.names, ...p.calls];
+  // Results show units upright, with the table's symbols where the section still has them (D031).
+  const upright = (latex: string): string => uprightUnits(latex, (n) => scope.units.has(n) || scope.builtins.has(n));
+  const names = new Map([...scope.displayFor].filter(([, n]) => scope.units.has(n)).map(([sym, n]) => [sym, displayName(n)]));
 
   out.references = [...p.names, ...p.calls].map(displayName).sort();
   const missing = p.names.filter((s) => !scope.defined.has(s));
@@ -239,9 +244,9 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       if (blocked) return uses;
       const value = box(p.lhs).evaluate();
       out.value = value.json;
-      const shown = valueLatex(value.N());
+      const shown = valueLatex(value.N(), names);
       if (shown === null) out.diagnostics.push(diag.notANumber());
-      else out.displayLatex = `${cell.source}${shown}`;
+      else out.displayLatex = `${upright(cell.source)}${shown}`;
       return uses;
     }
     case 'display-in-units': {
@@ -249,7 +254,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const ratio = ce.box(['Divide', value.json, box(p.rhs).evaluate().json] as never).evaluate().N();
-      const shown = inUnitsLatex(ratio, p.lhsLatex as string, p.rhsLatex as string);
+      const shown = inUnitsLatex(ratio, upright(p.lhsLatex as string), upright(p.rhsLatex as string), names);
       if (shown === null) out.diagnostics.push(diag.notANumber());
       else out.displayLatex = shown;
       return uses;
@@ -258,7 +263,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       if (blocked) return uses;
       const res = ce.box(['Equal', p.lhs, p.rhs] as never).evaluate().json;
       if (res === 'True' || res === 'False')
-        out.displayLatex = `${cell.source}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
+        out.displayLatex = `${upright(cell.source)}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
       else out.diagnostics.push(diag.undecided());
       return uses;
     }
