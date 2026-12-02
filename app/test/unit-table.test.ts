@@ -51,3 +51,8 @@ test('an own cell defining a default symbol replaces that default', () => {
   assert.equal(t.results.some((r) => r.id === 'default:m'), false);
   assert.equal(t.displayFor.get('m'), undefined); // 2 meter is not exactly one meter
 });
+
+test('editing a default to use a later entry warns nowhere in the table (review #2)', () => {
+  const t = evaluateUnitTable(changes({ edits: { m: 'm\\coloneq\\frac{km}{1000}' } }));
+  assert.deepEqual(messagesOf(t, 'default:km'), []);
+});

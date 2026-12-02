@@ -24,3 +24,11 @@ test('an overridden symbol falls back to the full name below the override', () =
   assert.equal(last(run('m\\coloneq3', 'L\\coloneq2\\cdot meter', 'L=')).displayLatex, 'L=2\\cdot \\mathrm{meter}');
   assert.equal(last(run('m\\coloneq3', 'm+1=')).displayLatex, 'm+1=4');
 });
+
+test('names built on a unit letter are not units: subscripts, labels, Δ names (review #1)', () => {
+  const isUnit = (n: string) => ['u_m', 'u_t', 'u_km'].includes(n);
+  assert.equal(uprightUnits('m_{\\mathrm{air}}', isUnit), 'm_{\\mathrm{air}}');
+  assert.equal(uprightUnits('\\Delta t+\\delta t', isUnit), '\\Delta t+\\delta t');
+  assert.equal(uprightUnits('m.air+x.m', isUnit), 'm.air+x.m');
+  assert.equal(uprightUnits('3\\cdot m+t', isUnit), '3\\cdot \\mathrm{m}+\\mathrm{t}');
+});

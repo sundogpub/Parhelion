@@ -32,3 +32,7 @@ test('a cell with an error does not count as a use', () => {
 test('warnings never cross a section break', () => {
   assert.deepEqual(msgs(run('x\\coloneq1', 'x=', { section: 'S' }, 'x\\coloneq2')[3]), []);
 });
+
+test('a name that was not defined when a cell above used it does not count (review #2)', () => {
+  assert.deepEqual(msgs(run('y\\coloneq x\\cdot2', 'x\\coloneq3')[1]), []);
+});

@@ -16,15 +16,19 @@ function groupEnd(s: string, i: number): number {
   return s.length;
 }
 
+// A name is only a unit on its own: not the base of a subscripted name (m_{air}), not either part of a
+// labelled name (m.air, x.m), and not the name after Δ or δ (Δt is one name, D025).
 export function uprightUnits(latex: string, isUnit: (internal: string) => boolean): string {
   let out = '';
   let i = 0;
+  let afterDelta = false;
   while (i < latex.length) {
     const c = latex[i];
     if (c === '\\') {
       const cmd = /^\\([A-Za-z]+|.)/.exec(latex.slice(i))?.[0] ?? '\\';
       out += cmd;
       i += cmd.length;
+      afterDelta = cmd === '\\Delta' || cmd === '\\delta';
       if (VERBATIM_ARG.has(cmd.slice(1))) {
         while (latex[i] === ' ') out += latex[i++];
         if (latex[i] === '{') { const end = groupEnd(latex, i); out += latex.slice(i, end); i = end; }
@@ -40,10 +44,15 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
     }
     const name = /^[A-Za-z][A-Za-z0-9]*/.exec(latex.slice(i))?.[0];
     if (name) {
-      out += isUnit(mark(name)) ? `\\mathrm{${name}}` : name;
+      const next = latex[i + name.length];
+      const labelled = (next === '.' && /[A-Za-z]/.test(latex[i + name.length + 1] ?? '')) || (latex[i - 1] === '.' && /[A-Za-z0-9]/.test(latex[i - 2] ?? ''));
+      const unit = !afterDelta && next !== '_' && !labelled && isUnit(mark(name));
+      out += unit ? `\\mathrm{${name}}` : name;
       i += name.length;
+      afterDelta = false;
       continue;
     }
+    if (c !== ' ') afterDelta = false;
     out += c;
     i++;
   }

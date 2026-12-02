@@ -187,7 +187,8 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
   out.kind = p.kind;
   if (p.kind === 'empty') return [];
   scope.bind(p.names);
-  const uses = [...p.names, ...p.calls];
+  // Only names defined when this cell uses them count as used (D032): a forward reference has no earlier value.
+  const uses = [...p.names, ...p.calls].filter((n) => scope.defined.has(n) || scope.functions.has(n));
   // Results show units upright, with the table's symbols where the section still has them (D031).
   const upright = (latex: string): string => uprightUnits(latex, (n) => scope.units.has(n) || scope.builtins.has(n));
   const names = new Map([...scope.displayFor].filter(([, n]) => scope.units.has(n)).map(([sym, n]) => [sym, displayName(n)]));
