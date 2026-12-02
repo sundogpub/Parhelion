@@ -12,6 +12,7 @@ Status (2026-11-30): all rules below are implemented in the Phase 0 sandbox (`ph
 
 - A notebook is an ordered list of cells, evaluated top to bottom on every change (D001).
 - A cell's **source** is the LaTeX produced by the MathLive field. Only the source is saved; values, semantic forms and diagnostics are recomputed (D001, D017).
+- A cell is **math** (everything in this document), **Markdown** or **raw text**, chosen with the toolbar menu "Cell" (D030). Markdown and raw cells are text: they are never evaluated, define nothing and do not start a section. Markdown shows `$…$` and `$$…$$` as drawn formulas (Jupyter's pairing; `\$` is a literal dollar) and may embed images; raw text is shown exactly as typed, monospace.
 - A notebook is divided into **sections** by section-break cells (D029). Each section starts from scratch: a cell sees only built-in names and names defined earlier **in its own section**.
 - A cell may use names defined in **earlier** cells only. Forward references are errors (D002).
 - A name may be redefined by a later cell; cells below the redefinition see the new value (D002).
@@ -153,6 +154,12 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | Enter in a section title | start a math cell below the break |
 | Backspace in an empty section title | remove the break (the two sections merge) |
 | ↑ / ↓ in a title, ← / → at its edges | move to the previous / next cell |
+| Enter in a raw or Markdown cell | a new line in the cell (D030) |
+| Shift+Enter in a raw or Markdown cell | start a math cell below |
+| Backspace in an empty raw or Markdown cell | delete the cell |
+| Tab / Shift+Tab in a raw or Markdown cell | move to the next / previous cell |
+| ↑ on the first line, ↓ on the last, ← at the start, → at the end of a raw or Markdown cell | move to the previous / next cell |
+| Paste or drop an image into a Markdown cell | embed it (also the toolbar's "Insert image…") |
 
 MathLive's own word shortcuts are switched off, so typing `second` or `min` stays as letters (D005).
 

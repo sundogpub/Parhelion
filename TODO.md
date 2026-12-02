@@ -75,7 +75,8 @@ Raised 2026-11-30; see `CELL_LANGUAGE.md` sections 9 and 10.
 
 Raised by the owner 2026-11-30.
 
-- Let each cell be switched between types, as in Jupyter: **raw text**, **computable** (today's math cell), and **Markdown**. The phase is not yet chosen.
+- (Decided and implemented 2026-12-02 by D030: math, Markdown and raw text, switched with the toolbar menu "Cell"; Markdown with Jupyter-style math and embedded images.) Remaining ideas: values from the notebook inside Markdown ("the speed is {v}"); KaTeX if MathLive cannot draw the LaTeX students need.
+- Original note: let each cell be switched between types, as in Jupyter: **raw text**, **computable** (today's math cell), and **Markdown**. The phase is not yet chosen.
 - Questions to settle before building it:
   - The file format. Cells are `{id, source}` today (D017). An optional `type` field that defaults to math would keep existing files valid without a new `formatVersion`. Decide whether to do that or to bump the version.
   - Evaluation. Text and Markdown cells are presumably skipped. Decide whether a Markdown cell may show defined values inline (for example, "the speed is {v}").
@@ -84,6 +85,12 @@ Raised by the owner 2026-11-30.
   - What a cell's source becomes when its type changes, and how undo behaves across a type change.
   - Whether the AI layer (Phase 5) relies on cell types to tell prose and instructions apart from math.
   - Note (D029): the cell `type` field now exists (`math` or `section`). A text or Markdown cell would add a value to it.
+
+## Settings menu
+
+Raised by the owner 2026-12-02.
+
+- A settings menu for values users may want to change: the image size limit for Markdown images (default 800 pixels, `app/src/settings.ts`, D030) and display precision and trailing zeros (see "Number display format"). Decide whether settings are per notebook (saved in the file) or per browser.
 
 ## Clearing names for a new section ("clear")
 

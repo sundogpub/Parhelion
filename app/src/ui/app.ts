@@ -1,22 +1,32 @@
 // The notebook UI: renders the model as cell views, re-evaluates the whole notebook on every change,
 // and runs the file commands (New, Open, Save, Save As) with unsaved-change tracking and autosave (D017).
-import { newNotebook, updateCell, insertCellAfter, deleteCell, cellType, type Cell, type CellType, type IdFactory, type Notebook } from '../notebook/model.ts';
+import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cellType, attachmentName, addAttachment, type Cell, type CellType, type IdFactory,
+         type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
 import type { FileAccess } from '../platform/files.ts';
-import type { AutosaveStore } from '../platform/autosave.ts';
+import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { SectionView } from './section-view.ts';
+import { TextView } from './text-view.ts';
+import { prepareImage, IMAGE_TYPES } from './images.ts';
+import { SETTINGS } from '../settings.ts';
 
-type View = CellView | SectionView; // a math cell, or a section break (D029)
-const viewFor = (cell: Cell, handlers: CellHandlers): View =>
-  cellType(cell) === 'section' ? new SectionView(cell, handlers) : new CellView(cell, handlers);
+type View = CellView | SectionView | TextView; // a math cell, a section break (D029), or a raw or Markdown cell (D030)
+function viewFor(cell: Cell, handlers: CellHandlers): View {
+  const type = cellType(cell);
+  if (type === 'section') return new SectionView(cell, handlers);
+  if (type === 'raw' || type === 'markdown') return new TextView(cell, handlers);
+  return new CellView(cell, handlers);
+}
 
 export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
-export interface Chrome { fileName: HTMLElement; status: HTMLElement } // the toolbar elements the app writes to
+// The toolbar elements the app writes to; cellType is the Cell menu, insertImage the "Insert image…" button (D030).
+export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
 const RESTORED = 'Restored unsaved work from your last session.';
+const TOO_LARGE = 'This notebook is too large for crash protection. Save it to keep your changes.';
 
 export class NotebookApp {
   private nb: Notebook;
@@ -35,7 +45,9 @@ export class NotebookApp {
     onInput: (id, source) => this.onInput(id, source),
     onKey: (id, e) => this.onKey(id, e),
     onMoveOut: (id, direction) => this.onMoveOut(id, direction),
-    onFocus: (id) => { this.current = id; },
+    onFocus: (id) => { this.current = id; this.updateMenu(); },
+    onNewCell: (id) => this.insertAfter(id),
+    onImage: (id, file) => void this.addImage(id, file),
   };
 
   constructor(host: HTMLElement, chrome: Chrome, opts: AppOptions) {
@@ -50,6 +62,9 @@ export class NotebookApp {
     window.addEventListener('keydown', (e) => this.onGlobalKey(e), true);
     window.addEventListener('pointerdown', () => { this.pending = null; }, true); // a click ends any typing hold
     window.addEventListener('beforeunload', (e) => { if (this.dirty) e.preventDefault(); });
+    // A file dropped outside a Markdown cell must not make the browser open it and leave the notebook.
+    for (const type of ['dragover', 'drop'] as const)
+      window.addEventListener(type, (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   }
 
   get notebook(): Notebook { return this.nb; }
@@ -139,11 +154,16 @@ export class NotebookApp {
 
   // Unsaved work is always kept. In download mode the last saved text is kept too, because the app
   // cannot know whether the browser actually wrote the file. Otherwise a clean notebook needs no autosave.
+  // A notebook too large for browser storage says so instead of losing crash protection silently (D030).
   private updateAutosave(): void {
     const text = serializeNotebook(this.nb);
-    if (text !== this.savedText) this.opts.autosave.write({ text, name: this.fileName, saved: false });
+    let result: WriteResult = 'ok';
+    if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false });
+    // The copy kept after a download save is a convenience: the work is saved, so a refusal is not reported.
     else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true });
     else this.opts.autosave.clear();
+    if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
+    else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');
   }
 
   private setStatus(text: string, kind: 'note' | 'error' = 'note'): void {
@@ -182,8 +202,8 @@ export class NotebookApp {
     this.views.get(afterId)?.root.after(view.root);
     this.changed();
     this.views.get(afterId)?.blur();
-    // A title is a plain input that takes focus at once; keys typed next go straight to it.
-    if (view instanceof SectionView) { void view.focus('end'); return; }
+    // A title or text area is a plain input that takes focus at once; keys typed next go straight to it.
+    if (!(view instanceof CellView)) { void view.focus('end'); return; }
     // Until the new field has mounted, keys must not reach the old one (they would change its meaning):
     // take focus away from it, buffer what is typed, and replay it into the new cell.
     const pending = { view, keys: [] as string[] };
@@ -225,6 +245,66 @@ export class NotebookApp {
     }
     this.evaluate();
     this.updateTitle();
+    this.updateMenu();
+  }
+
+  // The Cell menu shows the current cell's type; it is disabled with no current cell or on a section break (D030).
+  private updateMenu(): void {
+    const cell = this.nb.cells.find((c) => c.id === this.current);
+    const type = cell ? cellType(cell) : null;
+    this.chrome.cellType.disabled = type === null || type === 'section';
+    this.chrome.cellType.value = type === null || type === 'section' ? 'math' : type;
+    this.chrome.insertImage.disabled = type !== 'markdown';
+  }
+
+  // Add an image to a Markdown cell: scaled if large, stored in the cell, referenced at the caret (D030).
+  private async addImage(id: string, file: File): Promise<void> {
+    let image;
+    try {
+      image = await prepareImage(file, SETTINGS.maxImageSide);
+    } catch (e) {
+      this.setStatus(e instanceof Error ? e.message : String(e), 'error');
+      return;
+    }
+    const cell = this.nb.cells.find((c) => c.id === id);
+    const view = this.views.get(id);
+    if (!cell || cellType(cell) !== 'markdown' || !(view instanceof TextView)) return; // the cell changed meanwhile
+    const name = attachmentName(cell, image.name);
+    this.nb = addAttachment(this.nb, id, name, image.dataUrl);
+    view.setAttachments(this.nb.cells.find((c) => c.id === id)?.attachments ?? {});
+    if (document.activeElement !== view.textarea) void view.focus('end'); // dropped on the formatted text: add at the end
+    view.insertAtCaret(`![${name}](attachment:${name})`); // updates the source through onInput
+  }
+
+  // "Insert image…": pick an image file for the current Markdown cell (D030).
+  insertImage(): void {
+    const id = this.current;
+    const view = id === null ? undefined : this.views.get(id);
+    if (id === null || !(view instanceof TextView) || this.chrome.insertImage.disabled) return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = IMAGE_TYPES.join(',');
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      view.textarea.focus(); // keeps the caret where it was, so the image goes there
+      if (file) void this.addImage(id, file);
+    });
+    input.click();
+  }
+
+  // Switch the current cell to another type, keeping its text; its view is replaced in place (D030).
+  setCurrentType(type: 'math' | 'raw' | 'markdown'): void {
+    const old = this.current === null ? undefined : this.views.get(this.current);
+    const cell = this.nb.cells.find((c) => c.id === this.current);
+    if (!old || !cell || cellType(cell) === 'section') return;
+    if (cellType(cell) === type) { void old.focus('end'); return; }
+    this.nb = setCellType(this.nb, cell.id, type);
+    const view = viewFor(this.nb.cells.find((c) => c.id === cell.id) as Cell, this.handlers);
+    old.root.replaceWith(view.root);
+    this.views.set(cell.id, view);
+    this.changed();
+    this.updateMenu();
+    void view.focus('end');
   }
 
   private evaluate(): void {

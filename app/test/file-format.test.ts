@@ -64,5 +64,28 @@ test('section cells round-trip; every cell is written with its type', () => {
 
 test('a cell without type is math; an unknown type is not a notebook', () => {
   assert.deepEqual(parseNotebookFile(file({ cells: [{ id: 'a', source: 'x' }] }), counter()).notebook.cells, [{ id: 'a', source: 'x' }]);
-  assertFileError(file({ cells: [{ id: 'a', type: 'markdown', source: 'x' }] }), 'not-a-notebook');
+  assertFileError(file({ cells: [{ id: 'a', type: 'spreadsheet', source: 'x' }] }), 'not-a-notebook');
+});
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+test('raw and markdown cells round-trip; only referenced attachments are written', () => {
+  const nb: Notebook = { cells: [
+    { id: 'r', source: 'x  :  3\n\tend', type: 'raw' },
+    { id: 'm', source: 'See ![d](attachment:d.png)', type: 'markdown', attachments: { 'd.png': PNG, 'old.png': PNG } },
+    { id: 's', source: 'was markdown', type: 'raw', attachments: { 'e.png': PNG } }] };
+  const json = JSON.parse(serializeNotebook(nb));
+  assert.deepEqual(json.cells.map((c: { type: string }) => c.type), ['raw', 'markdown', 'raw']);
+  assert.deepEqual(json.cells[1].attachments, { 'd.png': PNG });
+  assert.equal('attachments' in json.cells[2], false);
+  const back = parseNotebookFile(serializeNotebook(nb), counter()).notebook;
+  assert.deepEqual(back.cells[0], nb.cells[0]);
+  assert.deepEqual(back.cells[1], { ...nb.cells[1], attachments: { 'd.png': PNG } });
+});
+
+test('attachments must be image data URLs on markdown cells', () => {
+  const md = (attachments: unknown, type = 'markdown') => file({ cells: [{ id: 'a', type, source: 'x', attachments }] });
+  assertFileError(md({ 'a.png': 'https://example.com/a.png' }), 'not-a-notebook');
+  assertFileError(md({ 'a.html': 'data:text/html;base64,PHNjcmlwdD4=' }), 'not-a-notebook');
+  assertFileError(md({ 'a.png': PNG }, 'raw'), 'not-a-notebook');
+  assertFileError(md('nope'), 'not-a-notebook');
 });

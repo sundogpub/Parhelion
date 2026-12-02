@@ -1,6 +1,10 @@
-// Notebook files (D017): JSON with a versioned header; each cell is stored as its id, type and source (D029).
+// Notebook files (D017): JSON with a versioned header; each cell is stored as its id, type and source (D029),
+// and a Markdown cell also as the images its text refers to (D030).
 import { APP_VERSION, ENGINE_VERSION } from '../version.ts';
-import { newNotebook, cellType, type Cell, type IdFactory, type Notebook } from './model.ts';
+import { newNotebook, cellType, referencedAttachments, type Cell, type IdFactory, type Notebook } from './model.ts';
+
+const TYPES = new Set(['math', 'raw', 'markdown', 'section']);
+const IMAGE_DATA = /^data:image\/(png|jpeg|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
 
 export const FORMAT = 'semantic-math-notebook';
 export const FORMAT_VERSION = 1;
@@ -23,7 +27,11 @@ export class FileFormatError extends Error {
 export function serializeNotebook(nb: Notebook): string {
   return JSON.stringify({
     format: FORMAT, formatVersion: FORMAT_VERSION, app: APP_VERSION, engine: ENGINE_VERSION,
-    cells: nb.cells.map((c) => ({ id: c.id, type: cellType(c), source: c.source })),
+    cells: nb.cells.map((c) => {
+      const attachments = referencedAttachments(c); // unreferenced images are dropped on save (D030)
+      return Object.keys(attachments).length ? { id: c.id, type: cellType(c), source: c.source, attachments }
+        : { id: c.id, type: cellType(c), source: c.source };
+    }),
   }, null, 2);
 }
 
@@ -38,12 +46,18 @@ export function parseNotebookFile(text: string, nextId: IdFactory): { notebook: 
   const cells = d.cells.map((c: unknown) => {
     const cell = c as Record<string, unknown> | null;
     if (typeof cell !== 'object' || cell === null || typeof cell.source !== 'string') throw new FileFormatError('not-a-notebook');
-    // A missing type is math (D029); any other value than math or section is not ours.
-    if (cell.type !== undefined && cell.type !== 'math' && cell.type !== 'section') throw new FileFormatError('not-a-notebook');
+    // A missing type is math (D029); any other value than ours is not a notebook.
+    if (cell.type !== undefined && !TYPES.has(cell.type as string)) throw new FileFormatError('not-a-notebook');
+    // Attachments: only on Markdown cells, and only image data URLs (D030).
+    const att = cell.attachments;
+    if (att !== undefined && (cell.type !== 'markdown' || typeof att !== 'object' || att === null || Array.isArray(att)
+        || !Object.values(att).every((v) => typeof v === 'string' && IMAGE_DATA.test(v)))) throw new FileFormatError('not-a-notebook');
     // A missing or repeated id gets a fresh one, so that editing one cell can never overwrite another.
     const id = typeof cell.id === 'string' && cell.id && !seen.has(cell.id) ? cell.id : nextId();
     seen.add(id);
-    const out: Cell = cell.type === 'section' ? { id, source: cell.source, type: 'section' } : { id, source: cell.source };
+    const type = cell.type === undefined || cell.type === 'math' ? undefined : cell.type as 'raw' | 'markdown' | 'section';
+    const out: Cell = type ? { id, source: cell.source, type } : { id, source: cell.source };
+    if (att !== undefined) out.attachments = att as Record<string, string>;
     return out;
   });
   const savedEngine = typeof d.engine === 'string' ? d.engine : null;

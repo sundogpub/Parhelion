@@ -42,7 +42,10 @@ const waitForFocus = (page: Page, i: number) => page.waitForFunction(
 // Click into cell i (its result view if showing, else its field; a section's title) and wait until it has focus.
 export async function focusCell(page: Page, i: number): Promise<void> {
   const c = cell(page, i);
-  await (await c.evaluate((el) => el.classList.contains('section')) ? c.locator('input.title') : c.locator('.slot')).click();
+  const kind = await c.evaluate((el) => (el.classList.contains('section') ? 'section' : el.classList.contains('raw') ? 'raw'
+    : el.classList.contains('markdown') ? (el.classList.contains('editing') ? 'raw' : 'markdown') : 'math'));
+  const target = { section: 'input.title', raw: 'textarea.source', markdown: '.rendered', math: '.slot' }[kind];
+  await c.locator(target).click();
   await waitForFocus(page, i);
 }
 
@@ -65,8 +68,9 @@ export async function sources(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __notebook(): { cells: { source: string }[] } }).__notebook().cells.map((c) => c.source));
 }
 
-// A string is a math cell's source; { section } is a section break with that title (D029).
-export type LoadCell = string | { section: string };
+// A string is a math cell's source; { section } is a section break with that title (D029);
+// { raw } and { markdown, attachments? } are text cells (D030).
+export type LoadCell = string | { section: string } | { raw: string } | { markdown: string; attachments?: Record<string, string> };
 export async function loadSources(page: Page, list: LoadCell[]): Promise<void> {
   await page.evaluate((l) => (window as unknown as { __load(s: LoadCell[]): void }).__load(l), list);
 }

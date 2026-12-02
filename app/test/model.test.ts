@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newNotebook, insertCellAfter, updateCell, deleteCell, type IdFactory, type Notebook } from '../src/notebook/model.ts';
+import { newNotebook, insertCellAfter, updateCell, deleteCell, setCellType, attachmentName, addAttachment, referencedAttachments,
+         type Cell, type IdFactory, type Notebook } from '../src/notebook/model.ts';
 import { evaluateNotebook } from '../src/eval/evaluate.ts';
 
 const counter = (): IdFactory => { let n = 0; return () => `n${++n}`; };
@@ -55,4 +56,25 @@ test('insertCellAfter can add a section cell; updateCell keeps the type', () => 
   assert.deepEqual(notebook.cells[1], { id, source: 'Part 2', type: 'section' });
   assert.deepEqual(updateCell(notebook, id, 'Part B').cells[1], { id, source: 'Part B', type: 'section' });
   assert.equal('type' in insertCellAfter(nb3, 'a', counter()).notebook.cells[1], false); // math cells carry no type
+});
+
+test('setCellType switches between math, raw and markdown, keeping source and attachments', () => {
+  const nb: Notebook = { cells: [{ id: 'a', source: 'x\\coloneq3' }] };
+  const md = setCellType(nb, 'a', 'markdown');
+  assert.deepEqual(md.cells[0], { id: 'a', source: 'x\\coloneq3', type: 'markdown' });
+  const withImg = addAttachment(md, 'a', 'd.png', 'data:image/png;base64,AA==');
+  assert.deepEqual(setCellType(setCellType(withImg, 'a', 'raw'), 'a', 'markdown').cells[0].attachments, { 'd.png': 'data:image/png;base64,AA==' });
+  assert.equal('type' in setCellType(md, 'a', 'math').cells[0], false);
+});
+
+test('attachmentName avoids names already used in the cell', () => {
+  const cell: Cell = { id: 'a', source: '', type: 'markdown', attachments: { 'image.png': 'x', 'image-2.png': 'y' } };
+  assert.equal(attachmentName(cell, 'image.png'), 'image-3.png');
+  assert.equal(attachmentName(cell, 'my diagram.png'), 'my-diagram.png');
+});
+
+test('only referenced attachments of markdown cells count', () => {
+  const att = { 'a.png': 'data:image/png;base64,AA==', 'b.png': 'data:image/png;base64,AA==' };
+  assert.deepEqual(Object.keys(referencedAttachments({ id: 'x', type: 'markdown', source: '![a](attachment:a.png)', attachments: att })), ['a.png']);
+  assert.deepEqual(referencedAttachments({ id: 'x', type: 'raw', source: '![a](attachment:a.png)', attachments: att }), {});
 });

@@ -583,6 +583,35 @@ Students repeatedly misread "f is not a function" after a break, or the cell-typ
 
 ---
 
+### D030 — Cell types: raw text and Markdown alongside math (decided; implemented)
+
+**Decision:**  
+A cell is **math** (computable), **Markdown** or **raw text**; a section break (D029) stays a separate kind. A toolbar menu, "Cell", shows the selected cell's type and changes it, keeping the text exactly; there are no keyboard shortcuts for it. Raw and Markdown cells are never evaluated and do not start a section.
+- **Raw:** the text exactly as typed, monospace on a faint grey background, edited in a plain text area.
+- **Markdown:** the source while selected, the formatted result otherwise. markdown-it formats it with raw HTML shown as text (`html: false`); links open in a new tab. Math as in Jupyter: `$…$` inline, `$$…$$` displayed, paired the simple Jupyter way (so "costs $5 and $10" makes `5 and ` math; money is written `\$5`); no math in code; MathLive draws it, and math it cannot draw shows its source.
+- **Images:** pasted or dropped into a Markdown cell, or added with "Insert image…", are embedded in the cell as attachments (`![name](attachment:name)`, Jupyter's form) and saved in the `.smnb` file, which stays self-contained. PNG, JPEG, GIF and SVG; PNG and JPEG larger than 800 pixels on a side are scaled down (`SETTINGS.maxImageSide`). Attachments the text no longer refers to are dropped on save.
+- **Keys in text cells:** Enter is a new line; Shift+Enter starts a math cell below; Backspace in an empty cell deletes it; Tab and the arrows at the text's edges move between cells.
+- **File:** `type` is `"math"`, `"raw"`, `"markdown"` or `"section"`; a Markdown cell may have `attachments` (name → image `data:` URL). Anything else is "not a notebook".
+- **Crash protection:** a notebook too large for browser storage shows "This notebook is too large for crash protection. Save it to keep your changes." instead of losing protection silently.
+
+**Reason:**  
+Project owner's direction (raised 2026-11-30, designed 2026-12-02): notebooks need problem statements, explanations and notes beside the computation. The owner wants raw text unformatted and monospace, and Markdown chiefly for Jupyter-style math; Jupyter's dollar pairing so that Jupyter users meet no surprises; embedded images so that one file is a whole assignment and works offline; an 800-pixel limit (to become a setting); the menu alone, since a shortcut (Ctrl+Shift+R) would clash with Chrome's hard reload on Windows and Linux. HTML is never rendered because notebooks pass between teacher and students.
+
+**Evidence / context:**  
+Design: `docs/superpowers/specs/2026-12-02-cell-types-design.md`; plan: `docs/superpowers/plans/2026-12-02-cell-types.md`. New dependency `markdown-it` 15.0.3 (pinned). Implemented in `app/src/notebook/markdown.ts` (renderer), `app/src/ui/text-view.ts`, `app/src/ui/images.ts`, `app/src/settings.ts`, the model and file format.
+
+**Alternatives considered:**  
+- KaTeX for math in Markdown: broader LaTeX, but a second dependency and formulas that look different from math cells.
+- A hand-written Markdown subset: no dependency, but every Markdown corner case becomes ours.
+- Keyboard shortcuts for cell types (Ctrl+Shift+M/R/E): Ctrl+Shift+R is Chrome's hard reload outside macOS.
+- The stricter Pandoc dollar rule (no space inside, no digit after): money would just work, but Jupyter users would meet different behaviour.
+- Images shown by link only: no files embedded, but notebooks would not be self-contained.
+
+**Revisit if:**  
+Students' Markdown needs LaTeX MathLive cannot draw (switch the math step to KaTeX), embedded images make files unwieldy, or a settings menu is added (the image size limit becomes a setting).
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

@@ -2,7 +2,8 @@
 // A tab's key survives reloads (the tab id is in sessionStorage). A tab holds a Web Lock for its whole
 // life, so on start a tab can tell the entries of closed or crashed tabs (no lock held) from those of
 // live tabs, and only adopts the former. Storage can be unavailable (private windows, blocked site
-// data), so every access is guarded and failure is silent.
+// data), so every access is guarded and failure is silent, except that a write refused because the
+// notebook is too large is reported, so the app can say so (D030).
 
 export interface AutosaveEntry {
   text: string;          // serialized notebook
@@ -12,9 +13,13 @@ export interface AutosaveEntry {
 
 export interface AutosaveStore {
   load(): Promise<AutosaveEntry | null>;
-  write(entry: AutosaveEntry): void;
+  write(entry: AutosaveEntry): WriteResult;
   clear(): void;
 }
+
+// 'too-large': storage is full (the store's own older entry is removed, so stale work is never restored);
+// 'unavailable': storage cannot be used at all.
+export type WriteResult = 'ok' | 'too-large' | 'unavailable';
 
 interface Stored extends AutosaveEntry { at: number }
 
@@ -43,8 +48,15 @@ export function localAutosave(prefix = 'smnb.autosave'): AutosaveStore {
   // Held until the page goes away; the callback's promise never resolves.
   void locks?.request(`${prefix}.tab.${id}`, () => new Promise<void>(() => {}));
 
-  const write = (entry: AutosaveEntry): void => {
-    try { localStorage.setItem(own, JSON.stringify({ ...entry, at: Date.now() })); } catch { /* storage unavailable */ }
+  const write = (entry: AutosaveEntry): WriteResult => {
+    try {
+      localStorage.setItem(own, JSON.stringify({ ...entry, at: Date.now() }));
+      return 'ok';
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'QuotaExceededError')) return 'unavailable';
+      try { localStorage.removeItem(own); } catch { /* storage unavailable */ }
+      return 'too-large';
+    }
   };
 
   return {
