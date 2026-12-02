@@ -72,16 +72,19 @@ Named subscripts work on Greek letters too: `\rho.air`. An index subscript may o
 - `+`, `-`, parentheses, `sqrt` (typed as a word) for the square root.
 - Built-in functions are applied with parentheses or a following argument: `sin(x)`, `\sin x`. This is the only form of application until user-defined functions exist (section 9).
 
-## 5. Units (D004, D006, D011)
+## 5. Units (D004, D006, D011, D031)
 
-- Units are ordinary named quantities. Applying a unit is multiplication: `10*kilopascal`, `9.81*meter/second^2`.
-- Built-in units use full names. The current set is a placeholder: SI base units (`meter`, `kilogram`, `second`, `ampere`, `kelvin`, `mole`, `candela`), some derived units (`newton`, `pascal`, `joule`, `watt`, `hertz`, `volt`) and some common others (`kilometer`, `centimeter`, `millimeter`, `gram`, `minute`, `hour`, `inch`, `foot`, `liter`, `kilopascal`, `bar`, `atmosphere`). A comprehensive set is planned.
-- Students define their own units and abbreviations as ordinary definitions: `cm := 0.01*meter`, `m := meter`.
+- Units are ordinary named quantities. Applying a unit is multiplication: `10*kPa`, `9.81*m/s^2`, `10*kilopascal`.
+- **Core units** use full names and can never be redefined: every SI unit with every SI prefix (`meter`, `kilonewton`, `microsecond`), the non-SI units accepted for use with the SI (`minute`, `hour`, `liter`, `tonne`, `degree`, `electronvolt`, …) and common customary units (`inch`, `mile`, `pound`, `poundforce`, `atmosphere`, `torr`, `calorie`, `knot`, `gallon`, …). Angles are plain numbers: `degree` is π/180.
+- **The unit table** gives symbols: `m`, `kg`, `s`, `N`, `Pa`, `J`, `W`, `km`, `cm`, `mm`, `kPa`, `MPa`, `kJ`, `kW`, `in`, `ft`, `mi`, `lb`, `lbf`, `psi`, `atm`, … (about 100; micro is `u`: `um`, `us`). Each notebook can edit, delete and add symbols in Settings › Units…, with Markdown comments. Table units are available in every section.
+- A section may use a table symbol as its own variable or function (`m:3`); from that cell down, in that section only, it is no longer a unit. If a cell above in the section used it as a unit, the redefinition gives a warning (D032); if a function above uses it, it is an error (D027).
+- Students may still define units as ordinary definitions (`cm := 0.01*meter`); they work, but are not drawn upright.
 - All values are stored in SI. Temperatures are kelvin only; Celsius and Fahrenheit are not supported (D006).
 
 ## 6. How results are displayed
 
-- `x=` shows the value in SI, with full unit names, and derived units where the engine simplifies (`pascal`, `newton`, `joule`) (D006, D012).
+- `x=` shows the value in SI, with derived units where the engine simplifies, using the unit table's symbols (`1177·Pa`, `9.81·m/s²`) or the full name where the section has none (D006, D012, D031).
+- Units are drawn upright (roman) in the result view, including unit names typed in the cell; the editable field shows the source as typed (D031).
 - The displayed value is always a number: constants, fractions and roots are evaluated (`1/3=` shows 0.3333). Stored values are not rounded (D019).
 - **Format** (D020): 4 significant figures. Plain notation if those figures fit within at most four decimal places (0.1 to 9999 after rounding); otherwise scientific notation `a.bcd × 10ⁿ`. Trailing zeros are trimmed (7, not 7.000).
 
@@ -122,6 +125,9 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
+| Redefinition after use (D032) | `x:1`, `y:x+1`, `x:2` | x was used above in this section; cells above keep its earlier value (for a table unit: m is used as a unit above in this section; from here on m is a variable) | diagnostic |
+| Unit table entry not a definition (D031) | `x=` in the Units dialog | each entry in the unit table must define a unit, like psi:poundforce/inch^2 | error |
+| Unit table symbol defined twice (D031) | `q:meter`, then `q:second` in the Units dialog | q is already defined in the unit table | error |
 | Undefined name below a section break (D029) | `a:3`, a break, then `a=` | a is not defined in this section (also when an earlier section defined it; a call `f(2)` still reports "f is not a function…") | diagnostic |
 | Result is not a finite number | `meter+second=`, `\frac{0}{0}=`, `\frac{1}{0}\cdot meter=` | not-a-number (a real dimension check is Phase 2) | diagnostic |
 | Name whose latest definition failed | `y:=1`, then `y:=z+1` with z undefined, then `y=`; also a call to a function whose definition failed | y is not defined: its latest definition has an error (below a break: y is not defined in this section: its latest definition has an error) | diagnostic |
