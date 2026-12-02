@@ -61,6 +61,23 @@ export class TextView {
       if (out) { e.preventDefault(); handlers.onMoveOut(this.id, out); return; }
       if (e.key === 'Backspace') handlers.onKey(this.id, e); // deletes an empty cell, as for math cells
     });
+    // Images pasted or dropped into a Markdown cell are added to it (D030); other pastes are ordinary text.
+    if (markdown) {
+      const images = (files: FileList | undefined | null): File[] => [...(files ?? [])];
+      this.textarea.addEventListener('paste', (e) => {
+        const files = images(e.clipboardData?.files);
+        if (!files.length) return;
+        e.preventDefault();
+        for (const f of files) handlers.onImage(this.id, f);
+      });
+      this.textarea.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+      this.textarea.addEventListener('drop', (e) => {
+        const files = images(e.dataTransfer?.files);
+        if (!files.length) return;
+        e.preventDefault();
+        for (const f of files) handlers.onImage(this.id, f);
+      });
+    }
     // The area can only measure its content once it is in the document.
     requestAnimationFrame(() => this.fit());
   }
@@ -94,6 +111,12 @@ export class TextView {
   setAttachments(attachments: Attachments): void {
     this.attachments = attachments;
     this.render();
+  }
+
+  // Insert text at the caret, as if typed (the source updates through the input event).
+  insertAtCaret(text: string): void {
+    this.textarea.setRangeText(text, this.textarea.selectionStart, this.textarea.selectionEnd, 'end');
+    this.textarea.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   show(_result: CellResult): void { /* text cells have no result */ }

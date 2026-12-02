@@ -1,6 +1,6 @@
 // The notebook UI: renders the model as cell views, re-evaluates the whole notebook on every change,
 // and runs the file commands (New, Open, Save, Save As) with unsaved-change tracking and autosave (D017).
-import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cellType, type Cell, type CellType, type IdFactory,
+import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cellType, attachmentName, addAttachment, type Cell, type CellType, type IdFactory,
          type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
@@ -9,6 +9,8 @@ import type { AutosaveStore } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { SectionView } from './section-view.ts';
 import { TextView } from './text-view.ts';
+import { prepareImage, IMAGE_TYPES } from './images.ts';
+import { SETTINGS } from '../settings.ts';
 
 type View = CellView | SectionView | TextView; // a math cell, a section break (D029), or a raw or Markdown cell (D030)
 function viewFor(cell: Cell, handlers: CellHandlers): View {
@@ -19,8 +21,8 @@ function viewFor(cell: Cell, handlers: CellHandlers): View {
 }
 
 export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
-// The toolbar elements the app writes to; cellType is the Cell menu (D030).
-export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement }
+// The toolbar elements the app writes to; cellType is the Cell menu, insertImage the "Insert image…" button (D030).
+export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
 const RESTORED = 'Restored unsaved work from your last session.';
@@ -44,6 +46,7 @@ export class NotebookApp {
     onMoveOut: (id, direction) => this.onMoveOut(id, direction),
     onFocus: (id) => { this.current = id; this.updateMenu(); },
     onNewCell: (id) => this.insertAfter(id),
+    onImage: (id, file) => void this.addImage(id, file),
   };
 
   constructor(host: HTMLElement, chrome: Chrome, opts: AppOptions) {
@@ -242,6 +245,40 @@ export class NotebookApp {
     const type = cell ? cellType(cell) : null;
     this.chrome.cellType.disabled = type === null || type === 'section';
     this.chrome.cellType.value = type === null || type === 'section' ? 'math' : type;
+    this.chrome.insertImage.disabled = type !== 'markdown';
+  }
+
+  // Add an image to a Markdown cell: scaled if large, stored in the cell, referenced at the caret (D030).
+  private async addImage(id: string, file: File): Promise<void> {
+    let image;
+    try {
+      image = await prepareImage(file, SETTINGS.maxImageSide);
+    } catch (e) {
+      this.setStatus(e instanceof Error ? e.message : String(e), 'error');
+      return;
+    }
+    const cell = this.nb.cells.find((c) => c.id === id);
+    const view = this.views.get(id);
+    if (!cell || cellType(cell) !== 'markdown' || !(view instanceof TextView)) return; // the cell changed meanwhile
+    const name = attachmentName(cell, image.name);
+    this.nb = addAttachment(this.nb, id, name, image.dataUrl);
+    view.setAttachments(this.nb.cells.find((c) => c.id === id)?.attachments ?? {});
+    view.insertAtCaret(`![${name}](attachment:${name})`); // updates the source through onInput
+  }
+
+  // "Insert image…": pick an image file for the current Markdown cell (D030).
+  insertImage(): void {
+    const id = this.current;
+    const view = id === null ? undefined : this.views.get(id);
+    if (id === null || !(view instanceof TextView) || this.chrome.insertImage.disabled) return;
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = IMAGE_TYPES.join(',');
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      void view.focus('end').then(() => { if (file) void this.addImage(id, file); });
+    });
+    input.click();
   }
 
   // Switch the current cell to another type, keeping its text; its view is replaced in place (D030).

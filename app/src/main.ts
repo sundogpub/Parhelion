@@ -15,7 +15,8 @@ const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLEle
 // ?files=download forces the download fallback (used by the end-to-end tests).
 const files = createFileAccess(new URLSearchParams(location.search).get('files') === 'download');
 const cellTypeMenu = byId('cell-type') as HTMLSelectElement;
-const app = new NotebookApp(byId('cells'), { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu },
+const app = new NotebookApp(byId('cells'),
+  { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement },
   { nextId, files, autosave: localAutosave() });
 
 byId('new').addEventListener('click', () => app.newNotebook());
@@ -23,6 +24,7 @@ byId('open').addEventListener('click', () => void app.open());
 byId('save').addEventListener('click', () => void app.save());
 byId('save-as').addEventListener('click', () => void app.save(true));
 byId('new-section').addEventListener('click', () => app.insertSection());
+byId('insert-image').addEventListener('click', () => app.insertImage());
 cellTypeMenu.addEventListener('change', () => app.setCurrentType(cellTypeMenu.value as 'math' | 'raw' | 'markdown'));
 
 document.getElementById('add-cell')?.addEventListener('click', () => app.appendCell());

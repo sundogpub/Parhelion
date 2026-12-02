@@ -12,6 +12,7 @@ export interface CellHandlers {
   onMoveOut(id: string, direction: MoveDirection): void;
   onFocus(id: string): void; // the cell gained focus (the app remembers it as the current cell)
   onNewCell(id: string): void; // start a new math cell below (Shift+Enter in a text cell, D030)
+  onImage(id: string, file: File): void; // an image pasted or dropped into a Markdown cell (D030)
 }
 
 export class CellView {
