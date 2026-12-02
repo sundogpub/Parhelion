@@ -8,7 +8,15 @@ export type CellType = 'math' | 'raw' | 'markdown' | 'section';
 export type Attachments = Readonly<Record<string, string>>;
 export interface Cell { id: string; source: string; type?: 'raw' | 'markdown' | 'section'; attachments?: Attachments }
 export const cellType = (c: Cell): CellType => c.type ?? 'math';
-export interface Notebook { cells: Cell[] }
+// A notebook's changes to the default unit table (D031): edited defaults (symbol -> the whole cell
+// source), deleted defaults, its own cells (units, and Markdown or raw comments), and the defaults version.
+export interface UnitChanges {
+  version: number;
+  edits: Readonly<Record<string, string>>;
+  removed: readonly string[];
+  cells: readonly Cell[];
+}
+export interface Notebook { cells: Cell[]; units?: UnitChanges }
 export type IdFactory = () => string;
 
 export function newNotebook(nextId: IdFactory): Notebook {
@@ -22,16 +30,16 @@ export function insertCellAfter(nb: Notebook, afterId: string | null, nextId: Id
   const at = afterId === null ? 0 : nb.cells.findIndex((c) => c.id === afterId) + 1;
   const cell: Cell = type === 'math' ? { id, source } : { id, source, type };
   const cells = [...nb.cells.slice(0, at), cell, ...nb.cells.slice(at)];
-  return { notebook: { cells }, id };
+  return { notebook: { ...nb, cells }, id };
 }
 
 export function updateCell(nb: Notebook, id: string, source: string): Notebook {
-  return { cells: nb.cells.map((c) => (c.id === id ? { ...c, source } : c)) };
+  return { ...nb, cells: nb.cells.map((c) => (c.id === id ? { ...c, source } : c)) };
 }
 
 // Switch a cell between math, raw and Markdown (D030); its source and attachments are kept.
 export function setCellType(nb: Notebook, id: string, type: 'math' | 'raw' | 'markdown'): Notebook {
-  return { cells: nb.cells.map((c) => {
+  return { ...nb, cells: nb.cells.map((c) => {
     if (c.id !== id) return c;
     const { type: _old, ...rest } = c;
     return type === 'math' ? rest : { ...rest, type };
@@ -49,7 +57,7 @@ export function attachmentName(cell: Cell, wanted: string): string {
 }
 
 export function addAttachment(nb: Notebook, id: string, name: string, dataUrl: string): Notebook {
-  return { cells: nb.cells.map((c) => (c.id === id ? { ...c, attachments: { ...c.attachments, [name]: dataUrl } } : c)) };
+  return { ...nb, cells: nb.cells.map((c) => (c.id === id ? { ...c, attachments: { ...c.attachments, [name]: dataUrl } } : c)) };
 }
 
 // The attachments a Markdown cell's text refers to (as attachment:<name>); none for any other type.
@@ -63,8 +71,8 @@ export function deleteCell(nb: Notebook, id: string, nextId: IdFactory): { noteb
   const at = nb.cells.findIndex((c) => c.id === id);
   const cells = nb.cells.filter((c) => c.id !== id);
   if (cells.length === 0) {
-    const fresh = newNotebook(nextId);
+    const fresh = { ...nb, cells: newNotebook(nextId).cells }; // the unit table stays
     return { notebook: fresh, focusId: fresh.cells[0].id };
   }
-  return { notebook: { cells }, focusId: cells[Math.max(0, at - 1)].id };
+  return { notebook: { ...nb, cells }, focusId: cells[Math.max(0, at - 1)].id };
 }

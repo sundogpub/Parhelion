@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serializeNotebook, parseNotebookFile, FileFormatError, type FileErrorCode } from '../src/notebook/file-format.ts';
 import { ENGINE_VERSION } from '../src/version.ts';
+import { DEFAULT_UNITS_VERSION } from '../src/eval/default-units.ts';
 import type { IdFactory, Notebook } from '../src/notebook/model.ts';
 
 const counter = (): IdFactory => { let n = 0; return () => `n${++n}`; };
@@ -14,7 +15,7 @@ function assertFileError(text: string, code: FileErrorCode): void {
 
 test('serialize writes exactly the D017 header and the cells', () => {
   const json = JSON.parse(serializeNotebook(nb));
-  assert.deepEqual(Object.keys(json).sort(), ['app', 'cells', 'engine', 'format', 'formatVersion']);
+  assert.deepEqual(Object.keys(json).sort(), ['app', 'cells', 'engine', 'format', 'formatVersion', 'units']);
   assert.equal(json.format, 'semantic-math-notebook');
   assert.equal(json.formatVersion, 1);
   assert.equal(json.app, '0.1.0');
@@ -88,4 +89,36 @@ test('attachments must be image data URLs on markdown cells', () => {
   assertFileError(md({ 'a.html': 'data:text/html;base64,PHNjcmlwdD4=' }), 'not-a-notebook');
   assertFileError(md({ 'a.png': PNG }, 'raw'), 'not-a-notebook');
   assertFileError(md('nope'), 'not-a-notebook');
+});
+
+test('the unit table changes round-trip; the defaults version is always written (D031)', () => {
+  const units = { version: DEFAULT_UNITS_VERSION, edits: { psi: 'psi\\coloneq2\\cdot pascal' }, removed: ['ft'],
+    cells: [{ id: 'u1', source: 'Notes', type: 'markdown' as const }, { id: 'u2', source: 'q\\coloneq meter' }] };
+  const withUnits: Notebook = { cells: [{ id: 'a', source: 'x' }], units };
+  const back = parseNotebookFile(serializeNotebook(withUnits), counter());
+  assert.deepEqual(back.notebook.units, units);
+  assert.equal(back.unitsChanged, false);
+  const plain = JSON.parse(serializeNotebook({ cells: [{ id: 'a', source: 'x' }] }));
+  assert.deepEqual(plain.units, { version: DEFAULT_UNITS_VERSION, edits: {}, removed: [], cells: [] });
+});
+
+test('a malformed unit table is not a notebook; a missing one means no changes', () => {
+  const bad = (units: unknown) => file({ cells: [{ id: 'a', source: 'x' }], units });
+  for (const units of ['x', { version: 0, edits: {}, removed: [], cells: [] }, { version: 1, edits: { a: 3 }, removed: [], cells: [] },
+    { version: 1, edits: {}, removed: [3], cells: [] }, { version: 1, edits: {}, removed: [], cells: [{ id: 's', type: 'section', source: 'S' }] }])
+    assertFileError(bad(units), 'not-a-notebook');
+  const none = parseNotebookFile(file({ cells: [{ id: 'a', source: 'x' }] }), counter());
+  assert.equal(none.notebook.units, undefined);
+  assert.equal(none.unitsChanged, false);
+});
+
+test('older table changes are carried forward to new defaults, and the change is reported', () => {
+  const old = file({ cells: [{ id: 'a', source: 'x' }],
+    units: { version: DEFAULT_UNITS_VERSION + 1, edits: { gone: 'gone\\coloneq3\\cdot meter', psi: 'psi\\coloneq pascal' }, removed: ['vanished', 'ft'], cells: [] } });
+  const r = parseNotebookFile(old, counter());
+  assert.equal(r.unitsChanged, true);
+  assert.deepEqual(r.notebook.units?.edits, { psi: 'psi\\coloneq pascal' });
+  assert.deepEqual(r.notebook.units?.removed, ['ft']);
+  assert.deepEqual(r.notebook.units?.cells, [{ id: 'n1', source: 'gone\\coloneq3\\cdot meter' }]);
+  assert.equal(r.notebook.units?.version, DEFAULT_UNITS_VERSION);
 });

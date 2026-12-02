@@ -1,22 +1,27 @@
 // The notebook's unit table (D031): the default units with the notebook's changes applied, evaluated
 // once as a chain of cells with the ordinary cell rules, so every section can bind the results.
-import type { Cell } from '../notebook/model.ts';
+import type { Cell, IdFactory, UnitChanges } from '../notebook/model.ts';
 import { lex } from '../lang/lexer.ts';
 import { internalName, type IndexEvaluator } from '../lang/names.ts';
 import { CellError } from '../lang/errors.ts';
 import { DEFAULT_UNITS, DEFAULT_UNITS_VERSION } from './default-units.ts';
 import { evaluateNotebook, type CellResult, type CellSource } from './evaluate.ts';
 
-// A notebook's changes to the default table: edited defaults (symbol -> the whole cell source),
-// deleted defaults, and the notebook's own cells (units, and Markdown or raw comments).
-export interface UnitChanges {
-  version: number;
-  edits: Readonly<Record<string, string>>;
-  removed: readonly string[];
-  cells: readonly Cell[];
-}
+export type { UnitChanges };
 
 export const NO_CHANGES: UnitChanges = { version: DEFAULT_UNITS_VERSION, edits: {}, removed: [], cells: [] };
+
+// Changes saved against other defaults, carried forward to the current ones (D031): an edit to a symbol
+// the defaults no longer have becomes one of the notebook's own cells; a deletion of a symbol they no
+// longer have is dropped. (An own cell defining a symbol the defaults now have already wins, tableCells.)
+export function migrateChanges(changes: UnitChanges, nextId: IdFactory): UnitChanges {
+  if (changes.version === DEFAULT_UNITS_VERSION) return changes;
+  const known = new Set(DEFAULT_UNITS.map(([symbol]) => symbol));
+  const edits = Object.fromEntries(Object.entries(changes.edits).filter(([symbol]) => known.has(symbol)));
+  const orphans: Cell[] = Object.entries(changes.edits).filter(([symbol]) => !known.has(symbol))
+    .map(([, source]) => ({ id: nextId(), source }));
+  return { version: DEFAULT_UNITS_VERSION, edits, removed: changes.removed.filter((s) => known.has(s)), cells: [...changes.cells, ...orphans] };
+}
 
 // bindings: internal name -> exact value; symbols: table names in order; results: one per table cell;
 // displayFor: engine unit symbol -> the first table name whose value is exactly one of that unit.
