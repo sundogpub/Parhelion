@@ -15,7 +15,7 @@ test('define and call; units pass through (D024)', () => {
   const ke = run('KE\\left(m,v\\right)\\coloneq\\frac{m\\cdot v^2}{2}', 'KE\\left(2\\cdot kilogram,3\\cdot\\frac{meter}{second}\\right)=');
   assert.equal(ke[0].kind, 'function-definition');
   assert.deepEqual(ke[0].defines, ['KE']);
-  assert.equal(ke[0].displayLatex, undefined);
+  assert.equal(ke[0].displayLatex, 'KE\\left(m,v\\right)\\coloneq\\frac{m\\cdot v^2}{2}'); // parameters are never units
   assert.equal(ke[1].displayLatex, 'KE\\left(2\\cdot \\mathrm{kilogram},3\\cdot\\frac{\\mathrm{meter}}{\\mathrm{second}}\\right)=9\\cdot \\mathrm{J}');
   assert.equal(last(run('f\\left(x\\right)\\coloneq x^2', 'y\\coloneq f\\left(3\\right)', 'y=')).displayLatex, 'y=9');
 });

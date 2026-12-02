@@ -29,6 +29,20 @@ test('names built on a unit letter are not units: subscripts, labels, Δ names (
   const isUnit = (n: string) => ['u_m', 'u_t', 'u_km'].includes(n);
   assert.equal(uprightUnits('m_{\\mathrm{air}}', isUnit), 'm_{\\mathrm{air}}');
   assert.equal(uprightUnits('\\Delta t+\\delta t', isUnit), '\\Delta t+\\delta t');
-  assert.equal(uprightUnits('m.air+x.m', isUnit), 'm.air+x.m');
+  assert.equal(uprightUnits('m.air+x.m', isUnit), 'm_{\\mathrm{air}}+x_{\\mathrm{m}}');
   assert.equal(uprightUnits('3\\cdot m+t', isUnit), '3\\cdot \\mathrm{m}+\\mathrm{t}');
+});
+
+test('named subscripts are shown as upright labels; decimals are untouched (D009)', () => {
+  const none = () => false;
+  assert.equal(uprightUnits('v.max\\coloneq1.5\\cdot\\rho.air', none), 'v_{\\mathrm{max}}\\coloneq1.5\\cdot\\rho_{\\mathrm{air}}');
+});
+
+test('definitions and expressions get a result view with upright units and labels (D021, D031)', () => {
+  const r = run('m.air\\coloneq10\\cdot kg', 'R\\coloneq287\\cdot\\frac{joule}{kilogram\\cdot kelvin}', 'f\\left(x\\right)\\coloneq x\\cdot m', 'm.air+1');
+  assert.equal(r[0].displayLatex, 'm_{\\mathrm{air}}\\coloneq10\\cdot \\mathrm{kg}');
+  assert.equal(r[1].displayLatex, 'R\\coloneq287\\cdot\\frac{\\mathrm{joule}}{\\mathrm{kilogram}\\cdot \\mathrm{kelvin}}');
+  assert.equal(r[2].displayLatex, 'f\\left(x\\right)\\coloneq x\\cdot \\mathrm{m}');
+  assert.equal(r[3].displayLatex, 'm_{\\mathrm{air}}+1');
+  assert.equal(run('x\\coloneq2y')[0].displayLatex, undefined); // a cell with an error shows its source as typed
 });

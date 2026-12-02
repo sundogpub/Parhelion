@@ -1,7 +1,10 @@
-// Units drawn upright in a cell's result view (D031): every plain name that is a unit in this section
-// is wrapped in \mathrm{…}. Everything else is kept byte for byte; nothing inside \operatorname, \mathrm,
-// \text and similar, nothing in a subscript, and no command name is touched.
-import { mark } from './names.ts';
+// A cell's source as its read-only view shows it (D021): every plain name that is a unit in this section
+// is wrapped in \mathrm{…} (D031), and a named subscript typed as x.abs is shown as x with an upright
+// subscript, x_{\mathrm{abs}} (D009). Everything else is kept byte for byte; nothing inside \operatorname,
+// \mathrm, \text and similar, nothing in a subscript, and no command name is touched.
+import { mark, GREEK } from './names.ts';
+
+const LABEL = /^\.([A-Za-z][A-Za-z0-9]*)/; // .abs after a name: a named subscript
 
 const VERBATIM_ARG = new Set(['operatorname', 'mathrm', 'text', 'textrm', 'mathit', 'mathbf', 'mathsf', 'mathtt', 'bm', 'boldsymbol']);
 
@@ -29,6 +32,8 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
       out += cmd;
       i += cmd.length;
       afterDelta = cmd === '\\Delta' || cmd === '\\delta';
+      const greekLabel = GREEK.has(cmd.slice(1)) ? LABEL.exec(latex.slice(i)) : null;
+      if (greekLabel) { out += `_{\\mathrm{${greekLabel[1]}}}`; i += greekLabel[0].length; continue; }
       if (VERBATIM_ARG.has(cmd.slice(1))) {
         while (latex[i] === ' ') out += latex[i++];
         if (latex[i] === '{') { const end = groupEnd(latex, i); out += latex.slice(i, end); i = end; }
@@ -44,9 +49,14 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
     }
     const name = /^[A-Za-z][A-Za-z0-9]*/.exec(latex.slice(i))?.[0];
     if (name) {
-      const next = latex[i + name.length];
-      const labelled = (next === '.' && /[A-Za-z]/.test(latex[i + name.length + 1] ?? '')) || (latex[i - 1] === '.' && /[A-Za-z0-9]/.test(latex[i - 2] ?? ''));
-      const unit = !afterDelta && next !== '_' && !labelled && isUnit(mark(name));
+      const label = LABEL.exec(latex.slice(i + name.length));
+      if (label) { // a named subscript: never a unit, shown upright as a subscript
+        out += `${name}_{\\mathrm{${label[1]}}}`;
+        i += name.length + label[0].length;
+        afterDelta = false;
+        continue;
+      }
+      const unit = !afterDelta && latex[i + name.length] !== '_' && isUnit(mark(name));
       out += unit ? `\\mathrm{${name}}` : name;
       i += name.length;
       afterDelta = false;

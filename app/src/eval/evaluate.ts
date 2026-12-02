@@ -167,7 +167,7 @@ export function evaluateNotebook(cells: CellSource[], units: UnitTable = default
       for (const n of evaluateCell(cell, out, ce, scope, evalIndex)) scope.used.add(n); // a cell with an error uses nothing
     } catch (e) {
       const err = e instanceof CellError ? e : new CellError('unparseable');
-      Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
+      Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], displayLatex: undefined, error: { code: err.code, message: err.message } });
       const t = targetOf(cell.source, evalIndex);
       if (t?.arity === undefined) markBroken(scope, t?.name ?? null);
       else if (!scope.functions.has(t.name) && !scope.defined.has(t.name) && !scope.broken.has(t.name)
@@ -190,8 +190,13 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
   // Only names defined when this cell uses them count as used (D032): a forward reference has no earlier value.
   const uses = [...p.names, ...p.calls].filter((n) => scope.defined.has(n) || scope.functions.has(n));
   // Results show units upright, with the table's symbols where the section still has them (D031).
-  const upright = (latex: string): string => uprightUnits(latex, (n) => scope.units.has(n) || scope.builtins.has(n));
+  // A function's parameters hide units of the same name (D024), so they are never drawn as units.
+  const params = new Set(p.params ?? []);
+  const upright = (latex: string): string => uprightUnits(latex, (n) => !params.has(n) && (scope.units.has(n) || scope.builtins.has(n)));
   const names = new Map([...scope.displayFor].filter(([, n]) => scope.units.has(n)).map(([sym, n]) => [sym, displayName(n)]));
+  // Every valid math cell has a read-only view (D021): definitions and expressions show their source with
+  // upright units and labels; displays and comparisons add their result below. A cell with an error has none.
+  if (p.kind === 'definition' || p.kind === 'function-definition' || p.kind === 'expression') out.displayLatex = upright(cell.source);
 
   out.references = [...p.names, ...p.calls].map(displayName).sort();
   const missing = p.names.filter((s) => !scope.defined.has(s));

@@ -51,7 +51,7 @@ Rules:
 
 | Kind | Typed as | Meaning |
 |---|---|---|
-| Named | `x.abs` (shown as x with upright subscript "abs") | A label; part of the name. `x.abs` and `x` are different names. |
+| Named | `x.abs` (shown as x with upright subscript "abs" when the cell is not being edited) | A label; part of the name. `x.abs` and `x` are different names. |
 | Index | `x_j`, `x_{j+1}`, `x_2` | The subscript is evaluated now and must be an integer; `x_j` with j = 2 is the same name as `x_2`. |
 
 Named subscripts work on Greek letters too: `\rho.air`. An index subscript may only use names defined in earlier cells.
@@ -84,7 +84,7 @@ Named subscripts work on Greek letters too: `\rho.air`. An index subscript may o
 ## 6. How results are displayed
 
 - `x=` shows the value in SI, with derived units where the engine simplifies, using the unit table's symbols (`1177·Pa`, `9.81·m/s²`) or the full name where the section has none (D006, D012, D031).
-- Units are drawn upright (roman) in the result view, including unit names typed in the cell; the editable field shows the source as typed (D031).
+- Every valid math cell (definitions and expressions too) shows a read-only view while it is not edited: named subscripts as upright labels (`m.air` as m with subscript air), unit names upright (roman), and for `=` cells the result (D021, D009, D031). A function's parameters are never drawn as units. While edited, the field shows the source as typed; a cell with an error always shows its source.
 - The displayed value is always a number: constants, fractions and roots are evaluated (`1/3=` shows 0.3333). Stored values are not rounded (D019).
 - **Format** (D020): 4 significant figures. Plain notation if those figures fit within at most four decimal places (0.1 to 9999 after rounding); otherwise scientific notation `a.bcd × 10ⁿ`. Trailing zeros are trimmed (7, not 7.000).
 

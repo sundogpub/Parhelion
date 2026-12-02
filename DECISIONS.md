@@ -185,7 +185,7 @@ The `u.` notation reads badly to students; a different separator can be swapped 
 ### D009 — Two subscript kinds (decided)
 
 **Decision:**  
-(1) Named: `x.abs` or `x_{\mathrm{abs}}`, a label, renders upright. (2) Index: `x_j` / `x_{expr}`, the expression must evaluate to an integer using symbols defined in earlier cells, otherwise an error; `x_j` denotes the same variable as the literal `x_<value>`. Both are resolved to flat symbols by our normalization layer (D005).
+(1) Named: `x.abs` or `x_{\mathrm{abs}}`, a label, renders upright. *(In `app/`, 2026-12-02: the field shows `x.abs` as typed while it is edited; the cell's read-only view, D021, shows it as `x_{\mathrm{abs}}`. The stored source is never rewritten.)* (2) Index: `x_j` / `x_{expr}`, the expression must evaluate to an integer using symbols defined in earlier cells, otherwise an error; `x_j` denotes the same variable as the literal `x_<value>`. Both are resolved to flat symbols by our normalization layer (D005).
 
 **Reason:**  
 Project owner's direction. The engine's native subscript handling is unusable for definitions (F004).
@@ -619,7 +619,7 @@ Students' Markdown needs LaTeX MathLive cannot draw (switch the math step to KaT
 - **Default table:** about 100 standard symbols, each an ordinary definition from the core (`m:meter`, `kPa:kilopascal`, `psi:poundforce/inch^2`; `app/src/eval/default-units.ts`, with a version number). No symbol for minute (`min` is the min function) or ohm (Ω is a Greek name); micro symbols use `u` (`um`, `us`), F037.
 - **Each notebook** may edit, delete and add units (with Markdown comments) in the **Units dialog** (Settings › Units…). The notebook file stores only these changes and always the defaults version; changes saved against other defaults are carried forward (an edit of a symbol the defaults no longer have becomes an own unit; a deletion of one is dropped; an own unit wins over a new default of the same symbol), and opening such a file says "The app's default units have changed since this notebook was saved. Results may differ."
 - **Checking:** the table is evaluated once, as a chain of cells with the ordinary rules (each entry a definition, from numbers, core units and entries above it; each symbol once), and its values are bound into every section (D029: every section starts from the core and the unmodified table).
-- **Display:** results show units upright, with the section's table symbol for each unit (`1177·Pa`, `9.81·m/s²`), or the core full name where the section has no symbol for it; unit names typed in the cell are upright in the result view too. The editable field is unchanged.
+- **Display:** results show units upright, with the section's table symbol for each unit (`1177·Pa`, `9.81·m/s²`), or the core full name where the section has no symbol for it. Unit names typed in a cell are upright in its read-only view, which every valid math cell now has (definitions included, D021); a function's parameters are never drawn as units. The editable field is unchanged.
 - **Override:** a section may use a table symbol as its own variable or function (`m:3`), from that cell down in that section only; core names never. A table unit used by a function above cannot be overridden below it (D027).
 
 **Reason:**  
@@ -663,7 +663,7 @@ Students find the warning noisy in legitimate step-by-step work, or modules (nex
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
-The editable field of a cell only ever contains the cell's source. The value after `=` is rendered in a separate read-only element. While a display cell is not being edited, that view stands in for the field; focusing the cell (click, Tab, or arriving from another cell) shows the editable source. No code path writes a computed result into the editable field.
+The editable field of a cell only ever contains the cell's source. The value after `=` is rendered in a separate read-only element. *(Extended 2026-12-02: every valid math cell, definitions and expressions included, has this read-only view while it is not edited, showing named subscripts as labels (D009) and units upright (D031); a cell with an error shows its source as typed.)* While a display cell is not being edited, that view stands in for the field; focusing the cell (click, Tab, or arriving from another cell) shows the editable source. No code path writes a computed result into the editable field.
 
 **Reason:**  
 F030: writing results into the field let an ordinary Cmd+Z put the result into the stored source, which silently changed the cell's meaning (`2·3=` became a display-unit request `2·3=6`) and was saved. Keeping results out of the field also fixes copying an unfocused cell (F021).

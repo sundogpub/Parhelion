@@ -64,3 +64,12 @@ test('editing an upstream cell updates a downstream result', opts, async () => {
   await waitForSources(page, ['x\\coloneq4', 'x=']);
   assert.equal(await shown(page, 1), 'x=4');
 });
+
+test('a definition shows labels and units upright when not edited, and its source while edited (D009, D031)', opts, async () => {
+  await loadSources(page, ['m.air\\coloneq10\\cdot kg']);
+  await clickOutside(page);
+  assert.equal(await shown(page, 0), 'm_{\\mathrm{air}}\\coloneq10\\cdot\\mathrm{kg}'); // as MathLive holds it
+  await focusCell(page, 0);
+  assert.equal(await shown(page, 0), null);
+  assert.deepEqual(await sources(page), ['m.air\\coloneq10\\cdot kg']);
+});
