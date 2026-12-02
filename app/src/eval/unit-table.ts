@@ -66,9 +66,12 @@ export function tableCells(changes: UnitChanges): { cells: CellSource[]; origin:
 const fail = (r: CellResult, err: CellError): CellResult =>
   ({ ...r, kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
 
+// The table itself is evaluated with the core only.
+export const EMPTY_TABLE: UnitTable = { bindings: new Map(), symbols: [], results: [], displayFor: new Map() };
+
 export function evaluateUnitTable(changes: UnitChanges): UnitTable {
   const { cells } = tableCells(changes);
-  const evaluated = evaluateNotebook(cells);
+  const evaluated = evaluateNotebook(cells, EMPTY_TABLE);
   const bindings = new Map<string, unknown>();
   const displayFor = new Map<string, string>();
   const results = evaluated.map((r, i) => {
@@ -84,4 +87,12 @@ export function evaluateUnitTable(changes: UnitChanges): UnitTable {
     return r;
   });
   return { bindings, symbols: [...bindings.keys()], results, displayFor };
+}
+
+let cachedDefault: UnitTable | null = null;
+
+// The table of a notebook with no changes, evaluated once.
+export function defaultUnitTable(): UnitTable {
+  cachedDefault ??= evaluateUnitTable(NO_CHANGES);
+  return cachedDefault;
 }
