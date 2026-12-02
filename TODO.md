@@ -52,12 +52,16 @@ Raised by the owner 2026-12-02.
   - **Upright in results only.** The editable field keeps showing the source as typed; the stored source does not change.
   - **The table editor is a list of cells,** edited the usual way (a small notebook of unit definitions). Non-math cells (Markdown, raw) are allowed there for comments.
   - **One editable table:** the comprehensive unit set and common abbreviations ship as the default contents of the notebook's table, which users can edit, rather than as more immutable built-ins. The immutable built-ins would then be a small core (presumably the SI base and named derived units, by full name) from which the table's units are defined.
+- More direction (owner, 2026-12-02):
+  - **Overriding within a section:** the owner's inclination is to check whether the name has already been used as a unit earlier in the section, and to flag the redefinition if so (in the spirit of D027). Not yet decided.
+  - **The table editor** opens from the menu bar (perhaps under a Settings menu). Its cells are checked like an ordinary chain of cells: a reference to a name not defined above it is an error.
+  - **A unit removed or renamed** in the table makes the cells that use it show the usual undefined-name error.
+  - **Modules:** tables are importable and exchangeable, by analogy with Python's `import`. A course-specific module could hold a unit table and possibly function definitions, and be loaded into a notebook (perhaps under Settings). This subsumes the "named blocks of common definitions" idea under the section-break item below.
+- The immutable core (discussed 2026-12-02). The units are recognised by the Compute Engine, not MathLive; the engine's catalogue uses SI symbols (`m`, `kg`, `Pa`, `h`, `L`, …). Making the engine's whole catalogue the core *under those symbols* would forbid most single letters as variables (`m`, `s`, `g`, `h`, `N`, `L`, `A`, `K`, `V`, …), let an engine upgrade (pre-1.0) forbid names existing notebooks use, and fill the namespace with obscure units. Proposal: the core is everything the engine recognises **under full names only** (`meter`, `pascal`, `liter`, `hour`, …), which are almost never wanted as variables; the short symbols go in the editable default table, where section overrides apply. To check first: whether the engine exposes full names for its units (if not, keep our own mapping, as `app/src/eval/units.ts` does now).
 - Questions still open:
-  - Within its section, whether an override applies from the top of the section or only from the defining cell down, and how a use of `m` above the override is reported.
-  - Exactly which units form the immutable core, and which go in the default table.
-  - Where the table editor opens (a dialog, a side panel, or a special first part of the notebook), and how its cells are checked: only core units or earlier table units on the right side, each name defined once.
-  - What happens to cells that use a unit after it is removed or renamed in the table (presumably "not defined", like any other name).
-  - Whether a table can be saved to its own file and loaded into other notebooks (copied in), so a course can share one table.
+  - Whether to adopt the override check above, and whether an override applies from the top of the section or only from the defining cell down.
+  - The proposal for the core.
+  - The form of a module (a notebook file with a special role, or its own format), how it is found and loaded, and whether a loaded module is copied into the notebook (self-contained, like images) or referenced.
 
 ## Notebook files (save/load)
 
