@@ -36,6 +36,16 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 
 - Owner's direction (2026-10-12): ship a comprehensive set of units eventually; the machinery matters now. Built-ins are immutable (D011), so a built-in `psi` would make a student's own `psi := …` an error; decide naming policy for abbreviations (full names vs. common abbreviations) when the set is built.
 
+## Units shown upright
+
+Raised by the owner 2026-12-02.
+
+- Render units upright (roman), not italic, as typeset physics does: `3·m`, not `3·𝑚`. This includes user-defined units such as `cm := 0.01*meter`, both where they are typed and in results.
+- Questions to settle before building it:
+  - How a student-defined name is known to be a unit. Every unit is an ordinary definition (D006), so `cm := 0.01*meter` and `L := 3*meter` look alike. Options include a definition whose right side is a number times units only, an explicit marker when defining a unit, or a separate kind of definition.
+  - Where upright applies: the read-only result view only, or also the editable field while typing (MathLive would need `\mathrm{…}` in the source, which changes what is stored).
+  - Whether a name used both as a unit and as a variable in different sections (D029) is styled per section.
+
 ## Notebook files (save/load)
 
 Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
