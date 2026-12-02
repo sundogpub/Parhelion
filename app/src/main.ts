@@ -1,6 +1,8 @@
 // Entry point: configure MathLive and start the notebook.
 import { MathfieldElement } from 'mathlive';
 import { NotebookApp } from './ui/app.ts';
+import { UnitsDialog } from './ui/units-dialog.ts';
+import { NO_CHANGES } from './eval/unit-table.ts';
 import type { Cell } from './notebook/model.ts';
 import { NOTEBOOK_KEYBOARD_LAYOUTS } from './ui/menu.ts';
 import { createFileAccess } from './platform/files.ts';
@@ -25,6 +27,13 @@ byId('save').addEventListener('click', () => void app.save());
 byId('save-as').addEventListener('click', () => void app.save(true));
 byId('new-section').addEventListener('click', () => app.insertSection());
 byId('insert-image').addEventListener('click', () => app.insertImage());
+// Settings › Units… (D031)
+const settingsMenu = byId('settings-menu');
+byId('settings').addEventListener('click', () => { settingsMenu.hidden = !settingsMenu.hidden; });
+document.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.settings')) settingsMenu.hidden = true; });
+const unitsDialog = new UnitsDialog(byId('units') as HTMLDialogElement,
+  { nextId, changes: () => app.unitChanges, apply: (c) => app.setUnits(c) });
+byId('open-units').addEventListener('click', () => { settingsMenu.hidden = true; unitsDialog.open(); });
 cellTypeMenu.addEventListener('change', () => app.setCurrentType(cellTypeMenu.value as 'math' | 'raw' | 'markdown'));
 
 document.getElementById('add-cell')?.addEventListener('click', () => app.appendCell());
@@ -32,6 +41,7 @@ document.getElementById('add-cell')?.addEventListener('click', () => app.appendC
 // For end-to-end tests only.
 Object.assign(window, {
   __notebook: () => app.notebook,
+  __units: () => app.unitChanges ?? NO_CHANGES,
   __reopen: () => app.load(app.notebook, null), // as if the same file were opened again (same cell ids)
   // A string is a math cell's source; { section } is a section break with that title; { raw } and
   // { markdown, attachments? } are text cells.

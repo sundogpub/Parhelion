@@ -8,10 +8,12 @@ import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
+import { defaultUnitTable, type UnitTable } from './unit-table.ts';
+import { uprightUnits } from '../lang/upright.ts';
 
 export interface CellSource { id: string; source: string; type?: 'raw' | 'markdown' | 'section' }
 
-export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number';
+export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number' | 'redefined-after-use';
 export interface Diagnostic { code: DiagnosticCode; message: string; symbol?: string }
 
 export interface CellResult {
@@ -35,14 +37,20 @@ const diag = {
     ({ code: 'not-bound', symbol: s, message: `${s} was not defined because this cell uses undefined names` }),
   undecided: (): Diagnostic => ({ code: 'comparison-undecided', message: 'this comparison cannot be decided' }),
   notANumber: (): Diagnostic => ({ code: 'not-a-number', message: 'this does not evaluate to a number' }),
+  // D032: a name redefined after a cell above in the same section used it.
+  redefinedAfterUse: (s: string, unit: boolean): Diagnostic => ({
+    code: 'redefined-after-use', symbol: s,
+    message: unit ? `${s} is used as a unit above in this section; from here on ${s} is a variable`
+      : `${s} was used above in this section; cells above keep its earlier value`,
+  }),
 };
 
 // Display of value / requested unit (D015): the magnitude, the unit as typed, then any leftover unit.
-function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string): string | null {
+function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string, names: ReadonlyMap<string, string>): string | null {
   if (isFunction(ratio) && ratio.operator === 'Quantity') {
     const [mag, unit] = ratio.ops;
     const m = numText(mag.json);
-    return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}\\cdot ${unitLatex(unit.json, unit.latex)}`;
+    return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}\\cdot ${unitLatex(unit.json, unit.latex, names)}`;
   }
   const m = numText(ratio.json);
   return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}`;
@@ -57,6 +65,11 @@ interface FunctionEntry { params: string[]; ok: boolean }
 interface Scope {
   defined: Set<string>; broken: Set<string>; builtins: ReadonlySet<string>;
   functions: Map<string, FunctionEntry>; usedBy: Map<string, string>; belowBreak: boolean;
+  bind(names: Iterable<string>): void; // binds core and table units on first use
+  settle(name: string): void;          // the section defines this name itself: never bind the table's value
+  units: Set<string>;  // table units not overridden in this section so far (D031)
+  displayFor: ReadonlyMap<string, string>; // engine unit symbol -> table name (from the unit table)
+  used: Set<string>;   // names used by cells above in this section (D032)
 }
 
 function markBroken(scope: Scope, target: string | null): void {
@@ -104,9 +117,24 @@ function usedByMessage(variable: string, fn: string, entry: FunctionEntry): stri
 // Everything one section evaluates in: an engine, the names known so far, and the index evaluator.
 interface Section { ce: ComputeEngine; scope: Scope; evalIndex: IndexEvaluator }
 
-function newSection(belowBreak: boolean): Section {
-  const { ce, builtins } = createEngine();
-  const scope: Scope = { defined: new Set(builtins), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(), belowBreak };
+// Every section starts from the core and the unmodified unit table (D029, D031). Table units are bound
+// on first use, and never after the section has defined the name itself.
+function newSection(belowBreak: boolean, units: UnitTable): Section {
+  const { ce, builtins, bind: bindCore } = createEngine();
+  const settled = new Set<string>(); // table names bound or overridden in this section
+  const bind = (names: Iterable<string>): void => {
+    const list = [...names];
+    bindCore(list);
+    for (const n of list) {
+      if (settled.has(n) || !units.bindings.has(n)) continue;
+      ce.assign(n, ce.box(units.bindings.get(n) as never));
+      settled.add(n);
+    }
+  };
+  const scope: Scope = {
+    defined: new Set([...builtins, ...units.symbols]), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(),
+    belowBreak, units: new Set(units.symbols), displayFor: units.displayFor, used: new Set(), bind, settle: (n) => { settled.add(n); },
+  };
 
   const evalIndex: IndexEvaluator = (inner) => {
     if (containsCall(lex(inner), evalIndex)) throw new CellError('subscript-call', inner);
@@ -115,6 +143,7 @@ function newSection(belowBreak: boolean): Section {
     if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
     const missing = symbolsOf(raw.json).filter((s) => !scope.defined.has(s));
     if (missing.length) throw new CellError('subscript-undefined', missing.map(displayName).join(', '));
+    bind(symbolsOf(raw.json));
     const v = ce.parse(latex).evaluate().N().re;
     if (!Number.isInteger(v)) throw new CellError('subscript-not-integer', inner);
     return v;
@@ -122,12 +151,12 @@ function newSection(belowBreak: boolean): Section {
   return { ce, scope, evalIndex };
 }
 
-export function evaluateNotebook(cells: CellSource[]): CellResult[] {
-  let section = newSection(false);
+export function evaluateNotebook(cells: CellSource[], units: UnitTable = defaultUnitTable()): CellResult[] {
+  let section = newSection(false, units);
   return cells.map((cell) => {
     // A section break starts from scratch: nothing defined above it is visible below it (D029).
     if (cell.type === 'section') {
-      section = newSection(true);
+      section = newSection(true, units);
       return { id: cell.id, kind: 'section', diagnostics: [], defines: [], references: [] };
     }
     // Raw and Markdown cells are text: never evaluated, no effect on names (D030).
@@ -135,10 +164,10 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
     const { ce, scope, evalIndex } = section;
     const out: CellResult = { id: cell.id, kind: 'invalid', diagnostics: [], defines: [], references: [] };
     try {
-      evaluateCell(cell, out, ce, scope, evalIndex);
+      for (const n of evaluateCell(cell, out, ce, scope, evalIndex)) scope.used.add(n); // a cell with an error uses nothing
     } catch (e) {
       const err = e instanceof CellError ? e : new CellError('unparseable');
-      Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
+      Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], displayLatex: undefined, error: { code: err.code, message: err.message } });
       const t = targetOf(cell.source, evalIndex);
       if (t?.arity === undefined) markBroken(scope, t?.name ?? null);
       else if (!scope.functions.has(t.name) && !scope.defined.has(t.name) && !scope.broken.has(t.name)
@@ -150,12 +179,24 @@ export function evaluateNotebook(cells: CellSource[]): CellResult[] {
   });
 }
 
+// Evaluates one cell into out; returns the names it used (for D032).
 function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scope: Scope,
-                      evalIndex: IndexEvaluator): void {
+                      evalIndex: IndexEvaluator): string[] {
   const table: FunctionTable = new Map([...scope.functions].map(([name, e]) => [name, e.params.length]));
   const p = parseCell(cell.source, ce, evalIndex, scope.builtins, table);
   out.kind = p.kind;
-  if (p.kind === 'empty') return;
+  if (p.kind === 'empty') return [];
+  scope.bind(p.names);
+  // Only names defined when this cell uses them count as used (D032): a forward reference has no earlier value.
+  const uses = [...p.names, ...p.calls].filter((n) => scope.defined.has(n) || scope.functions.has(n));
+  // Results show units upright, with the table's symbols where the section still has them (D031).
+  // A function's parameters hide units of the same name (D024), so they are never drawn as units.
+  const params = new Set(p.params ?? []);
+  const upright = (latex: string): string => uprightUnits(latex, (n) => !params.has(n) && (scope.units.has(n) || scope.builtins.has(n)));
+  const names = new Map([...scope.displayFor].filter(([, n]) => scope.units.has(n)).map(([sym, n]) => [sym, displayName(n)]));
+  // Every valid math cell has a read-only view (D021): definitions and expressions show their source with
+  // upright units and labels; displays and comparisons add their result below. A cell with an error has none.
+  if (p.kind === 'definition' || p.kind === 'function-definition' || p.kind === 'expression') out.displayLatex = upright(cell.source);
 
   out.references = [...p.names, ...p.calls].map(displayName).sort();
   const missing = p.names.filter((s) => !scope.defined.has(s));
@@ -170,17 +211,20 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       const target = p.target as string;
       const params = p.params as string[];
       if (scope.functions.has(target)) throw new CellError('function-redefined', displayName(target));
-      if (scope.defined.has(target) || scope.broken.has(target)) throw new CellError('variable-not-function', displayName(target));
+      // A table unit may be overridden as a function too (D031); a variable may not (D026).
+      if ((scope.defined.has(target) && !scope.units.has(target)) || scope.broken.has(target))
+        throw new CellError('variable-not-function', displayName(target));
+      redefine(scope, target, out);
       out.defines = [displayName(target)];
       if (blocked) {
         out.diagnostics.push(diag.notBound(displayName(target)));
         if (bindPlaceholder(ce, target, params.length)) scope.functions.set(target, { params, ok: false });
-        return;
+        return uses;
       }
       ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
       scope.functions.set(target, { params, ok: true });
       for (const n of p.names) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
-      return;
+      return uses;
     }
     case 'definition': {
       const target = p.target as string;
@@ -188,47 +232,56 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       const user = scope.usedBy.get(target);
       if (user !== undefined)
         throw new CellError('variable-used-by-function', usedByMessage(target, user, scope.functions.get(user) as FunctionEntry));
+      redefine(scope, target, out);
       out.defines = [displayName(target)];
       if (blocked) {
         out.diagnostics.push(diag.notBound(displayName(target)));
         markBroken(scope, target);
-        return;
+        return uses;
       }
       const value = box(p.rhs).evaluate();
       ce.assign(target, value);
       scope.defined.add(target);
       scope.broken.delete(target);
       out.value = value.json;
-      return;
+      return uses;
     }
     case 'display': {
-      if (blocked) return;
+      if (blocked) return uses;
       const value = box(p.lhs).evaluate();
       out.value = value.json;
-      const shown = valueLatex(value.N());
+      const shown = valueLatex(value.N(), names);
       if (shown === null) out.diagnostics.push(diag.notANumber());
-      else out.displayLatex = `${cell.source}${shown}`;
-      return;
+      else out.displayLatex = `${upright(cell.source)}${shown}`;
+      return uses;
     }
     case 'display-in-units': {
-      if (blocked) return;
+      if (blocked) return uses;
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const ratio = ce.box(['Divide', value.json, box(p.rhs).evaluate().json] as never).evaluate().N();
-      const shown = inUnitsLatex(ratio, p.lhsLatex as string, p.rhsLatex as string);
+      const shown = inUnitsLatex(ratio, upright(p.lhsLatex as string), upright(p.rhsLatex as string), names);
       if (shown === null) out.diagnostics.push(diag.notANumber());
       else out.displayLatex = shown;
-      return;
+      return uses;
     }
     case 'comparison': {
-      if (blocked) return;
+      if (blocked) return uses;
       const res = ce.box(['Equal', p.lhs, p.rhs] as never).evaluate().json;
       if (res === 'True' || res === 'False')
-        out.displayLatex = `${cell.source}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
+        out.displayLatex = `${upright(cell.source)}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
       else out.diagnostics.push(diag.undecided());
-      return;
+      return uses;
     }
     case 'expression':
-      return; // checked for errors and undefined names; nothing is shown
+      return uses; // checked for errors and undefined names; nothing is shown
   }
+}
+
+// A cell is about to define target: warn if a cell above in this section used it (D032), and from here
+// on a table unit of that name is the section's own variable (D031).
+function redefine(scope: Scope, target: string, out: CellResult): void {
+  if (scope.used.has(target)) out.diagnostics.push(diag.redefinedAfterUse(displayName(target), scope.units.has(target)));
+  scope.units.delete(target);
+  scope.settle(target);
 }

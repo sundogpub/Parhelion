@@ -1,36 +1,37 @@
-// Engine setup and units (D004, D006, D011, D018): units are ordinary names bound to SI quantities,
-// and results are displayed with full unit names.
+// Engine setup and units (D004, D006, D011, D018, D031): the core units (core-units.ts) are bound to SI quantities,
+// and results are displayed upright with the section's table symbols, or full names.
 import { ComputeEngine, isFunction, type BoxedExpression } from '@cortex-js/compute-engine';
 import { numText } from '../lang/format.ts';
 import { mark } from '../lang/names.ts';
-
-const M3 = ['Power', 'm', 3];
-
-// [name, factor, SI unit as engine MathJSON]. A placeholder set; a comprehensive one is planned (TODO.md).
-export const UNITS: ReadonlyArray<readonly [name: string, factor: number, si: unknown]> = [
-  ['meter', 1, 'm'], ['kilogram', 1, 'kg'], ['second', 1, 's'], ['ampere', 1, 'A'],
-  ['kelvin', 1, 'K'], ['mole', 1, 'mol'], ['candela', 1, 'cd'],
-  ['newton', 1, 'N'], ['pascal', 1, 'Pa'], ['joule', 1, 'J'], ['watt', 1, 'W'], ['hertz', 1, 'Hz'], ['volt', 1, 'V'],
-  ['kilometer', 1000, 'm'], ['centimeter', 0.01, 'm'], ['millimeter', 0.001, 'm'],
-  ['gram', 0.001, 'kg'], ['minute', 60, 's'], ['hour', 3600, 's'],
-  ['inch', 0.0254, 'm'], ['foot', 0.3048, 'm'], ['liter', 0.001, M3],
-  ['kilopascal', 1000, 'Pa'], ['bar', 1e5, 'Pa'], ['atmosphere', 101325, 'Pa'],
-];
+import { CORE_UNITS } from './core-units.ts';
 
 // SI unit symbol (as the engine reports it) -> full name, from the factor-1 entries.
 const NAME_FOR: ReadonlyMap<string, string> = new Map(
-  UNITS.filter(([, f, si]) => f === 1 && typeof si === 'string').map(([n, , si]) => [si as string, n]));
+  CORE_UNITS.filter((u) => u.factor === 1 && typeof u.si === 'string').map((u) => [u.si as string, u.name]));
 
-// A new engine with every unit bound under its marked name (D028). One per notebook evaluation.
-export function createEngine(): { ce: ComputeEngine; builtins: ReadonlySet<string> } {
+const CORE_BY_NAME: ReadonlyMap<string, (typeof CORE_UNITS)[number]> = new Map(CORE_UNITS.map((u) => [mark(u.name), u]));
+const BUILTINS: ReadonlySet<string> = new Set(CORE_BY_NAME.keys());
+
+// A new engine for one section; core units are known by their marked names (D028). There are some
+// 700 of them, so each is bound only when a cell first uses it: bind(names) binds any not yet bound.
+export function createEngine(): { ce: ComputeEngine; builtins: ReadonlySet<string>; bind(names: Iterable<string>): void } {
   const ce = new ComputeEngine();
-  for (const [name, factor, si] of UNITS) ce.assign(mark(name), ce.box(['Quantity', factor, si] as never));
-  return { ce, builtins: new Set(UNITS.map(([n]) => mark(n))) };
+  const bound = new Set<string>();
+  const bind = (names: Iterable<string>): void => {
+    for (const n of names) {
+      const u = CORE_BY_NAME.get(n);
+      if (!u || bound.has(n)) continue;
+      ce.assign(n, u.si === null ? u.factor : ce.box(['Quantity', u.factor, u.si] as never));
+      bound.add(n);
+    }
+  };
+  return { ce, builtins: BUILTINS, bind };
 }
 
-// Full-name LaTeX for an engine unit expression: repeated factors merged into powers, negative
-// exponents in a denominator. An unexpected expression returns fallback, or throws if none is given.
-export function unitLatex(unit: unknown, fallback?: string): string {
+// LaTeX for an engine unit expression, each unit upright (D031): the section's table symbol for it
+// (names: engine symbol -> symbol), else the core full name. Repeated factors are merged into powers,
+// negative exponents go in a denominator. An unexpected expression returns fallback, or throws if none is given.
+export function unitLatex(unit: unknown, fallback?: string, names?: ReadonlyMap<string, string>): string {
   const exps = new Map<string, number>();
   const walk = (x: unknown, sign: number): void => {
     if (typeof x === 'number') return; // a cancelled factor appears as 1
@@ -41,7 +42,8 @@ export function unitLatex(unit: unknown, fallback?: string): string {
     throw new Error(`unexpected unit expression ${JSON.stringify(x)}`);
   };
   try { walk(unit, 1); } catch (e) { if (fallback !== undefined) return fallback; throw e; }
-  const term = (u: string, e: number): string => `${NAME_FOR.get(u) ?? u}${Math.abs(e) === 1 ? '' : `^{${Math.abs(e)}}`}`;
+  const term = (u: string, e: number): string =>
+    `\\mathrm{${names?.get(u) ?? NAME_FOR.get(u) ?? u}}${Math.abs(e) === 1 ? '' : `^{${Math.abs(e)}}`}`;
   const part = (sgn: number): string =>
     [...exps].filter(([, e]) => e * sgn > 0).map(([u, e]) => term(u, e)).join('\\cdot ');
   const num = part(1);
@@ -50,11 +52,11 @@ export function unitLatex(unit: unknown, fallback?: string): string {
 }
 
 // Display LaTeX for a numeric value or a quantity with a numeric magnitude; null if not numeric.
-export function valueLatex(value: BoxedExpression): string | null {
+export function valueLatex(value: BoxedExpression, names?: ReadonlyMap<string, string>): string | null {
   if (isFunction(value) && value.operator === 'Quantity') {
     const [mag, unit] = value.ops;
     const magText = mag ? numText(mag.json) : null;
-    return magText === null ? null : `${magText}\\cdot ${unitLatex(unit.json, unit.latex)}`;
+    return magText === null ? null : `${magText}\\cdot ${unitLatex(unit.json, unit.latex, names)}`;
   }
   return numText(value.json);
 }

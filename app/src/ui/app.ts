@@ -4,6 +4,7 @@ import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cell
          type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook } from '../eval/evaluate.ts';
+import { evaluateUnitTable, defaultUnitTable, type UnitTable } from '../eval/unit-table.ts';
 import type { FileAccess } from '../platform/files.ts';
 import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
@@ -27,6 +28,7 @@ export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: 
 const DEFAULT_NAME = 'notebook.smnb';
 const RESTORED = 'Restored unsaved work from your last session.';
 const TOO_LARGE = 'This notebook is too large for crash protection. Save it to keep your changes.';
+const UNITS_CHANGED = "The app's default units have changed since this notebook was saved. Results may differ.";
 
 export class NotebookApp {
   private nb: Notebook;
@@ -38,6 +40,7 @@ export class NotebookApp {
   private pending: { view: CellView; keys: string[] } | null = null;
   private readonly views = new Map<string, View>();
   private current: string | null = null; // the last focused cell; survives a click on the toolbar
+  private table: { changes: Notebook['units']; table: UnitTable } | null = null; // evaluated once per change (D031)
   private readonly host: HTMLElement;
   private readonly chrome: Chrome;
   private readonly opts: AppOptions;
@@ -99,9 +102,13 @@ export class NotebookApp {
     }
     if (!file) return;
     try {
-      const { notebook, savedEngine, engineChanged } = parseNotebookFile(file.text, this.opts.nextId);
+      const { notebook, savedEngine, engineChanged, unitsChanged } = parseNotebookFile(file.text, this.opts.nextId);
       this.load(notebook, file.name, file.handle);
-      this.setStatus(engineChanged ? `This notebook was saved with a different math engine version (${savedEngine}). Results may differ.` : '');
+      const notices = [
+        ...(engineChanged ? [`This notebook was saved with a different math engine version (${savedEngine}). Results may differ.`] : []),
+        ...(unitsChanged ? [UNITS_CHANGED] : []),
+      ];
+      this.setStatus(notices.join(' '));
     } catch (e) {
       if (!(e instanceof FileFormatError)) throw e;
       this.setStatus(e.message, 'error'); // the open notebook is left as it was
@@ -307,8 +314,25 @@ export class NotebookApp {
     void view.focus('end');
   }
 
+  // The notebook's changes to the unit table (Units dialog, D031). No changes are kept as none.
+  get unitChanges(): Notebook['units'] { return this.nb.units; }
+
+  setUnits(changes: NonNullable<Notebook['units']>): void {
+    const none = !Object.keys(changes.edits).length && !changes.removed.length && !changes.cells.length;
+    const { units: _old, ...rest } = this.nb;
+    this.nb = none ? rest : { ...rest, units: changes };
+    this.changed();
+  }
+
+  // The notebook's unit table, re-evaluated only when its changes do.
+  private unitTable(): UnitTable {
+    if (!this.table || this.table.changes !== this.nb.units)
+      this.table = { changes: this.nb.units, table: this.nb.units ? evaluateUnitTable(this.nb.units) : defaultUnitTable() };
+    return this.table.table;
+  }
+
   private evaluate(): void {
-    for (const r of evaluateNotebook(this.nb.cells)) this.views.get(r.id)?.show(r);
+    for (const r of evaluateNotebook(this.nb.cells, this.unitTable())) this.views.get(r.id)?.show(r);
   }
 
   private onInput(id: string, source: string): void {

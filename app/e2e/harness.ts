@@ -25,7 +25,7 @@ export async function startApp(query = '', init?: string): Promise<{ page: Page;
     page.setDefaultTimeout(10_000);
     if (init) await page.addInitScript(init);
     await page.goto(`http://127.0.0.1:${port}/web/index.html${query ? `?${query}` : ''}`);
-    await page.waitForFunction(() => document.querySelectorAll('.cell math-field.edit').length > 0);
+    await page.waitForFunction(() => document.querySelectorAll('#cells .cell math-field.edit').length > 0);
     return { page, close };
   } catch (e) {
     await close(); // never leave a browser or server running when setup fails
@@ -33,11 +33,11 @@ export async function startApp(query = '', init?: string): Promise<{ page: Page;
   }
 }
 
-const cell = (page: Page, i: number) => page.locator('.cell').nth(i);
+const cell = (page: Page, i: number) => page.locator('#cells .cell').nth(i);
 
 // MathLive moves focus asynchronously, so helpers wait for focus to settle before returning.
 const waitForFocus = (page: Page, i: number) => page.waitForFunction(
-  (n) => [...document.querySelectorAll('.cell')].findIndex((c) => c.contains(document.activeElement)) === n, i);
+  (n) => [...document.querySelectorAll('#cells .cell')].findIndex((c) => c.contains(document.activeElement)) === n, i);
 
 // Click into cell i (its result view if showing, else its field; a section's title) and wait until it has focus.
 export async function focusCell(page: Page, i: number): Promise<void> {
@@ -86,12 +86,12 @@ export async function message(page: Page, i: number): Promise<string> {
 }
 
 export async function cellCount(page: Page): Promise<number> {
-  return page.locator('.cell').count();
+  return page.locator('#cells .cell').count();
 }
 
 // Index of the cell whose edit field has focus, or -1.
 export async function focusedCell(page: Page): Promise<number> {
-  return page.evaluate(() => [...document.querySelectorAll('.cell')].findIndex((c) => c.contains(document.activeElement)));
+  return page.evaluate(() => [...document.querySelectorAll('#cells .cell')].findIndex((c) => c.contains(document.activeElement)));
 }
 
 // Wait until the model's sources equal the expected list (MathLive applies keystrokes asynchronously).

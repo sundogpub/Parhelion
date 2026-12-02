@@ -11,16 +11,16 @@ const RHO = '\\rho\\coloneq1.2\\cdot\\frac{kilogram}{meter^3}';
 const DEMO = [RHO, 'g\\coloneq9.81\\cdot\\frac{meter}{second^2}', 'h\\coloneq100\\cdot meter', 'p\\coloneq\\rho\\cdot g\\cdot h'];
 
 test('the PROJECT.md example displays p, and follows an upstream edit', () => {
-  assert.equal(last(run(...DEMO, 'p=')).displayLatex, 'p=1177\\cdot pascal');
+  assert.equal(last(run(...DEMO, 'p=')).displayLatex, 'p=1177\\cdot \\mathrm{Pa}');
   const edited = [RHO.replace('1.2', '1000'), ...DEMO.slice(1), 'p='];
-  assert.equal(last(run(...edited)).displayLatex, 'p=9.81\\times10^{5}\\cdot pascal');
+  assert.equal(last(run(...edited)).displayLatex, 'p=9.81\\times10^{5}\\cdot \\mathrm{Pa}');
 });
 
 test('display in units, with leftovers and student-defined units', () => {
-  assert.equal(last(run(...DEMO, 'p=kilopascal')).displayLatex, 'p=1.177\\cdot kilopascal');
+  assert.equal(last(run(...DEMO, 'p=kilopascal')).displayLatex, 'p=1.177\\cdot \\mathrm{kilopascal}');
   const L = 'L\\coloneq3\\cdot meter';
-  assert.equal(last(run(L, 'L=second')).displayLatex, 'L=3\\cdot second\\cdot \\frac{meter}{second}');
-  assert.equal(last(run(L, 'L=centimeter')).displayLatex, 'L=300\\cdot centimeter');
+  assert.equal(last(run(L, 'L=second')).displayLatex, 'L=3\\cdot \\mathrm{second}\\cdot \\frac{\\mathrm{m}}{\\mathrm{s}}');
+  assert.equal(last(run(L, 'L=centimeter')).displayLatex, 'L=300\\cdot \\mathrm{centimeter}');
   assert.equal(last(run(L, 'cm\\coloneq0.01\\cdot meter', 'L=cm')).displayLatex, 'L=300\\cdot cm');
 });
 
@@ -47,7 +47,7 @@ test('comparisons show true or false (D022)', () => {
   assert.equal(last(run('x\\coloneq1', 'x\\mathrel{\\bm{=}}2')).displayLatex, 'x\\mathrel{\\bm{=}}2\\quad\\text{false}');
   const L = 'L\\coloneq3\\cdot meter';
   assert.equal(last(run(L, 'L\\mathrel{\\bm{=}}300\\cdot centimeter')).displayLatex,
-    'L\\mathrel{\\bm{=}}300\\cdot centimeter\\quad\\text{true}');
+    'L\\mathrel{\\bm{=}}300\\cdot \\mathrm{centimeter}\\quad\\text{true}');
   const undecided = last(run(L, 'L\\mathrel{\\bm{=}}3\\cdot second'));
   assert.equal(undecided.displayLatex, undefined);
   assert.deepEqual(codes(undecided), ['comparison-undecided']);
@@ -95,7 +95,7 @@ test('a later definition replaces an earlier one for the cells below it', () => 
 test('built-in units cannot be redefined and stay intact', () => {
   const r = run('meter\\coloneq3', '2\\cdot meter=');
   assert.equal(r[0].kind, 'invalid');
-  assert.equal(r[1].displayLatex, '2\\cdot meter=2\\cdot meter');
+  assert.equal(r[1].displayLatex, '2\\cdot \\mathrm{meter}=2\\cdot \\mathrm{m}');
 });
 
 test('results that are not numbers give a diagnostic, not a crash', () => {
@@ -166,10 +166,10 @@ test('implied multiplication inside an index subscript is an error (review #6)',
 test('Δx and Δt are names; other Greek letters before a name are still implied products (D025)', () => {
   const r = run('\\Delta x\\coloneq2\\cdot meter', '\\Delta t\\coloneq4\\cdot second', 'v\\coloneq\\frac{\\Delta x}{\\Delta t}', 'v=',
     '\\Delta\\coloneq1', '\\Delta=', '\\Delta x=');
-  assert.equal(r[3].displayLatex, 'v=0.5\\cdot \\frac{meter}{second}');
+  assert.equal(r[3].displayLatex, 'v=0.5\\cdot \\frac{\\mathrm{m}}{\\mathrm{s}}');
   assert.deepEqual(r[0].defines, ['\\Delta x']);
   assert.equal(r[5].displayLatex, '\\Delta=1');
-  assert.equal(r[6].displayLatex, '\\Delta x=2\\cdot meter');
+  assert.equal(r[6].displayLatex, '\\Delta x=2\\cdot \\mathrm{m}');
   assert.equal(last(run('\\Delta y=')).diagnostics[0].message, '\\Delta y is not defined');
   assert.equal(last(run('\\omega\\coloneq2', 't\\coloneq3', '\\omega t=')).error?.code, 'implied-multiplication');
 });

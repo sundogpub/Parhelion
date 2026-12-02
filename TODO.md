@@ -36,9 +36,9 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 
 - Owner's direction (2026-10-12): ship a comprehensive set of units eventually; the machinery matters now. Built-ins are immutable (D011), so a built-in `psi` would make a student's own `psi := …` an error; decide naming policy for abbreviations (full names vs. common abbreviations) when the set is built.
 
-## Units shown upright
+## Units shown upright, unit table, and modules
 
-Raised by the owner 2026-12-02.
+Raised by the owner 2026-12-02. (The unit table is decided and implemented by D031, and the redefinition warning by D032; see `CELL_LANGUAGE.md` §5. Modules are the next design; the notes below keep their recorded decisions.)
 
 - Render units upright (roman), not italic, as typeset physics does: `3·m`, not `3·𝑚`.
 - Direction (owner, 2026-12-02):
@@ -59,7 +59,7 @@ Raised by the owner 2026-12-02.
   - **Modules:** tables are importable and exchangeable, by analogy with Python's `import`. A course-specific module could hold a unit table and possibly function definitions, and be loaded into a notebook (perhaps under Settings). This subsumes the "named blocks of common definitions" idea under the section-break item below.
 - The immutable core (discussed 2026-12-02). The units are recognised by the Compute Engine, not MathLive; the engine's catalogue uses SI symbols (`m`, `kg`, `Pa`, `h`, `L`, …). Making the engine's whole catalogue the core *under those symbols* would forbid most single letters as variables (`m`, `s`, `g`, `h`, `N`, `L`, `A`, `K`, `V`, …), let an engine upgrade (pre-1.0) forbid names existing notebooks use, and fill the namespace with obscure units. Proposal: the core is everything the engine recognises **under full names only** (`meter`, `pascal`, `liter`, `hour`, …), which are almost never wanted as variables; the short symbols go in the editable default table, where section overrides apply. To check first: whether the engine exposes full names for its units (if not, keep our own mapping, as `app/src/eval/units.ts` does now).
 - Decided (owner, 2026-12-02):
-  - **Override rule (to start with):** a section may define a name from the unit table as a variable, unless that name has already been used as a unit earlier in the same section, in which case the definition is flagged as an error.
+  - **Override rule:** a section may define a name from the unit table as a variable; if that name has already been used earlier in the same section, the definition gives a warning (D032; first recorded here as an error, then changed to a warning by the owner).
   - **Modules** are JSON files (or similar) holding a unit table and possibly constants and function definitions. Updating a module should update the notebooks that use it without changing the notebooks themselves.
   - **How modules travel (owner, 2026-12-02): no server.** The app is a static page and a browser can only read files the user picks or URLs whose host allows it, so updates that reach students with no action at all would need a server; the owner does not want one for this. Chosen:
     - **Embedded copy (A):** every notebook that uses a module stores a copy of it, with the module's name and version. The notebook stays one file that works offline and can be sent to students as is.
