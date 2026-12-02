@@ -529,6 +529,22 @@ Consequences observed:
 
 **Implication:** D028 is implemented in `app/src/lang/names.ts` (`MARK`, `mark`) and `app/src/eval/units.ts`. The forbidden-word list (`ENGINE_RESERVED`), the Phase 1c engine-function check and the `e`/`i` declarations are removed. Greek and Δ names keep their own `__` marker.
 
+### F037 — Engine unit symbols for the unit-table core; the micro sign
+
+**Question:** Which SI unit symbols does the Compute Engine accept inside `Quantity`, do derived units combine into named units, does a customary conversion come out right, and can a micro sign be part of a unit symbol (D031)?
+
+**Test / experiment:** probe 55 (`phase0/probes/55-unit-core.mjs`), engine 0.148.0, run from `app/` (it imports the app's lexer).
+
+**Result:**
+- `Quantity` accepts any symbol, even `xyz`, so acceptance proves nothing; what matters is whether units combine.
+- These combine into named units: `N·m → J`, `J/s → W`, `V·A → W`, `kg·m/s² → N`, `V/A → ohm` (the engine's symbol for the ohm is `ohm`), `Wb/m² → T`, `C·V → J`, `F·V → C`, `H·A → Wb`, `lm/m² → lx`, `Gy·kg → J`, `ohm·A → V`. `Hz·s` and `Bq·s` give plain numbers.
+- `S` (siemens) does not combine (`S·V` stays `S·V`); defined as `A/V` it does (`2 A/V · 1 V → 2 A`).
+- `rad` does not combine with plain numbers (`2 rad + 1` stays unevaluated).
+- `4.4482216152605 N / 0.00064516 m²` gives `6894.757… Pa` (the psi).
+- The lexer reads `µ` (U+00B5) and `μ` (U+03BC) as single characters, not as part of a name, and `\mu m` as the Greek letter μ followed by the name `m`.
+
+**Implication:** The core binds SI base and derived units by their engine symbols, with `ohm` for the ohm and siemens as `A/V`. Radian and steradian are plain numbers (1), and the degree is π/180, so angles work in trigonometric functions. Micro symbols in the default table use ASCII `u` (`um`, `us`, `ug`, `uA`), as some engineering software does; `µ` is not part of a name.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
