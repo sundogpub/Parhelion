@@ -60,14 +60,18 @@ Raised by the owner 2026-12-02.
 - The immutable core (discussed 2026-12-02). The units are recognised by the Compute Engine, not MathLive; the engine's catalogue uses SI symbols (`m`, `kg`, `Pa`, `h`, `L`, …). Making the engine's whole catalogue the core *under those symbols* would forbid most single letters as variables (`m`, `s`, `g`, `h`, `N`, `L`, `A`, `K`, `V`, …), let an engine upgrade (pre-1.0) forbid names existing notebooks use, and fill the namespace with obscure units. Proposal: the core is everything the engine recognises **under full names only** (`meter`, `pascal`, `liter`, `hour`, …), which are almost never wanted as variables; the short symbols go in the editable default table, where section overrides apply. To check first: whether the engine exposes full names for its units (if not, keep our own mapping, as `app/src/eval/units.ts` does now).
 - Decided (owner, 2026-12-02):
   - **Override rule (to start with):** a section may define a name from the unit table as a variable, unless that name has already been used as a unit earlier in the same section, in which case the definition is flagged as an error.
-  - **Modules are referenced, not copied:** a module is a JSON file (or similar) that a notebook refers to. Updating the module updates every notebook that uses it, without changing the notebooks themselves.
+  - **Modules** are JSON files (or similar) holding a unit table and possibly constants and function definitions. Updating a module should update the notebooks that use it without changing the notebooks themselves.
+  - **How modules travel (owner, 2026-12-02): no server.** The app is a static page and a browser can only read files the user picks or URLs whose host allows it, so updates that reach students with no action at all would need a server; the owner does not want one for this. Chosen:
+    - **Embedded copy (A):** every notebook that uses a module stores a copy of it, with the module's name and version. The notebook stays one file that works offline and can be sent to students as is.
+    - **A module library in the app (B):** a user installs a module file once (like `pip install`); the app keeps it in browser storage. A notebook uses the installed version of its module when there is one, else its embedded copy. Installing a new version updates every notebook on that browser the next time each is opened, and the notebook's embedded copy is then refreshed.
+    - **Changes are visible:** when the version a notebook last used differs from the one now in effect, the notebook says so (for example "This notebook used physics101 v1; v2 is installed. Results use v2."), like the notice for a different math engine version (D017).
+    - **Optional URL source (C), for instructors who can host a file** where browsers may read it (for example GitHub Pages; many course sites and Google Drive block this). A Settings menu entry such as "Add URL for predefined constants and functions". A module from a URL updates when the file there changes; the embedded copy keeps the notebook working offline or when the URL fails.
 - Questions still open:
   - The proposal for the core.
-  - How a notebook refers to a module, given that a browser page cannot reopen a local file by path. A URL (for example a course website) works for everyone. A local file needs a stored file handle (Chromium only, with a permission prompt on each visit), which does not travel with a notebook sent to students.
-  - What happens when a module cannot be loaded (offline, moved, renamed). Every unit or function from it would become "not defined". One option is to keep the last loaded copy as a fallback and say that it is being used.
-  - Whether to tell the reader when a module has changed since the notebook was last saved, so that changed results are not a surprise (like the notice for a different math engine version, D017).
-  - How this sits with self-contained notebooks (owner's aim for images, D030): a notebook that uses a module is no longer a single complete file.
-  - Versioning: whether a notebook can ask for a particular version of a module.
+  - The module file format: name, version, unit table, constants, functions (as cell sources, so they are checked like a chain of cells), and comments.
+  - How a user manages the library (list, install, remove) and picks modules for a notebook, all under Settings.
+  - Whether a notebook may use more than one module, and what happens when two modules define the same name.
+  - What a notebook does when its module is neither installed nor reachable by URL (presumably its embedded copy, with a notice).
 
 ## Notebook files (save/load)
 
