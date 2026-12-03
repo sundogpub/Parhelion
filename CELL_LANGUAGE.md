@@ -60,7 +60,7 @@ Named subscripts work on Greek letters too: `\rho.air`. An index subscript may o
 ### Reserved and built-in names
 
 - **Built-in units** (section 5) cannot be redefined: `meter := 3` is an error (D011).
-- **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`, `det`) are functions, not names (D005). Typed as letters (`exp(3)`) or as a command (`\exp(3)`), a function is shown upright in the result view. `min` and `max` take quantities of one dimension: `max(2*m, 30*cm)` is 2 m.
+- **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`, `det`) are functions, not names (D005). Typed as letters (`exp(3)`) or as a command (`\exp(3)`), a function is shown upright in the result view. `log` is the base-10 logarithm and is shown as log₁₀, so that it is not taken for `ln`. `min` and `max` take quantities of one dimension: `max(2*m, 30*cm)` is 2 m.
 - **Engine words are ordinary names.** Inside the engine every student name carries a marker (D028), so words the engine uses itself, such as `lb`, `deg`, `mod`, `Pi`, `Power`, `N` and `D`, can be defined as variables or functions like any other name. (Before D028, the engine words listed in F024 could not be defined.)
 
 ## 4. Numbers, operators and functions
