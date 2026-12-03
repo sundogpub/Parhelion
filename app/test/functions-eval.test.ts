@@ -119,3 +119,11 @@ test('a subscript cannot call a user-defined function (review #4)', () => {
   assert.equal(r[2].error?.message, 'subscript "f\\left(1\\right)" calls a function, which is not supported');
   assert.equal(last(run('x_0\\coloneq7', 'x_{\\sin\\left(0\\right)}=')).displayLatex, 'x_{\\sin\\left(0\\right)}=7');
 });
+
+test('a function that does not use a parameter gets a warning, and is still defined', () => {
+  const r = run('g\\coloneq9.81', 'weight\\left(m\\right)\\coloneq mg', 'f\\left(x,y\\right)\\coloneq2', 'h\\left(x\\right)\\coloneq x\\cdot g', 'f\\left(1,2\\right)=');
+  assert.deepEqual(r[1].diagnostics.map((d) => d.message), ['weight does not use its parameter m']);
+  assert.deepEqual(r[2].diagnostics.map((d) => d.message), ['f does not use its parameter x', 'f does not use its parameter y']);
+  assert.deepEqual(r[3].diagnostics, []);
+  assert.equal(r[4].displayLatex, 'f\\left(1,2\\right)=2');
+});
