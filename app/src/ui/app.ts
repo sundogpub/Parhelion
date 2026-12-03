@@ -125,18 +125,24 @@ export class NotebookApp {
     }
     if (!file) return;
     try {
-      if (isModuleText(file.text)) { this.openModule(file.text); return; }
-      const { notebook, savedEngine, engineChanged, unitsChanged } = parseNotebookFile(file.text, this.opts.nextId);
-      this.load(notebook, file.name, file.handle);
-      this.openNotices = [
-        ...(engineChanged ? [`This notebook was saved with a different math engine version (${savedEngine}). Results may differ.`] : []),
-        ...(unitsChanged ? [UNITS_CHANGED] : []),
-      ];
-      this.showNotices();
+      this.openText(file.text, file.name, file.handle);
     } catch (e) {
       if (!(e instanceof FileFormatError)) throw e;
       this.setStatus(e.message, 'error'); // the open notebook is left as it was
     }
+  }
+
+  // Show a file's text as opened (Open, or a link). Throws FileFormatError, and leaves the notebook alone, if
+  // the text is not a notebook or module.
+  private openText(text: string, name: string, handle: unknown | null): void {
+    if (isModuleText(text)) { this.openModule(text); return; }
+    const { notebook, savedEngine, engineChanged, unitsChanged } = parseNotebookFile(text, this.opts.nextId);
+    this.load(notebook, name, handle);
+    this.openNotices = [
+      ...(engineChanged ? [`This notebook was saved with a different math engine version (${savedEngine}). Results may differ.`] : []),
+      ...(unitsChanged ? [UNITS_CHANGED] : []),
+    ];
+    this.showNotices();
   }
 
   // A module opened with Open is shown as a notebook, to edit and save as a module again; the modules it
