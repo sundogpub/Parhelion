@@ -1,9 +1,10 @@
 // Tokens of a cell's MathLive LaTeX. Our own lexing (D005): a letter-initial run of letters and
 // digits is one name, never a product (D004); definition and comparison operators are single tokens.
 import { CellError } from './errors.ts';
+import { GREEK } from './names.ts';
 
 export type Token =
-  | { t: 'name'; text: string }              // letter-initial run of [A-Za-z0-9]: "x", "x2", "meter"
+  | { t: 'name'; text: string }              // letter-initial run of [A-Za-z0-9]: "x", "x2", "meter"; after '.' a label: "0"
   | { t: 'number'; text: string }            // digits with at most one '.': "3", "1.5"
   | { t: 'cmd'; name: string }               // "\cdot" -> "cdot", "\," -> ","
   | { t: 'group'; tokens: Token[] }          // {...}
@@ -16,6 +17,7 @@ const COMPARE = /^(?:\\mathrel\{\s*\\(?:bm|mathbf|boldsymbol)\{\s*=\s*\}\s*\}|\\
 const COLONEQ = /^\\coloneq(?![A-Za-z])\s*=?/;
 const COLON = /^:\s*=?/;
 const NAME = /^[A-Za-z][A-Za-z0-9]*/;
+const LABEL = /^[A-Za-z0-9]+/;
 const NUMBER = /^(?:\d+(?:\.\d*)?|\.\d+)/;
 const CMD = /^\\([A-Za-z]+|[^A-Za-z])/;
 
@@ -52,6 +54,13 @@ function lexSeq(s: string, start: number, inGroup: boolean): [Token[], number] {
       if (m[1] === 'begin') { const [env, next] = readEnv(s, i); out.push(env); i = next; continue; }
       out.push({ t: 'cmd', name: m[1] });
       i += m[0].length;
+      continue;
+    }
+    // A label after a name or Greek letter is any run of letters and digits: \rho.0, X.12, v.max (D009).
+    const prev = out[out.length - 1];
+    if (c === '.' && (prev?.t === 'name' || (prev?.t === 'cmd' && GREEK.has(prev.name))) && (m = LABEL.exec(s.slice(i + 1)))) {
+      out.push({ t: 'char', ch: '.' }, { t: 'name', text: m[0] });
+      i += 1 + m[0].length;
       continue;
     }
     if ((m = NAME.exec(rest))) { out.push({ t: 'name', text: m[0] }); i += m[0].length; continue; }

@@ -4,7 +4,7 @@
 // \mathrm, \text and similar, nothing in a subscript, and no command name is touched.
 import { mark, GREEK } from './names.ts';
 
-const LABEL = /^\.([A-Za-z][A-Za-z0-9]*)/; // .abs after a name: a named subscript
+const LABEL = /^\.([A-Za-z0-9]+)/; // .abs or .0 after a name: a named subscript
 
 const VERBATIM_ARG = new Set(['operatorname', 'mathrm', 'text', 'textrm', 'mathit', 'mathbf', 'mathsf', 'mathtt', 'bm', 'boldsymbol']);
 

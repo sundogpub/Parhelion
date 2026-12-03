@@ -34,7 +34,7 @@ test('a call needs a function with the right number of arguments (D024)', () => 
   assertError('a\\left(b\\right)', 'not-a-function', 'a is not a function. For a product, use a*(…)');
   assertError('a(b)', 'not-a-function', 'a is not a function. For a product, use a*(…)');
   assertError('meter\\left(2\\right)=', 'not-a-function', 'meter is not a function. For a product, use meter*(…)');
-  assertError('\\rho\\left(2\\right)=', 'not-a-function', '\\rho is not a function. For a product, use \\rho*(…)');
+  assertError('\\rho\\left(2\\right)=', 'not-a-function', 'ρ is not a function. For a product, use ρ*(…)');
   assertError('f\\left(1,2\\right)=', 'function-arity', 'f requires 1 argument');
   assertError('f\\left(\\right)=', 'function-arity', 'f requires 1 argument');
   assertError('KE\\left(2\\right)=', 'function-arity', 'KE requires 2 arguments');
