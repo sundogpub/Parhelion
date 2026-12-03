@@ -1,0 +1,34 @@
+{
+  "format": "semantic-math-module",
+  "formatVersion": 1,
+  "app": "0.1.0",
+  "engine": "0.148.0",
+  "name": "physics101",
+  "id": "ffffffffffffffffffffffffffffffff",
+  "version": 2,
+  "date": "2026-12-02",
+  "requires": [],
+  "units": {
+    "version": 1,
+    "edits": {},
+    "removed": [],
+    "cells": []
+  },
+  "cells": [
+    {
+      "id": "c1",
+      "type": "math",
+      "source": "g\\coloneq9.81\\cdot\\frac{m}{s^2}"
+    },
+    {
+      "id": "c2",
+      "type": "math",
+      "source": "weight\\left(m\\right)\\coloneq m\\cdot g"
+    },
+    {
+      "id": "c3",
+      "type": "markdown",
+      "source": "Gravity near the ground."
+    }
+  ]
+}

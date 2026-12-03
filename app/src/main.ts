@@ -7,6 +7,7 @@ import type { Cell } from './notebook/model.ts';
 import { NOTEBOOK_KEYBOARD_LAYOUTS } from './ui/menu.ts';
 import { createFileAccess } from './platform/files.ts';
 import { localAutosave } from './platform/autosave.ts';
+import { ModuleLibrary } from './platform/module-library.ts';
 
 MathfieldElement.fontsDirectory = '/node_modules/mathlive/fonts';
 MathfieldElement.soundsDirectory = null;
@@ -17,9 +18,11 @@ const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLEle
 // ?files=download forces the download fallback (used by the end-to-end tests).
 const files = createFileAccess(new URLSearchParams(location.search).get('files') === 'download');
 const cellTypeMenu = byId('cell-type') as HTMLSelectElement;
+const browserStorage = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
+const library = new ModuleLibrary(browserStorage(), nextId);
 const app = new NotebookApp(byId('cells'),
   { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement },
-  { nextId, files, autosave: localAutosave() });
+  { nextId, files, autosave: localAutosave(), library });
 
 byId('new').addEventListener('click', () => app.newNotebook());
 byId('open').addEventListener('click', () => void app.open());

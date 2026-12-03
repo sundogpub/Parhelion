@@ -3,8 +3,13 @@
 import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cellType, attachmentName, addAttachment, type Cell, type CellType, type IdFactory,
          type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
-import { evaluateNotebook } from '../eval/evaluate.ts';
-import { evaluateUnitTable, defaultUnitTable, type UnitTable } from '../eval/unit-table.ts';
+import { evaluateNotebook, defaultEnvironment, tableEnvironment, type Environment } from '../eval/evaluate.ts';
+import { evaluateUnitTable, NO_CHANGES } from '../eval/unit-table.ts';
+import { evaluateEnvironment } from '../eval/modules.ts';
+import { parseModuleFile } from '../notebook/module-file.ts';
+import { resolveModules } from '../notebook/resolve-modules.ts';
+import type { ModuleLibrary } from '../platform/module-library.ts';
+import type { ModuleFile, ModuleRef } from '../notebook/model.ts';
 import type { FileAccess } from '../platform/files.ts';
 import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
@@ -21,7 +26,7 @@ function viewFor(cell: Cell, handlers: CellHandlers): View {
   return new CellView(cell, handlers);
 }
 
-export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
+export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore; library: ModuleLibrary }
 // The toolbar elements the app writes to; cellType is the Cell menu, insertImage the "Insert image…" button (D030).
 export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement }
 
@@ -40,7 +45,14 @@ export class NotebookApp {
   private pending: { view: CellView; keys: string[] } | null = null;
   private readonly views = new Map<string, View>();
   private current: string | null = null; // the last focused cell; survives a click on the toolbar
-  private table: { changes: Notebook['units']; table: UnitTable } | null = null; // evaluated once per change (D031)
+  // The unit table and modules, evaluated once per change of either (D031, D033).
+  private env: { units: Notebook['units']; modules: Notebook['modules']; env: Environment } | null = null;
+  // Modules as the notebook was opened, URL copies fetched since, and the list as last resolved (D033).
+  private modulesOpened: readonly ModuleRef[] = [];
+  private fetched = new Map<string, ModuleFile | 'failed'>();
+  private modulesResolved: Notebook['modules'];
+  private openNotices: string[] = [];   // shown in the status line with the module notices
+  private moduleNotices: string[] = [];
   private readonly host: HTMLElement;
   private readonly chrome: Chrome;
   private readonly opts: AppOptions;
@@ -81,6 +93,8 @@ export class NotebookApp {
     this.handle = handle;
     this.savedText = serializeNotebook(nb);
     this.opts.autosave.clear();
+    this.openNotices = [];
+    this.startModules();
     this.render();
   }
 
@@ -104,11 +118,11 @@ export class NotebookApp {
     try {
       const { notebook, savedEngine, engineChanged, unitsChanged } = parseNotebookFile(file.text, this.opts.nextId);
       this.load(notebook, file.name, file.handle);
-      const notices = [
+      this.openNotices = [
         ...(engineChanged ? [`This notebook was saved with a different math engine version (${savedEngine}). Results may differ.`] : []),
         ...(unitsChanged ? [UNITS_CHANGED] : []),
       ];
-      this.setStatus(notices.join(' '));
+      this.showNotices();
     } catch (e) {
       if (!(e instanceof FileFormatError)) throw e;
       this.setStatus(e.message, 'error'); // the open notebook is left as it was
@@ -154,7 +168,8 @@ export class NotebookApp {
     this.handle = null;
     // Work saved by a download (which the app cannot confirm) is shown as saved; anything else as unsaved.
     this.savedText = saved.saved ? serializeNotebook(this.nb) : '';
-    if (!saved.saved) this.setStatus(RESTORED);
+    this.openNotices = saved.saved ? [] : [RESTORED];
+    this.startModules();
     this.render();
     void this.views.get(this.nb.cells[0].id)?.focus('end');
   }
@@ -171,6 +186,47 @@ export class NotebookApp {
     else this.opts.autosave.clear();
     if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
     else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');
+  }
+
+  private showNotices(): void {
+    this.setStatus([...this.openNotices, ...this.moduleNotices].join(' '));
+  }
+
+  // A notebook was opened or restored: use the newest copy of each module at hand now, then fetch the
+  // modules that have a URL in the background and resolve again when they arrive (D033).
+  private startModules(): void {
+    const opened = this.nb.modules ?? [];
+    this.modulesOpened = opened;
+    this.fetched = new Map();
+    this.moduleNotices = [];
+    this.applyModules();
+    for (const url of new Set(opened.flatMap((r) => (r.url === undefined ? [] : [r.url])))) void this.fetchModule(url, opened);
+  }
+
+  // Resolve the modules as opened against the library and the fetched copies. A newer copy replaces the
+  // embedded one, which leaves the notebook unsaved.
+  private applyModules(): boolean {
+    const { refs, notices, changed } = resolveModules(this.modulesOpened, (n) => this.opts.library.get(n), this.fetched);
+    this.moduleNotices = notices;
+    if (changed) this.nb = { ...this.nb, modules: refs };
+    this.modulesResolved = this.nb.modules;
+    this.showNotices();
+    return changed;
+  }
+
+  private async fetchModule(url: string, opened: readonly ModuleRef[]): Promise<void> {
+    let result: ModuleFile | 'failed';
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(String(response.status));
+      result = parseModuleFile(await response.text(), this.opts.nextId);
+    } catch {
+      result = 'failed';
+    }
+    // Another notebook was opened, or the module list was changed by hand, meanwhile.
+    if (this.modulesOpened !== opened || this.nb.modules !== this.modulesResolved) return;
+    this.fetched.set(url, result);
+    if (this.applyModules()) this.changed();
   }
 
   private setStatus(text: string, kind: 'note' | 'error' = 'note'): void {
@@ -324,15 +380,19 @@ export class NotebookApp {
     this.changed();
   }
 
-  // The notebook's unit table, re-evaluated only when its changes do.
-  private unitTable(): UnitTable {
-    if (!this.table || this.table.changes !== this.nb.units)
-      this.table = { changes: this.nb.units, table: this.nb.units ? evaluateUnitTable(this.nb.units) : defaultUnitTable() };
-    return this.table.table;
+  // The notebook's unit table and modules, re-evaluated only when either changes.
+  environment(): Environment {
+    const { units, modules } = this.nb;
+    if (!this.env || this.env.units !== units || this.env.modules !== modules) {
+      const env = modules?.length ? evaluateEnvironment(modules.map((r) => r.embedded), units ?? NO_CHANGES)
+        : units ? tableEnvironment(evaluateUnitTable(units)) : defaultEnvironment();
+      this.env = { units, modules, env };
+    }
+    return this.env.env;
   }
 
   private evaluate(): void {
-    for (const r of evaluateNotebook(this.nb.cells, this.unitTable())) this.views.get(r.id)?.show(r);
+    for (const r of evaluateNotebook(this.nb.cells, this.environment())) this.views.get(r.id)?.show(r);
   }
 
   private onInput(id: string, source: string): void {
