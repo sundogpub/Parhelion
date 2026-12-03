@@ -3,18 +3,13 @@
 // the definitions of the modules above it, never with the notebook's own unit changes. Every module
 // definition is bound under a private name as well as its public name, and module function bodies refer
 // only to private names, so a section's override of g, s or kg never changes a module function.
-import type { Cell, UnitChanges } from '../notebook/model.ts';
+import type { ModuleFile, UnitChanges } from '../notebook/model.ts';
 import { displayName } from '../lang/names.ts';
 import { evaluateNotebook, type CellResult, type Def, type Environment } from './evaluate.ts';
 import { evaluateUnitTable, NO_CHANGES, type UnitLayer, type UnitTable } from './unit-table.ts';
 
 export { defaultEnvironment, type Environment } from './evaluate.ts';
-
-// id: random and hidden; it is the module's identity (two authors' modules may share a name).
-// cells: definitions, function definitions and comments only.
-export interface ModuleFile {
-  name: string; id: string; version: number; date: string; requires: string[]; units: UnitChanges; cells: Cell[];
-}
+export type { ModuleFile };
 
 // notes: clashes and missing requirements; results: the module's cells as evaluated here.
 export interface ModuleReport { name: string; notes: string[]; results: CellResult[] }
