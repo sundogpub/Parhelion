@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComputeEngine } from '@cortex-js/compute-engine';
 import { lex } from '../src/lang/lexer.ts';
-import { resolveNames, internalName, displayName, type IndexEvaluator } from '../src/lang/names.ts';
+import { resolveNames, internalName, displayName, sourceName, elementOf, elementSymbol, type IndexEvaluator } from '../src/lang/names.ts';
+import { CellError } from '../src/lang/errors.ts';
 
 const ce = new ComputeEngine();
 const noIndex: IndexEvaluator = () => { throw new Error('evalIndex must not be called'); };
@@ -32,14 +33,45 @@ test('named subscripts', () => {
   assert.equal(parsed('v.max'), 'u_v_max');
 });
 
-test('index subscripts are evaluated; literal integers are not', () => {
+test('"_" is an index: evaluated, encoded after the base name; literal integers are not evaluated (D038)', () => {
   const seen: string[] = [];
   const three = (s: string): number => { seen.push(s); return 3; };
-  assert.equal(target('x_{j+1}', three), 'u_x_3');
+  assert.equal(target('x_{j+1}', three), 'u_x__i3');
   assert.equal(seen.length, 1);
-  assert.equal(target('x_2'), 'u_x_2');
-  assert.equal(target('x_{12}'), 'u_x_12');
-  assert.equal(parsed('x_j', three), 'u_x_3');
+  assert.equal(target('x_2'), 'u_x__i2');
+  assert.equal(target('x_{12}'), 'u_x__i12');
+  assert.equal(parsed('x_j', three), 'u_x__i3');
+  assert.equal(target('\\rho_0'), 'rho____i0');
+  assert.equal(target('M_{1,2}'), 'u_M__i1_2');
+  assert.equal(target('M_{i,2}', three), 'u_M__i3_2');
+  assert.equal(target('x.abs_2'), 'u_x_abs__i2'); // a label, then an index
+});
+
+test('a negative index is an error', () => {
+  assert.throws(() => target('x_{-1}', () => -1), (e: unknown) => e instanceof CellError && e.code === 'index-negative');
+});
+
+test('elementOf reads only well-formed element symbols; labels that look like indices are not elements', () => {
+  assert.deepEqual(elementOf('u_x__i2'), { base: 'u_x', index: [2] });
+  assert.deepEqual(elementOf('u_M__i1_2'), { base: 'u_M', index: [1, 2] });
+  assert.deepEqual(elementOf('rho____i0'), { base: 'rho__', index: [0] });
+  assert.deepEqual(elementOf('rho___air__i3'), { base: 'rho___air', index: [3] });
+  assert.deepEqual(elementOf('Delta__x__i2'), { base: 'Delta__x', index: [2] });
+  assert.deepEqual(elementOf('u_x_abs__i2'), { base: 'u_x_abs', index: [2] });
+  for (const label of ['u_x_i2', 'rho___i2', 'Delta__i2', 'u_x', 'rho__', 'Pi']) assert.equal(elementOf(label), null, label);
+  assert.equal(elementSymbol('u_M', [1, 2]), 'u_M__i1_2');
+  assert.equal(elementSymbol('rho__', [0]), 'rho____i0');
+});
+
+test('a superscript T is the transpose, not tesla (D038)', () => {
+  assert.deepEqual(ce.parse(resolveNames(lex('x^T'), noIndex), { form: 'raw' }).json, ['Transpose', 'u_x']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^{T}'), noIndex), { form: 'raw' }).json, ['Transpose', 'u_x']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^{\\top}'), noIndex), { form: 'raw' }).json, ['Transpose', 'u_x']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^{T}\\cdot y'), noIndex), { form: 'raw' }).json, ['Multiply', ['Transpose', 'u_x'], 'u_y']);
+});
+
+test('det is a function word', () => {
+  assert.deepEqual(ce.parse(resolveNames(lex('det\\left(M\\right)'), noIndex), { form: 'raw' }).json, ['Determinant', 'u_M']);
 });
 
 test('upright \\mathrm and \\operatorname names read as plain names', () => {
@@ -57,8 +89,13 @@ test('displayName gives the student spelling of an internal name', () => {
   assert.equal(displayName('u_x_abs'), 'x.abs');
   assert.equal(displayName('u_u_x'), 'u.x'); // a student name u with the label x
   assert.equal(displayName('rho___air'), 'ρ.air');
-  assert.equal(displayName('rho___2'), 'ρ_2');
-  assert.equal(displayName('u_x_2'), 'x_2');
+  assert.equal(displayName('rho___2'), 'ρ.2'); // a label, even of digits (D038)
+  assert.equal(displayName('u_x_2'), 'x.2');
+  assert.equal(displayName('u_x__i2'), 'x_2');
+  assert.equal(displayName('u_M__i1_2'), 'M_{1,2}');
+  assert.equal(displayName('rho____i0'), 'ρ_0');
+  assert.equal(displayName('u_x_abs__i2'), 'x.abs_2');
+  assert.equal(sourceName('rho____i0'), '\\rho_0');
   assert.equal(displayName('u_meter'), 'meter');
   assert.equal(displayName('Pi'), 'π'); // unmarked engine names keep their readable spelling
 });
@@ -66,21 +103,21 @@ test('displayName gives the student spelling of an internal name', () => {
 test('Δ and δ directly followed by a name form one name (D025)', () => {
   assert.equal(target('\\Delta x'), 'Delta__x');
   assert.equal(target('\\delta q'), 'delta__q');
-  assert.equal(target('\\Delta x_1'), 'Delta__x_1');
+  assert.equal(target('\\Delta x_1'), 'Delta__x__i1');
   assert.equal(target('\\Delta.x'), 'Delta___x'); // Δ with the label "x" is a different name
   assert.equal(target('\\Delta'), 'Delta__');
   assert.equal(parsed('\\Delta t'), 'Delta__t');
   assert.equal(displayName('Delta__x'), 'Δx');
   assert.equal(displayName('delta__q'), 'δq');
-  assert.equal(displayName('Delta__x_1'), 'Δx_1');
+  assert.equal(displayName('Delta__x__i1'), 'Δx_1');
+  assert.equal(displayName('Delta__x_1'), 'Δx.1');
   assert.equal(displayName('Delta__x_max'), 'Δx.max');
 });
 
-test('a label is any run of letters and digits after "."; an all-digit label is the numbered subscript', () => {
+test('a label is any run of letters and digits after "."; it is never an index (D035, D038)', () => {
   assert.equal(target('\\rho.0'), 'rho___0');
-  assert.equal(target('\\rho.0'), target('\\rho_0'));
+  assert.notEqual(target('\\rho.0'), target('\\rho_0'));
   assert.equal(target('X.12'), 'u_X_12');
-  assert.equal(target('X.12'), target('X_{12}'));
   assert.equal(target('T.2b'), 'u_T_2b');
   assert.equal(displayName('u_T_2b'), 'T.2b');
   assert.equal(target('\\Delta t.0'), 'Delta__t_0');

@@ -5,7 +5,8 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'subscript-not-integer' | 'unparseable' | 'unsupported' | 'invalid-definition-target'
   | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters'
   | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
-  | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice';
+  | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice'
+  | 'index-negative';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -29,6 +30,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'variable-used-by-function': (d) => d as string, // D027; the finished sentence
   'subscript-parameter': (d) => `subscript "${d}" uses a parameter of the function, which is not allowed`,
   'subscript-call': (d) => `subscript "${d}" calls a function, which is not supported`,
+  'index-negative': (d) => `subscript "${d}" is negative`,
 };
 
 export class CellError extends Error {

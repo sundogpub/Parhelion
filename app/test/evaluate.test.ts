@@ -175,12 +175,12 @@ test('Δx and Δt are names; other Greek letters before a name are still implied
 });
 
 test('labels with digits: the screenshot case defines ρ(Z) from ρ.0 without a recursion error', () => {
-  const r = run('\\rho.0\\coloneq2', '\\rho\\left(Z\\right)\\coloneq\\rho.0\\cdot Z', '\\rho\\left(3\\right)=', '\\rho_0=', 'X.12\\coloneq5', 'X_{12}=');
+  const r = run('\\rho.0\\coloneq2', '\\rho\\left(Z\\right)\\coloneq\\rho.0\\cdot Z', '\\rho\\left(3\\right)=', '\\rho.0=', 'X.12\\coloneq5', 'X.12=');
   assert.deepEqual(r.flatMap((c) => [...c.diagnostics.map((d) => d.message), ...(c.error ? [c.error.message] : [])]), []);
   assert.equal(r[2].displayLatex, '\\rho\\left(3\\right)=6');
-  assert.equal(r[3].displayLatex, '\\rho_0=2');
+  assert.equal(r[3].displayLatex, '\\rho_{\\mathrm{0}}=2');
   assert.equal(r[0].displayLatex, '\\rho_{\\mathrm{0}}\\coloneq2');
-  assert.equal(r[5].displayLatex, 'X_{12}=5');
+  assert.equal(r[5].displayLatex, 'X_{\\mathrm{12}}=5');
 });
 
 test('messages spell Greek names with Greek letters', () => {
