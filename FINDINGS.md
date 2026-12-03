@@ -603,7 +603,7 @@ Consequences observed:
 
 **Result:** Without macros, all four commands pass through `convertLatexToMarkup`, and in the app a `<span>` covers the whole viewport from a math cell's edit field and result view; the id, class and data appear on elements. (The probe's plot case drew no plot: the evaluator rejects `\htmlStyle` in an expression, so typed math cannot reach a plot label or legend today; the covering span there came from the cell's edit field.) With the macros set on each math-field (and passed to `convertLatexToMarkup`), nothing covers the viewport and nothing carries the probe's markers; the cell's source still contains the command, and its content (`x`) is still drawn.
 
-**Implication:** A shared notebook, and since D041 a one-click link, could cover or imitate Parhelion's page. The app sets the four macros on every math-field and passes them wherever it draws LaTeX itself (plot labels and legends, as a precaution; Markdown math, which also keeps showing such math as source). `\style`, in the Markdown guard's list, is not a MathLive command.
+**Implication:** A shared notebook, and since D041 a one-click link, could cover or imitate Parhelion's page. The app sets the four macros on every math-field and passes them wherever it draws LaTeX itself (plot labels and legends, as a precaution; Markdown math, which also keeps showing such math as source; the Units dialog, which draws a notebook's own unit definitions). `\style`, in the Markdown guard's list, is not a MathLive command.
 
 ## Phase 0 exit assessment
 

@@ -2,7 +2,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { serializeNotebook } from '../src/notebook/file-format.ts';
 import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright-core';
 import { startApp, skipWithoutChrome, TIMEOUT, shown, sources, typeInto, waitForSources } from './harness.ts';
@@ -200,4 +203,62 @@ test('LaTeX in a linked notebook cannot restyle the page (F042)', opts, async ()
   assert.deepEqual(found, []);
   assert.match((await sources(tab))[0], /^\\htmlStyle/); // the source itself is kept
   await tab.close();
+});
+
+const coveredOrMarked = (tab: Page): Promise<string[]> => tab.evaluate(() => {
+  const hits: string[] = [];
+  const walk = (root: Document | ShadowRoot) => {
+    for (const el of root.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect();
+      if (getComputedStyle(el).position === 'fixed' && r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) hits.push(`covers:${el.tagName}`);
+      if (el.id === 'probe-id' || el.classList.contains('probe-class') || el.hasAttribute('data-probe')) hits.push(`marked:${el.tagName}`);
+      if (el.shadowRoot) walk(el.shadowRoot);
+    }
+  };
+  walk(document);
+  return hits;
+});
+
+test("a notebook's unit table cannot restyle the page in Settings › Units (F042)", opts, async () => {
+  const tab = await openTab('open=../e2e/fixtures/styled-units.smnb');
+  await waitForSources(tab, ['x']);
+  await tab.locator('#settings').click();
+  await tab.locator('#open-units').click();
+  await tab.waitForSelector('dialog#units[open] .entry');
+  await tab.waitForTimeout(300);
+  // The dialog itself is a full-window modal backdrop, not content: only count what is inside the entries.
+  const hits = (await coveredOrMarked(tab)).filter((h) => h !== 'covers:DIALOG');
+  assert.deepEqual(hits, []);
+  await tab.close();
+});
+
+test('a file opened while the link is still arriving is kept; the link is not applied over it', opts, async () => {
+  const own = join(mkdtempSync(join(tmpdir(), 'smnb-link-')), 'mine.smnb');
+  writeFileSync(own, serializeNotebook({ cells: [{ id: 'q', source: 'q\\coloneq5' }] }));
+  const tab = await openTab(`files=download&${external('/slow.smnb')}`);
+  assert.equal(await tab.locator('#status').textContent(), 'Opening slow.smnb…');
+  const chooser = tab.waitForEvent('filechooser');
+  await tab.locator('#open').click();
+  await (await chooser).setFiles(own);
+  await waitForSources(tab, ['q\\coloneq5']);
+  releaseSlow();
+  await tab.waitForTimeout(1500);
+  assert.deepEqual(await sources(tab), ['q\\coloneq5']);
+  assert.equal(await tab.locator('#cells').evaluate((el) => (el as HTMLElement).inert), false);
+  await tab.close();
+});
+
+test('a different link in the same tab opens; the work that tab had is kept for the next plain start', opts, async () => {
+  const tab = await openTab('');
+  await tab.evaluate(() => localStorage.clear());
+  await tab.reload();
+  await tab.waitForFunction(() => document.querySelectorAll('#cells .cell math-field.edit').length > 0);
+  await typeInto(tab, 0, 'k:7');
+  await waitForSources(tab, ['k\\coloneq7']);
+  await tab.goto(`${base}?open=../e2e/fixtures/linked.smnb`);
+  await waitForSources(tab, LINKED_SOURCES);
+  await tab.close();
+  const plain = await openTab('');
+  await waitForSources(plain, ['k\\coloneq7']);
+  await plain.close();
 });

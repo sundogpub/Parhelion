@@ -54,6 +54,7 @@ export class NotebookApp {
   private handle: unknown | null = null;
   // The other site this notebook was opened from by a link, until it is saved or replaced (D041).
   private from: string | null = null;
+  private loads = 0; // counts New, Open, link and restore, so a link that arrives late never replaces what came meanwhile
   private savedText: string; // serialized notebook at the last New, Open or Save
   private saving = false;
   private savingModule = false;
@@ -100,6 +101,9 @@ export class NotebookApp {
 
   get notebook(): Notebook { return this.nb; }
 
+  // The link this tab was started with: recorded with its autosave, so a reload restores the work and another link does not (D041).
+  private get tabLink(): string | null { const l = this.opts.link; return l && l !== 'bad-link' ? l.url.href : null; }
+
   private get dirty(): boolean { return serializeNotebook(this.nb) !== this.savedText; }
 
   // Show a notebook as opened: not dirty, autosave cleared.
@@ -108,6 +112,8 @@ export class NotebookApp {
     this.fileName = fileName;
     this.handle = handle;
     this.from = null;
+    this.loads++;
+    this.host.inert = false;
     this.savedText = serializeNotebook(nb);
     this.opts.autosave.clear();
     this.openNotices = [];
@@ -251,13 +257,20 @@ export class NotebookApp {
     const link = this.opts.link ?? null;
     if (link === null) { const saved = await this.opts.autosave.load(); if (saved) this.restore(saved); return; }
     if (link === 'bad-link') { this.showLinkFailure({ kind: 'bad-link' }, null); return; }
-    const saved = await this.opts.autosave.load({ adopt: false });
+    const saved = await this.opts.autosave.load({ adopt: false, link: link.url.href });
     if (saved) { this.restore(saved); return; }
+    const loads = this.loads;
+    const before = serializeNotebook(this.nb);
     // Nothing typed while the file arrives could be kept, so the cells take no input meanwhile.
     this.host.inert = true;
     this.setStatus(`Opening ${link.fileName}…`);
     const got = await fetchLink(link, fetch, navigator.onLine);
     this.host.inert = false;
+    // Another notebook was opened, or this one changed (units, modules), while the link was arriving: keep that.
+    if (this.loads !== loads || serializeNotebook(this.nb) !== before) {
+      this.setStatus(`${link.fileName} was not opened: this tab's notebook changed while it was arriving.`);
+      return;
+    }
     this.setStatus('');
     if (!('text' in got)) { this.showLinkFailure(got, link); return; }
     try {
@@ -286,6 +299,7 @@ export class NotebookApp {
     this.fileName = saved.name;
     this.handle = null;
     this.from = saved.from ?? null;
+    this.loads++;
     // Work saved by a download (which the app cannot confirm) is shown as saved; anything else as unsaved.
     this.savedText = saved.saved ? serializeNotebook(this.nb) : '';
     this.openNotices = saved.saved ? [] : [RESTORED];
@@ -300,9 +314,9 @@ export class NotebookApp {
   private updateAutosave(): void {
     const text = serializeNotebook(this.nb);
     let result: WriteResult = 'ok';
-    if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false, from: this.from });
+    if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false, from: this.from, link: this.tabLink });
     // The copy kept after a download save is a convenience: the work is saved, so a refusal is not reported.
-    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true, from: this.from });
+    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true, from: this.from, link: this.tabLink });
     else this.opts.autosave.clear();
     if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
     else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');

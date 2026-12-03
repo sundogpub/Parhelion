@@ -104,3 +104,11 @@ test('the failure messages', () => {
   assert.deepEqual(failureMessage({ kind: 'too-large', bytes: 23_456_789 }, other),
     { heading: 'This notebook is too large to open from a link (23.5 MB; the limit is 20 MB).', body: '', download: false });
 });
+
+test('a fetch that never answers gives up after the time limit, as blocked or unreachable', async () => {
+  const hang: typeof fetch = ((_u: unknown, init?: RequestInit) => new Promise<Response>((_r, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+  })) as typeof fetch;
+  assert.deepEqual(await fetchLink(other, hang, true, 50), { kind: 'blocked' });
+  assert.deepEqual(await fetchLink(own, hang, true, 50), { kind: 'unreachable' });
+});

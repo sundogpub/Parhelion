@@ -4,6 +4,7 @@
 // other sites, and the size is capped. All the copy for a link that fails is here too.
 
 export const LINK_SIZE_LIMIT = 20_000_000; // bytes
+export const LINK_TIMEOUT = 30_000;       // ms; a site that never answers is reported as refusing (or unreachable)
 
 // host: shown in messages and in "Opened from …"; fileName: the title and the name to save under.
 export interface Link { url: URL; sameSite: boolean; host: string; fileName: string }
@@ -33,11 +34,11 @@ export function resolveLink(param: string, page: URL): Link | null {
 
 // Never throws. A fetch that fails outright on another site is, while online, almost always that site
 // refusing to let browsers read the file (a site that is down looks the same).
-export async function fetchLink(link: Link, fetchFn: typeof fetch, online: boolean): Promise<{ text: string } | LinkFailure> {
+export async function fetchLink(link: Link, fetchFn: typeof fetch, online: boolean, timeout = LINK_TIMEOUT): Promise<{ text: string } | LinkFailure> {
   let response: Response;
   let text: string;
   try {
-    response = await fetchFn(link.url.href, { credentials: link.sameSite ? 'same-origin' : 'omit' });
+    response = await fetchFn(link.url.href, { credentials: link.sameSite ? 'same-origin' : 'omit', signal: AbortSignal.timeout(timeout) });
     if (!response.ok) { void response.body?.cancel(); return { kind: 'http', status: response.status }; }
     const declared = Number(response.headers.get('Content-Length'));
     if (declared > LINK_SIZE_LIMIT) { void response.body?.cancel(); return { kind: 'too-large', bytes: declared }; }

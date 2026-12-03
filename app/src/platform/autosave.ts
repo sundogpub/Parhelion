@@ -10,12 +10,15 @@ export interface AutosaveEntry {
   name: string | null;   // file name, if any
   saved: boolean;        // true if this text was last saved (download mode cannot confirm the file was written)
   from?: string | null;  // the other site a notebook opened from a link came from, shown as "Opened from …" (D041)
+  link?: string | null;  // the ?open= link this tab was started with, if any (D041)
 }
 
 export interface AutosaveStore {
   // adopt (default true): when this tab has no entry, take over the latest one left by a closed tab. A tab
   // opened from a link passes false, so a link never takes over someone's unsaved work (D041).
-  load(opts?: { adopt?: boolean }): Promise<AutosaveEntry | null>;
+  // link: a tab started from a link restores its own entry only if it was made under the same link (a
+  // reload). Otherwise the entry is moved aside, unowned, for the next plain start to adopt, and null is returned.
+  load(opts?: { adopt?: boolean; link?: string }): Promise<AutosaveEntry | null>;
   write(entry: AutosaveEntry): WriteResult;
   clear(): void;
 }
@@ -41,7 +44,7 @@ function read(key: string): Stored | null {
     const v = JSON.parse(raw) as Partial<Stored>;
     if (typeof v.text !== 'string') return null;
     return { text: v.text, name: typeof v.name === 'string' ? v.name : null, saved: v.saved === true,
-      from: typeof v.from === 'string' ? v.from : null, at: typeof v.at === 'number' ? v.at : 0 };
+      from: typeof v.from === 'string' ? v.from : null, link: typeof v.link === 'string' ? v.link : null, at: typeof v.at === 'number' ? v.at : 0 };
   } catch { return null; }
 }
 
@@ -64,9 +67,16 @@ export function localAutosave(prefix = 'smnb.autosave'): AutosaveStore {
   };
 
   return {
-    async load({ adopt = true } = {}) {
+    async load({ adopt = true, link }: { adopt?: boolean; link?: string } = {}) {
       const mine = read(own);
-      if (mine) return mine;
+      if (mine && (link === undefined || mine.link === link)) return mine;
+      if (mine) {
+        try {
+          localStorage.setItem(`${prefix}.${crypto.randomUUID()}`, JSON.stringify(mine)); // no tab holds its lock
+          localStorage.removeItem(own);
+        } catch { /* storage unavailable or full: the entry stays, and this tab's next write replaces it */ }
+        return null;
+      }
       if (!adopt || !locks) return null;
       // Adopt the most recent entry whose tab is gone (closed or crashed).
       try {

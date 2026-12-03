@@ -43,8 +43,11 @@ instructors' exercises, a book's exercises, and the help notebooks. It settles t
 
 ## Behaviour
 
-**On start with `?open=`.** The tab's own autosave entry wins: if it exists, it is restored, exactly as
-today (that is the reload case). Otherwise the app fetches the file and opens it as Open does, including
+**On start with `?open=`.** The tab's own autosave entry is restored if it was made under the same link
+(the reload case). *(Changed after the final review, Claude's ruling: an entry from another link or a plain
+start in the same tab, as when a student clicks a course-site link in a tab already holding a notebook, is
+moved aside for the next plain start to adopt, and the link opens; first designed as "the tab's own entry
+always wins", which made such links appear not to work.)* Otherwise the app fetches the file and opens it as Open does, including
 a module file, which Open also accepts. A link never adopts unsaved work from a closed tab: those orphaned
 entries stay where they are, for the next plain start of the app to restore. *(Claude's call: the
 autosave store's `load` gets an option to skip adoption.)*
