@@ -11,6 +11,10 @@ npm run e2e        end-to-end tests in Google Chrome (set CHROME_PATH if it is n
 npm run typecheck  type-check with tsc
 ```
 
+On Linux without Chrome, `npx playwright-core install chromium` downloads Chromium into `~/.cache/ms-playwright`;
+then run `CHROME_PATH=$(ls ~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1) npm run e2e`.
+The end-to-end tests press Meta for Cmd and some wait on timing tuned for a Mac, so a few may fail on a slow Linux server.
+
 Layers:
 
 - `src/lang/format.ts`: number display format (D020)
