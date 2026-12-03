@@ -4,6 +4,7 @@ import type { Cell } from '../notebook/model.ts';
 import type { CellResult } from '../eval/evaluate.ts';
 import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
 import { notebookMenuItems } from './menu.ts';
+import { commentStart } from '../lang/comment.ts';
 
 export type MoveDirection = 'upward' | 'downward' | 'forward' | 'backward';
 export interface CellHandlers {
@@ -22,6 +23,7 @@ export class CellView {
   readonly view: MathfieldElement;
   private readonly slot: HTMLElement;
   private readonly messageLine: HTMLElement;
+  private readonly comment: HTMLElement; // the comment beside the view (D037)
   private focused = false;
   private mounted = false;
   private pendingFocus: 'start' | 'end' | null = null;
@@ -44,7 +46,9 @@ export class CellView {
     this.view.tabIndex = -1;
     this.messageLine = document.createElement('div');
     this.messageLine.className = 'message';
-    this.slot.append(this.edit, this.view);
+    this.comment = document.createElement('div');
+    this.comment.className = 'comment';
+    this.slot.append(this.edit, this.view, this.comment);
     this.root.append(this.slot, this.messageLine);
 
     // MathLive sets a field up asynchronously; focusing before 'mount' does nothing, so it is deferred.
@@ -64,7 +68,11 @@ export class CellView {
       for (const resolve of this.focusWaiters.splice(0)) resolve();
     });
     this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
-    this.edit.addEventListener('keydown', (e) => { this.endCommand(e); handlers.onKey(this.id, e); }, true); // before MathLive's own handling
+    this.edit.addEventListener('keydown', (e) => { // before MathLive's own handling
+      this.endCommand(e);
+      if (this.startComment(e)) { handlers.onInput(this.id, this.edit.value); return; }
+      handlers.onKey(this.id, e);
+    }, true);
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
     this.view.addEventListener('mount', () => { this.view.menuItems = []; });
     // Clicking the result view edits the cell; the view itself never takes focus.
@@ -74,6 +82,9 @@ export class CellView {
   show(result: CellResult): void {
     this.result = result;
     if (result.displayLatex !== undefined && this.view.value !== result.displayLatex) this.view.value = result.displayLatex;
+    this.comment.textContent = result.comment ?? '';
+    this.slot.classList.toggle('has-comment', !!result.comment);
+    this.slot.classList.toggle('only-comment', result.displayLatex === '');
     const text = result.error ? result.error.message : result.diagnostics.map((d) => d.message).join('; ');
     this.messageLine.textContent = text;
     this.messageLine.className = `message${result.error ? ' error' : text ? ' diagnostic' : ''}`;
@@ -108,6 +119,20 @@ export class CellView {
     if (e.key.length !== 1 || e.key === '{' || e.key === '\\' || e.key === ' ' || this.commandLetters === 0) return;
     this.edit.executeCommand('complete');
     this.commandLetters = 0;
+  }
+
+  // "#" starts a comment, as in Python (D037): it runs to the end of the cell and is typed in text mode, so
+  // spaces and plain letters work. Typed anywhere in the math, it goes to the end of the cell, into the
+  // comment already there or a new one. True if the key was handled here.
+  private startComment(e: KeyboardEvent): boolean {
+    if (e.key !== '#' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || this.edit.mode !== 'math') return false;
+    e.preventDefault();
+    e.stopPropagation();
+    const existing = commentStart(this.edit.value) >= 0;
+    this.edit.position = this.edit.lastOffset;
+    if (!existing) this.edit.insert('\\#');
+    this.edit.mode = 'text';
+    return true;
   }
 
   // True while the student is typing a \command; Enter and Backspace then belong to MathLive.
