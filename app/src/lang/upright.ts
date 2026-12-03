@@ -1,7 +1,7 @@
 // A cell's source as its read-only view shows it (D021): every plain name that is a unit in this section
 // is wrapped in \mathrm{…} (D031), and a named subscript typed as x.abs is shown as x with an upright
 // subscript, x_{\mathrm{abs}} (D009), and a built-in function typed as letters (exp) is shown as its
-// command (\exp), upright (D005). Everything else is kept byte for byte; nothing inside \operatorname,
+// command (\exp), upright (D005); log is shown as log₁₀ so it is not taken for ln. Everything else is kept byte for byte; nothing inside \operatorname,
 // \mathrm, \text and similar, nothing in a subscript, and no command name is touched.
 import { mark, GREEK, FUNCTIONS } from './names.ts';
 
@@ -32,6 +32,7 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
       const cmd = /^\\([A-Za-z]+|.)/.exec(latex.slice(i))?.[0] ?? '\\';
       out += cmd;
       i += cmd.length;
+      if (cmd === '\\log' && latex[i] !== '_') out += '_{10}'; // log is base 10; shown so it is not taken for ln
       afterDelta = cmd === '\\Delta' || cmd === '\\delta';
       const greekLabel = GREEK.has(cmd.slice(1)) ? LABEL.exec(latex.slice(i)) : null;
       if (greekLabel) { out += `_{\\mathrm{${greekLabel[1]}}}`; i += greekLabel[0].length; continue; }
@@ -58,7 +59,7 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
         continue;
       }
       if (!afterDelta && FUNCTIONS.has(name)) { // a built-in function: upright, as its command
-        out += `\\${name}`;
+        out += `\\${name}${name === 'log' && latex[i + name.length] !== '_' ? '_{10}' : ''}`;
         i += name.length;
         continue;
       }

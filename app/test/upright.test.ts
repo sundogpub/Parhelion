@@ -62,3 +62,12 @@ test('a built-in function typed as letters is shown upright, as its command (D00
   assert.equal(uprightUnits('2\\cdot ln x', never), '2\\cdot \\ln x');
   assert.equal(uprightUnits('sinx+cost+sin.a', never), 'sinx+cost+sin_{\\mathrm{a}}'); // longer names and labels are not functions
 });
+
+test('log is shown as log₁₀ in the result view, so it is not taken for ln', () => {
+  assert.equal(last(run('log\\left(10\\right)=')).displayLatex, '\\log_{10}\\left(10\\right)=1');
+  assert.equal(last(run('\\log\\left(100\\right)=')).displayLatex, '\\log_{10}\\left(100\\right)=2');
+  assert.equal(last(run('\\ln\\left(10\\right)=')).displayLatex, '\\ln\\left(10\\right)=2.303');
+  const never = (): boolean => false;
+  assert.equal(uprightUnits('\\log x+log y', never), '\\log_{10} x+\\log_{10} y');
+  assert.equal(uprightUnits('\\log_{2}x', never), '\\log_{2}x'); // a base already written is kept
+});
