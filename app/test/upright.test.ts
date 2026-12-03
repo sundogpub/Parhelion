@@ -53,3 +53,12 @@ test('the name a cell defines is drawn as a variable, even where it was a unit u
   assert.equal(r[1].displayLatex, 'mg\\left(x\\right)\\coloneq x');
   assert.equal(r[2].displayLatex, 'x\\coloneq2\\cdot g');
 });
+
+test('a built-in function typed as letters is shown upright, as its command (D005)', () => {
+  assert.equal(last(run('exp\\left(3\\right)=')).displayLatex, '\\exp\\left(3\\right)=20.09');
+  assert.equal(last(run('sin\\left(3\\right)=')).displayLatex, '\\sin\\left(3\\right)=0.1411');
+  assert.equal(last(run('M\\coloneq\\begin{pmatrix}2 & 0\\\\ 0 & 4\\end{pmatrix}', 'det\\left(M\\right)=')).displayLatex, '\\det\\left(M\\right)=8');
+  const never = (): boolean => false;
+  assert.equal(uprightUnits('2\\cdot ln x', never), '2\\cdot \\ln x');
+  assert.equal(uprightUnits('sinx+cost+sin.a', never), 'sinx+cost+sin_{\\mathrm{a}}'); // longer names and labels are not functions
+});

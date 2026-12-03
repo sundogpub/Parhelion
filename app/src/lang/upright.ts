@@ -1,8 +1,9 @@
 // A cell's source as its read-only view shows it (D021): every plain name that is a unit in this section
 // is wrapped in \mathrm{…} (D031), and a named subscript typed as x.abs is shown as x with an upright
-// subscript, x_{\mathrm{abs}} (D009). Everything else is kept byte for byte; nothing inside \operatorname,
+// subscript, x_{\mathrm{abs}} (D009), and a built-in function typed as letters (exp) is shown as its
+// command (\exp), upright (D005). Everything else is kept byte for byte; nothing inside \operatorname,
 // \mathrm, \text and similar, nothing in a subscript, and no command name is touched.
-import { mark, GREEK } from './names.ts';
+import { mark, GREEK, FUNCTIONS } from './names.ts';
 
 const LABEL = /^\.([A-Za-z0-9]+)/; // .abs or .0 after a name: a named subscript
 
@@ -54,6 +55,11 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
         out += `${name}_{\\mathrm{${label[1]}}}`;
         i += name.length + label[0].length;
         afterDelta = false;
+        continue;
+      }
+      if (!afterDelta && FUNCTIONS.has(name)) { // a built-in function: upright, as its command
+        out += `\\${name}`;
+        i += name.length;
         continue;
       }
       const unit = !afterDelta && latex[i + name.length] !== '_' && isUnit(mark(name));
