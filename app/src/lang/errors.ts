@@ -7,7 +7,7 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
   | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice'
   | 'index-negative' | 'array-units' | 'array-shape' | 'array-scalar-add' | 'array-singular' | 'array-unsupported'
-  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units' | 'dimensioned-argument' | 'argument-units' | 'text-not-label' | 'linspace-units' | 'linspace-count';
+  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units' | 'dimensioned-argument' | 'argument-units' | 'text-not-label' | 'linspace-units' | 'linspace-count' | 'elementwise-shape' | 'elementwise-units' | 'not-real-any';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -28,6 +28,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'text-not-label': () => 'text is only allowed as a plot label', // D039
   'linspace-units': (d) => d as string, // D039: finished sentences
   'linspace-count': (d) => d as string,
+  'elementwise-shape': (d) => d as string,
+  'elementwise-units': (d) => d as string,
+  'not-real-any': (d) => d as string,
   'function-arity': (d) => d as string, // the finished sentence, e.g. "f requires 1 argument"
   'recursive-function': (d) => `${d} cannot refer to itself (recursive functions are not supported)`,
   'function-parameters': (d) => `the parameters of ${d} must be different names, none of them a unit or a function`,

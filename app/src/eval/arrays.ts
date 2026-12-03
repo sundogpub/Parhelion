@@ -4,7 +4,8 @@
 // Sub-expressions without arrays are still evaluated by the engine.
 import type { BoxedExpression } from '@cortex-js/compute-engine';
 import { CellError } from '../lang/errors.ts';
-import { scalarOf, dimText, type Dim } from './units.ts';
+import { scalarOf, dimText, quantityJson, type Dim } from './units.ts';
+import { displayName } from '../lang/names.ts';
 
 // rows × cols, row-major, SI magnitudes; one dimension for every element. A vector is a column (n×1).
 export interface ArrayValue { rows: number; cols: number; data: number[]; dim: Dim }
@@ -16,7 +17,13 @@ export interface ArrayContext {
   functions: ReadonlySet<string>;              // user-defined function names
   scalar(json: unknown): BoxedExpression;      // the engine's value of an array-free raw expression
   names?: ReadonlyMap<string, string>;         // engine unit symbol -> table symbol, for messages
+  origin?: 0 | 1;                              // the notebook's index origin, for messages (D038)
+  note?(message: string): void;                // a diagnostic: elements that are not real numbers (D039)
 }
+
+// Functions applied element by element to a vector or matrix argument (D039), with user functions.
+const ELEMENTWISE: ReadonlySet<string> = new Set(['Sin', 'Cos', 'Tan', 'Sec', 'Csc', 'Cot', 'Arcsin', 'Arccos', 'Arctan',
+  'Sinh', 'Cosh', 'Tanh', 'Exp', 'Ln', 'Log', 'Sqrt']);
 
 const NONE: Dim = [0, 0, 0, 0, 0, 0, 0, 0];
 const sameDim = (a: Dim, b: Dim): boolean => a.every((x, i) => x === b[i]);
@@ -59,6 +66,8 @@ export function evalArray(json: unknown, ctx: ArrayContext): Val {
       throw new CellError('array-shape', `${sign === 1 ? '+' : '−'} needs vectors or matrices of the same size (${size(a)} and ${size(b)})`);
     return array(a.rows, a.cols, a.data.map((x, i) => x + sign * b.data[i]), a.dim);
   };
+
+  if (typeof head === 'string' && (ELEMENTWISE.has(head) || ctx.functions.has(head))) return call(head, args, args.map(ev), ctx);
 
   switch (head) {
     case 'Matrix': return literal(args[0], ctx, units);
@@ -104,18 +113,11 @@ export function evalArray(json: unknown, ctx: ArrayContext): Val {
       return determinant(a);
     }
     case 'linspace': return linspace(args.map(ev), ctx);
-    case 'Sqrt': {
-      const a = ev(args[0]);
-      if (a.kind !== 'scalar') throw new CellError('array-unsupported');
-      return scalar(Math.sqrt(a.mag), scaleDim(a.dim, 0.5));
-    }
     default:
-      if (typeof head === 'string' && ctx.functions.has(head)) throw new CellError('array-function');
       throw new CellError('array-unsupported');
   }
 }
 
-// A matrix literal: every element a scalar of one dimension; a plain 0 fits any dimension.
 // linspace(a, b, n): n values from a to b, both included, as a column (D039).
 function linspace(args: Val[], ctx: ArrayContext): Val {
   const count = (): CellError => new CellError('linspace-count', 'the number of points in linspace must be a whole number from 2 to 10000');
@@ -128,6 +130,59 @@ function linspace(args: Val[], ctx: ArrayContext): Val {
   if (!Number.isInteger(n) || n < 2 || n > 10000) throw count();
   const data = Array.from({ length: n }, (_, k) => (k === n - 1 ? b.mag : a.mag + (k * (b.mag - a.mag)) / (n - 1)));
   return array(n, 1, data, a.dim);
+}
+
+// A call of a function on values (D039): with an array argument, once per element, with scalar arguments
+// the same each time; otherwise once. An element whose call is not a real number is NaN, with a note; an
+// input element that is already NaN gives NaN without one.
+function call(head: string, argJson: unknown[], vals: Val[], ctx: ArrayContext): Val {
+  const name = ctx.functions.has(head) ? displayName(head) : head.toLowerCase();
+  const text = `${name}(${argJson.map((j) => (typeof j === 'string' ? displayName(j) : typeof j === 'number' ? String(j) : '…')).join(', ')})`;
+  const once = (args: Scalar[]): Scalar | null => {
+    const s = scalarOf(ctx.scalar([head, ...args.map((a) => quantityJson(a.mag, a.dim))]));
+    return s && Number.isFinite(s.mag) ? scalar(s.mag, s.dim) : null; // ln(0) is −∞: not a real number either
+  };
+  const arrays = vals.filter((v): v is Extract<Val, { kind: 'array' }> => v.kind === 'array');
+  if (arrays.length === 0) {
+    const s = once(vals as Scalar[]);
+    if (s === null) throw new CellError('array-unsupported');
+    return s;
+  }
+  const shape = arrays[0];
+  const other = arrays.find((a) => a.rows !== shape.rows || a.cols !== shape.cols);
+  if (other) throw new CellError('elementwise-shape', `the vectors given to ${name} must have the same length (${shape.data.length} and ${other.data.length})`);
+  const data: number[] = [];
+  let dim: Dim | null = null;
+  let failed = -1;
+  let nans = 0;
+  for (let k = 0; k < shape.data.length; k++) {
+    const args = vals.map((v) => (v.kind === 'array' ? scalar(v.data[k], v.dim) : v));
+    if (args.some((a) => Number.isNaN(a.mag))) { data.push(NaN); continue; }
+    const s = once(args);
+    if (s === null) { data.push(NaN); nans++; if (failed < 0) failed = k; continue; }
+    if (dim === null) dim = s.dim;
+    else if (!sameDim(dim, s.dim))
+      throw new CellError('elementwise-units', `${text} gives elements with different units (${dimText(dim, ctx.names)} and ${dimText(s.dim, ctx.names)})`);
+    data.push(s.mag);
+  }
+  const named = arrays.length === 1 ? argJson[vals.indexOf(arrays[0])] : undefined;
+  if (dim === null) {
+    if (nans === 0) return array(shape.rows, shape.cols, data, NONE); // every input element was NaN
+    throw new CellError('not-real-any', `${text} is not a real number for any element${typeof named === 'string' ? ` of ${displayName(named)}` : ''}`);
+  }
+  if (nans > 0) {
+    const where = typeof named === 'string'
+      ? `${displayName(named)}_${failed + (ctx.origin ?? 1)} = ${plain(arrays[0].data[failed], arrays[0].dim, ctx)}`
+      : `element ${failed + (ctx.origin ?? 1)}`;
+    ctx.note?.(`${text} is not a real number for ${where} (${nans === 1 ? '1 element is' : `${nans} elements are`} NaN)`);
+  }
+  return array(shape.rows, shape.cols, data, dim);
+}
+
+// A value for a message: 4 significant figures and the unit, "0", "3 m".
+function plain(mag: number, dim: Dim, ctx: ArrayContext): string {
+  const unit = dimText(dim, ctx.names);
+  return `${Number(mag.toPrecision(4))}${unit === 'no unit' ? '' : ` ${unit}`}`;
 }
 
 function literal(rowsJson: unknown, ctx: ArrayContext, units: (a: Dim, b: Dim) => CellError): Val {

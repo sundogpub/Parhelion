@@ -76,7 +76,7 @@ test('functions may use elements but not whole vectors; D027 protects the vector
   assert.equal(r[2].displayLatex, 'f\\left(2\\right)=6\\cdot \\mathrm{m}');
   assert.match(r[3].error?.message ?? '', /^x is used by the function f above and cannot be redefined/);
   assert.equal(last(run(X, 'g\\left(t\\right)\\coloneq x\\cdot t')).error?.message, 'functions of vectors and matrices are not supported yet');
-  assert.equal(last(run(X, 'h\\left(t\\right)\\coloneq2\\cdot t', 'h\\left(x\\right)=')).error?.message, 'functions of vectors and matrices are not supported yet');
+  assert.equal(last(run(X, 'h\\left(t\\right)\\coloneq2\\cdot t', 'h\\left(x\\right)=')).displayLatex, `h\\left(x\\right)=${PM('6', '8')}\\cdot \\mathrm{m}`); // element by element (D039)
 });
 
 test('a name may change between vector and scalar; the latest definition wins', () => {

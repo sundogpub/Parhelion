@@ -8,7 +8,7 @@ import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
 import { splitComment } from '../lang/comment.ts';
-import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText, dimensionedArgument, resolveMinMax } from './units.ts';
+import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText, dimensionedArgument, resolveMinMax, imaginaryTimesUnit } from './units.ts';
 import { evalArray, type ArrayValue, type ArrayContext, type Val } from './arrays.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
@@ -17,7 +17,7 @@ import { uprightUnits } from '../lang/upright.ts';
 export interface CellSource { id: string; source: string; type?: 'raw' | 'markdown' | 'section' }
 
 export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number' | 'redefined-after-use'
-  | 'unused-parameter';
+  | 'unused-parameter' | 'not-real';
 export interface Diagnostic { code: DiagnosticCode; message: string; symbol?: string }
 
 export interface CellResult {
@@ -289,10 +289,26 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     const json = resolveMinMax(source, evaluate, names);
     const problem = dimensionedArgument(json, evaluate, names);
     if (problem !== null) throw new CellError('dimensioned-argument', problem);
-    return ce.box(json as never);
+    const value = ce.box(json as never).evaluate();
+    // A zero quantity may be the engine's wrong value for an imaginary number times a unit (F041).
+    const zero = isFunction(value) && value.operator === 'Quantity' && value.ops[0]?.re === 0;
+    return zero && imaginaryTimesUnit(json, evaluate) ? ce.box('NaN') : value;
   };
+  let notes = 0;
   const ctx: ArrayContext = { arrays: scope.arrays, functions: new Set(scope.functions.keys()),
-    scalar: (j) => box(j).evaluate(), names };
+    scalar: (j) => box(j).evaluate(), names, origin: scope.origin,
+    note: (message) => { notes++; out.diagnostics.push({ code: 'not-real', message }); } };
+  // An array expression's value; NaN elements that no function call explained (x/0, or NaN carried from
+  // a vector above) get one general diagnostic (D039).
+  const arrayValue = (json: unknown): Val => {
+    const before = notes;
+    const v = evalArray(json, ctx);
+    const bad = (x: number): boolean => !Number.isFinite(x); // ±∞ (1/0) is shown and counted as NaN
+    const nan = v.kind === 'array' ? v.data.filter(bad).length : bad(v.mag) ? 1 : 0;
+    if (nan > 0 && notes === before)
+      out.diagnostics.push({ code: 'not-real', message: nan === 1 ? '1 element of the result is not a real number (NaN)' : `${nan} elements of the result are not real numbers (NaN)` });
+    return v;
+  };
   for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s), scope.belowBreak));
   const brokenCalls = p.calls.filter((c) => !scope.functions.get(c)?.ok);
   for (const c of brokenCalls) out.diagnostics.push(diag.undefinedSymbol(displayName(c), true, scope.belowBreak));
@@ -310,7 +326,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     redefine(scope, base, out);
     out.defines = [displayName(base)];
     if (blocked) { out.diagnostics.push(diag.notBound(displayName(base))); return uses; }
-    const v: Val | null = p.array ? evalArray(p.rhs, ctx) : (() => { const s = scalarOf(box(p.rhs).evaluate()); return s && { kind: 'scalar', ...s }; })();
+    const v: Val | null = p.array ? arrayValue(p.rhs) : (() => { const s = scalarOf(box(p.rhs).evaluate()); return s && { kind: 'scalar', ...s }; })();
     if (v === null || v.kind !== 'scalar') throw new CellError('array-unsupported');
     const plainZero = v.mag === 0 && v.dim.every((e) => e === 0);
     if (!plainZero && !v.dim.every((e, i) => e === arr.dim[i])) {
@@ -371,7 +387,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       }
       let value: BoxedExpression;
       if (p.array) {
-        const v = evalArray(p.rhs, ctx);
+        const v = arrayValue(p.rhs);
         if (v.kind === 'array') {
           scope.arrays.set(target, { rows: v.rows, cols: v.cols, data: v.data, dim: v.dim });
           scope.defined.add(target);
@@ -393,7 +409,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     }
     case 'display': {
       if (blocked) return uses;
-      if (p.array) { out.displayLatex = `${upright(cell.source)}${valLatex(evalArray(p.lhs, ctx), names)}`; return uses; }
+      if (p.array) { out.displayLatex = `${upright(cell.source)}${valLatex(arrayValue(p.lhs), names)}`; return uses; }
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const shown = valueLatex(value.N(), names);
@@ -404,7 +420,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     case 'display-in-units': {
       if (blocked) return uses;
       if (p.array) {
-        const v = evalArray(['Divide', p.lhs, p.rhs], ctx);
+        const v = arrayValue(['Divide', p.lhs, p.rhs]);
         const left = dimLatex(v.dim, names);
         out.displayLatex = `${upright(p.lhsLatex as string)}=${valLatex({ ...v, dim: NO_DIM }, names)}\\cdot ${upright(p.rhsLatex as string)}${left === '1' ? '' : `\\cdot ${left}`}`;
         return uses;
@@ -420,7 +436,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     case 'comparison': {
       if (blocked) return uses;
       if (p.array) {
-        const same = valsEqual(evalArray(p.lhs, ctx), evalArray(p.rhs, ctx));
+        const same = valsEqual(arrayValue(p.lhs), arrayValue(p.rhs));
         out.displayLatex = `${upright(cell.source)}\\quad\\text{${same ? 'true' : 'false'}}`;
         return uses;
       }
@@ -431,7 +447,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       return uses;
     }
     case 'expression':
-      if (!blocked && p.array) evalArray(p.lhs, ctx); // checked like any other expression
+      if (!blocked && p.array) arrayValue(p.lhs); // checked like any other expression
       return uses; // checked for errors and undefined names; nothing is shown
   }
 }
@@ -467,7 +483,7 @@ function elementAt(base: string, arr: ArrayValue, index: readonly number[], orig
 function valLatex(v: Val, names: ReadonlyMap<string, string>): string {
   const unit = dimLatex(v.dim, names);
   const tail = unit === '1' ? '' : `\\cdot ${unit}`;
-  const num = (x: number): string => numText(x) ?? '\\text{NaN}';
+  const num = (x: number): string => numText(x) ?? '\\mathrm{NaN}';
   if (v.kind === 'scalar') return `${num(v.mag)}${tail}`;
   const rows: string[] = [];
   for (let r = 0; r < v.rows; r++) rows.push(v.data.slice(r * v.cols, (r + 1) * v.cols).map(num).join('&'));
