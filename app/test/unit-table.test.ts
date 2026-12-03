@@ -56,3 +56,26 @@ test('editing a default to use a later entry warns nowhere in the table (review 
   const t = evaluateUnitTable(changes({ edits: { m: 'm\\coloneq\\frac{km}{1000}' } }));
   assert.deepEqual(messagesOf(t, 'default:km'), []);
 });
+
+test('layers apply in order: edits and removals act on the symbols so far; origin names the layer', () => {
+  const physics = { label: 'physics101', changes: changes({ removed: ['g'], cells: own('inH2O\\coloneq249.0889\\cdot pascal') }) };
+  const notebook = changes({ edits: { inH2O: 'inH2O\\coloneq2\\cdot pascal' }, cells: own({ id: 'n1', source: 'q\\coloneq meter' }) });
+  const t = evaluateUnitTable([physics, notebook]);
+  assert.deepEqual(t.bindings.get('u_inH2O'), ['Quantity', 2, 'Pa']);
+  assert.ok(t.bindings.has('u_q'));
+  assert.ok(!t.bindings.has('u_g'));
+  const inH2O = t.results.find((r) => r.defines[0] === 'inH2O');
+  assert.equal(t.origin.get(inH2O!.id), 'physics101');
+  assert.equal(t.origin.get('default:m'), 'default');
+  assert.equal(t.origin.get('n1'), 'own');
+});
+
+test("a later layer can remove a module layer's own unit", () => {
+  const t = evaluateUnitTable([{ label: 'a', changes: changes({ removed: ['g'], cells: own('g\\coloneq gram') }) }, changes({ removed: ['g'] })]);
+  assert.ok(!t.bindings.has('u_g'));
+});
+
+test('a single UnitChanges argument is the one-layer table', () => {
+  const t = evaluateUnitTable(changes({ cells: own('q\\coloneq meter') }));
+  assert.equal(t.origin.get('own0'), 'own');
+});
