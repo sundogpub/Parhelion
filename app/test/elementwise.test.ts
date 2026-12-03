@@ -28,7 +28,7 @@ test('a non-real element is NaN with a diagnostic; units come from the real elem
   assert.equal(r[2].displayLatex, 'y=\\begin{pmatrix}\\mathrm{NaN}\\\\0\\\\0.6931\\end{pmatrix}');
   assert.equal(last(run('z\\coloneq\\begin{pmatrix}-1\\\\ -2\\end{pmatrix}', '\\ln\\left(z\\right)=')).error?.message, 'ln(z) is not a real number for any element of z');
   assert.deepEqual(notes(last(run(X, '\\frac{x}{0}='))), ['3 elements of the result are not real numbers (NaN)']);
-  assert.deepEqual(notes(last(run(X, 'y\\coloneq\\ln\\left(x\\right)', '\\exp\\left(y\\right)='))), ['1 element of the result is not a real number (NaN)']);
+  assert.deepEqual(notes(last(run(X, 'y\\coloneq\\ln\\left(x\\right)', '\\exp\\left(y\\right)='))), []); // reported where y was made (review)
   const m = last(run(X, '\\sqrt{x-\\begin{pmatrix}1\\\\ 1\\\\ 1\\end{pmatrix}}\\cdot meter='));
   assert.equal(m.displayLatex?.endsWith('=\\begin{pmatrix}\\mathrm{NaN}\\\\0\\\\1\\end{pmatrix}\\cdot \\mathrm{m}'), true, m.displayLatex);
   // Inside a user function's body the engine's √(−1)·m = 0 m is not caught yet (F041).

@@ -69,3 +69,23 @@ test('typing stays quick in a notebook with a slow plot (D039 scheduling)', opts
   const ms = Date.now() - t0;
   assert.ok(ms < 300, `three keys took ${ms} ms`); // evaluated at each key, this notebook takes over 500 ms
 });
+
+test('review: typing a new curve name letter by letter keeps the chart, dimmed', opts, async () => {
+  await loadSources(page, PLOT);
+  const cell = page.locator('#cells .cell').nth(1);
+  await cell.locator('.chart').waitFor();
+  // Record whether the chart is ever removed while the focused cell is edited.
+  await page.evaluate(() => {
+    const w = window as unknown as { __chartGone: boolean };
+    w.__chartGone = false;
+    new MutationObserver(() => { if (!document.querySelectorAll('#cells .cell')[1]?.querySelector('.chart')) w.__chartGone = true; })
+      .observe(document.querySelector('#cells') as Node, { childList: true, subtree: true });
+  });
+  await focusCell(page, 1);
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight'); // after "plot(x"
+  await page.keyboard.type(',ab'); // ab is not defined: no plot and no error, only a diagnostic
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => (window as unknown as { __chartGone: boolean }).__chartGone), false);
+  assert.equal(await cell.locator('.chart.stale').count(), 1);
+});

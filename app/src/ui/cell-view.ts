@@ -95,9 +95,10 @@ export class CellView {
 
   show(result: CellResult): void {
     this.result = result;
-    // While the cell is being edited, an error keeps the last chart, dimmed; otherwise the chart follows the result.
+    // While the cell is being edited, a result with no chart (an error, or a name not yet defined) keeps the
+    // last chart, dimmed; otherwise the chart follows the result (D039).
     if (result.plot) this.setChart(renderPlot(result.plot, this.root.clientWidth || 640));
-    else if (result.error && this.focused && this.chart) this.chart.classList.add('stale');
+    else if (this.focused && this.chart) this.chart.classList.add('stale');
     else this.setChart(null);
     if (result.displayLatex !== undefined && this.view.value !== result.displayLatex) this.view.value = result.displayLatex;
     this.comment.textContent = result.comment ?? '';

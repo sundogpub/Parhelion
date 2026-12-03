@@ -50,7 +50,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'array-scalar-add': () => 'cannot add a number to a vector or matrix',
   'array-singular': (d) => `${d} is singular (its determinant is 0) and has no inverse`,
   'array-unsupported': () => 'this operation is not supported for vectors and matrices yet',
-  'array-function': () => 'functions of vectors and matrices are not supported yet',
+  'array-function': () => "a function's definition cannot use a whole vector or matrix yet; a function can be called with one", // D039
   'not-an-array': (d) => d as string,
   'index-count': (d) => d as string,
   'index-range': (d) => d as string,

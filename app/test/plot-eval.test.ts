@@ -58,3 +58,30 @@ test('three 1000-point curves of user functions evaluate within half a second (s
   assert.equal(last(r).plot?.ys.length, 3);
   assert.ok(ms < 500, `${ms.toFixed(0)} ms`);
 });
+
+test('review: a # inside a plot label is part of the label, not a comment', () => {
+  const r = last(run(T, 'plot\\left(t,t,title=\\text{Run \\#2}\\right)'));
+  assert.equal(r.error, undefined);
+  assert.equal(r.plot?.title, 'Run #2');
+  assert.equal(r.comment, undefined);
+  const c = last(run(T, 'plot\\left(t,t,title=\\text{Run \\#2}\\right)\\#\\text{ trial}'));
+  assert.equal(c.plot?.title, 'Run #2');
+  assert.equal(c.comment, 'trial');
+});
+
+test('review: a NaN carried from a vector above is not reported again', () => {
+  const r = run('x\\coloneq\\begin{pmatrix}0\\\\ 1\\end{pmatrix}', 'y\\coloneq\\ln\\left(x\\right)', 'y=', 'plot\\left(x,y\\right)', '2\\cdot y=');
+  assert.equal(r[1].diagnostics.length, 1);
+  assert.deepEqual([r[2], r[3], r[4]].map((c) => c.diagnostics.length), [0, 0, 0]);
+});
+
+test('review: ±∞ elements are carried as NaN by functions', () => {
+  const r = last(run('x\\coloneq\\begin{pmatrix}-1\\\\ 1\\end{pmatrix}', 'y\\coloneq\\frac{x}{0}', '\\sin\\left(y\\right)='));
+  assert.equal(r.error, undefined);
+  assert.equal(r.displayLatex, '\\sin\\left(y\\right)=\\begin{pmatrix}\\mathrm{NaN}\\\\\\mathrm{NaN}\\end{pmatrix}');
+});
+
+test('review: a definition using a whole vector says what is and is not supported', () => {
+  assert.equal(last(run('x\\coloneq\\begin{pmatrix}1\\\\ 2\\end{pmatrix}', 'g\\left(t\\right)\\coloneq x\\cdot t')).error?.message,
+    "a function's definition cannot use a whole vector or matrix yet; a function can be called with one");
+});

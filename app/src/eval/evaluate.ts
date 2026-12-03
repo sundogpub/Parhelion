@@ -307,7 +307,9 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     const v = evalArray(json, ctx);
     const bad = (x: number): boolean => !Number.isFinite(x); // ±∞ (1/0) is shown and counted as NaN
     const nan = v.kind === 'array' ? v.data.filter(bad).length : bad(v.mag) ? 1 : 0;
-    if (nan > 0 && notes === before)
+    // A vector above that already holds NaN was reported where it was made, not again here.
+    const carried = p.names.some((n) => scope.arrays.get(n)?.data.some(bad));
+    if (nan > 0 && notes === before && !carried)
       out.diagnostics.push({ code: 'not-real', message: nan === 1 ? '1 element of the result is not a real number (NaN)' : `${nan} elements of the result are not real numbers (NaN)` });
     return v;
   };

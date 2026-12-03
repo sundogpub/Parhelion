@@ -157,7 +157,7 @@ function call(head: string, argJson: unknown[], vals: Val[], ctx: ArrayContext):
   let nans = 0;
   for (let k = 0; k < shape.data.length; k++) {
     const args = vals.map((v) => (v.kind === 'array' ? scalar(v.data[k], v.dim) : v));
-    if (args.some((a) => Number.isNaN(a.mag))) { data.push(NaN); continue; }
+    if (args.some((a) => !Number.isFinite(a.mag))) { data.push(NaN); continue; } // NaN or ±∞ carried from the input
     const s = once(args);
     if (s === null) { data.push(NaN); nans++; if (failed < 0) failed = k; continue; }
     if (dim === null) dim = s.dim;
