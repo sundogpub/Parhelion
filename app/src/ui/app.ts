@@ -18,6 +18,7 @@ import { SectionView } from './section-view.ts';
 import { TextView } from './text-view.ts';
 import { prepareImage, IMAGE_TYPES } from './images.ts';
 import { SETTINGS } from '../settings.ts';
+import { EvalScheduler } from './scheduler.ts';
 
 type View = CellView | SectionView | TextView; // a math cell, a section break (D029), or a raw or Markdown cell (D030)
 function viewFor(cell: Cell, handlers: CellHandlers): View {
@@ -205,6 +206,7 @@ export class NotebookApp {
   async save(asNew = false): Promise<void> {
     if (this.saving) return; // a picker or write is already in progress
     this.saving = true;
+    this.scheduler.flush();
     const text = serializeNotebook(this.nb);
     const name = this.fileName ?? DEFAULT_NAME;
     try {
@@ -326,8 +328,12 @@ export class NotebookApp {
     this.setStatus(`Indices now start at ${this.indexOrigin}.`);
   }
 
-  private changed(): void {
-    this.evaluate();
+  // Typing goes through the scheduler (D039: a slow notebook waits for a pause); other changes evaluate at once.
+  private readonly scheduler = new EvalScheduler(() => this.evaluate());
+
+  private changed(typing = false): void {
+    if (typing) this.scheduler.request();
+    else this.scheduler.runNow();
     this.updateAutosave();
     this.updateTitle();
   }
@@ -481,7 +487,7 @@ export class NotebookApp {
 
   private onInput(id: string, source: string): void {
     this.nb = updateCell(this.nb, id, source);
-    this.changed();
+    this.changed(true);
   }
 
   // Cmd/Ctrl+S save, Shift+Cmd/Ctrl+S save as, Cmd/Ctrl+O open; the browser's own actions are prevented.

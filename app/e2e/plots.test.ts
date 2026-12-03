@@ -54,3 +54,18 @@ test('a NaN point breaks the line', opts, async () => {
   assert.equal(await chart.locator('svg polyline').count(), 1); // the two negative points are skipped, one run remains
   assert.equal(await chart.locator('.legend').count(), 0); // one curve: no legend
 });
+
+test('typing stays quick in a notebook with a slow plot (D039 scheduling)', opts, async () => {
+  await loadSources(page, ['x\\coloneq linspace\\left(0,1,10000\\right)', 'f\\left(t\\right)\\coloneq\\sin\\left(t\\right)\\cdot meter',
+    'plot\\left(x,f\\left(x\\right),2\\cdot f\\left(x\\right),3\\cdot f\\left(x\\right)\\right)', '']);
+  await page.locator('#cells .cell').nth(2).locator('.chart').waitFor({ timeout: 20000 });
+  await focusCell(page, 3);
+  await page.keyboard.type('a'); // the first key may still evaluate at once if the last run was quick
+  await page.waitForTimeout(1500);
+  const t0 = Date.now();
+  await page.keyboard.type('bcd');
+  await waitForSources(page, ['x\\coloneq linspace\\left(0,1,10000\\right)', 'f\\left(t\\right)\\coloneq\\sin\\left(t\\right)\\cdot meter',
+    'plot\\left(x,f\\left(x\\right),2\\cdot f\\left(x\\right),3\\cdot f\\left(x\\right)\\right)', 'abcd']);
+  const ms = Date.now() - t0;
+  assert.ok(ms < 300, `three keys took ${ms} ms`); // evaluated at each key, this notebook takes over 500 ms
+});
