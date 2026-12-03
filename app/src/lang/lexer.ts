@@ -9,9 +9,14 @@ export type Token =
   | { t: 'cmd'; name: string }               // "\cdot" -> "cdot", "\," -> ","
   | { t: 'group'; tokens: Token[] }          // {...}
   | { t: 'env'; name: string; raw: string }  // \begin{name}...\end{name}, kept opaque
+  | { t: 'matrix'; name: MatrixEnv; rows: Token[][][] } // pmatrix, bmatrix, matrix: rows of cells (D038)
   | { t: 'define' }                          // ':'  ':='  '\coloneq'  '\coloneq='
   | { t: 'compare' }                         // \mathrel{\bm{=}}, \mathrel{\mathbf{=}}, \bm{=}, \mathbf{=}, \boldsymbol{=}
   | { t: 'char'; ch: string };               // any other single character
+
+// Matrix environments read into rows and cells; any other environment stays opaque (D038).
+export type MatrixEnv = 'pmatrix' | 'bmatrix' | 'matrix';
+const MATRIX_ENVS: ReadonlySet<string> = new Set(['pmatrix', 'bmatrix', 'matrix']);
 
 const COMPARE = /^(?:\\mathrel\{\s*\\(?:bm|mathbf|boldsymbol)\{\s*=\s*\}\s*\}|\\(?:bm|mathbf|boldsymbol)\{\s*=\s*\})/;
 const COLONEQ = /^\\coloneq(?![A-Za-z])\s*=?/;
@@ -89,10 +94,28 @@ function readEnv(s: string, start: number): [Token, number] {
     if (s.startsWith(begin, i)) { depth++; i += begin.length - 1; }
     else if (s.startsWith(end, i) && --depth === 0) {
       const next = i + end.length;
+      if (MATRIX_ENVS.has(name)) return [{ t: 'matrix', name: name as MatrixEnv, rows: matrixRows(s.slice(start + begin.length, i)) }, next];
       return [{ t: 'env', name, raw: s.slice(start, next) }, next];
     }
   }
   throw new CellError('unparseable'); // unterminated environment
+}
+
+// The body of a matrix environment as rows (split at \\) of cells (split at &). It is lexed as a group,
+// so a comment (\#) inside it is an error. A trailing \\ adds no empty row.
+function matrixRows(body: string): Token[][][] {
+  const [tokens, close] = lexSeq(`${body}}`, 0, true);
+  if (close !== body.length) throw new CellError('unparseable'); // a stray '}' inside the matrix
+  const rows: Token[][][] = [[[]]];
+  for (const tok of tokens) {
+    const row = rows[rows.length - 1];
+    if (tok.t === 'cmd' && tok.name === '\\') rows.push([[]]);
+    else if (tok.t === 'char' && tok.ch === '&') row.push([]);
+    else row[row.length - 1].push(tok);
+  }
+  const last = rows[rows.length - 1];
+  if (rows.length > 1 && last.length === 1 && last[0].length === 0) rows.pop();
+  return rows;
 }
 
 function printToken(tok: Token): string {
@@ -102,6 +125,7 @@ function printToken(tok: Token): string {
     case 'cmd': return `\\${tok.name}`;
     case 'group': return `{${print(tok.tokens)}}`;
     case 'env': return tok.raw;
+    case 'matrix': return `\\begin{${tok.name}}${tok.rows.map((r) => r.map(print).join('&')).join('\\\\')}\\end{${tok.name}}`;
     case 'define': return '\\coloneq';
     case 'compare': return '\\mathrel{\\bm{=}}';
     case 'char': return tok.ch;

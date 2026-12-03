@@ -83,6 +83,9 @@ function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator): Token[] {
     } else if (tok.t === 'group') {
       out.push({ t: 'group', tokens: resolveTokens(tok.tokens, evalIndex) });
       i++;
+    } else if (tok.t === 'matrix') {
+      out.push({ ...tok, rows: tok.rows.map((r) => r.map((c) => resolveTokens(c, evalIndex))) });
+      i++;
     } else {
       out.push(tok);
       i++;
