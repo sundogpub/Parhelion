@@ -199,3 +199,15 @@ test('a leftover unit after the requested one follows the same rule (D036)', () 
   const r = run('v\\coloneq3\\cdot\\frac{meter}{second}', 'v^2=kilogram');
   assert.equal(last(r).displayLatex, 'v^2=9\\cdot \\mathrm{kilogram}\\cdot \\frac{\\mathrm{m}^{2}}{\\mathrm{kg}\\cdot \\mathrm{s}^{2}}');
 });
+
+test('a comment is reported as text and never evaluated (D037)', () => {
+  const r = run('x\\coloneq2\\#\\text{ initial value}', 'x=', 'x=\\#\\text{ shown}', '\\#\\text{ just a note}', 'y\\coloneq z\\#\\text{ z is missing}');
+  assert.equal(r[0].displayLatex, 'x\\coloneq2');
+  assert.equal(r[0].comment, 'initial value');
+  assert.equal(r[1].displayLatex, 'x=2');
+  assert.equal(r[1].comment, undefined);
+  assert.deepEqual([r[2].displayLatex, r[2].comment], ['x=2', 'shown']);
+  assert.deepEqual([r[3].displayLatex, r[3].comment, r[3].error, r[3].diagnostics], ['', 'just a note', undefined, []]);
+  assert.equal(r[4].diagnostics[0].message, 'z is not defined');
+  assert.equal(r[4].comment, 'z is missing');
+});
