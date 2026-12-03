@@ -7,6 +7,8 @@ import { chromium, type Page } from 'playwright-core';
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+// E2E_TIMEOUT (ms, default 10 000): raise it on a slow machine, where loading the app can take most of 10 s.
+export const TIMEOUT = Number(process.env.E2E_TIMEOUT ?? 10_000);
 export const CHROME_PATH = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 // Pass as a test option: tests are skipped (not failed) when Chrome is not installed.
 export const skipWithoutChrome: string | false = existsSync(CHROME_PATH) ? false : `Google Chrome not found at ${CHROME_PATH} (set CHROME_PATH)`;
@@ -22,7 +24,7 @@ export async function startApp(query = '', init?: string): Promise<{ page: Page;
   const close = async (): Promise<void> => { await browser.close(); await ctx.dispose(); };
   try {
     const page = await (await browser.newContext()).newPage(); // a context, so tests can open a second tab
-    page.setDefaultTimeout(10_000);
+    page.setDefaultTimeout(TIMEOUT);
     if (init) await page.addInitScript(init);
     await page.goto(`http://127.0.0.1:${port}/web/index.html${query ? `?${query}` : ''}`);
     await page.waitForFunction(() => document.querySelectorAll('#cells .cell math-field.edit').length > 0);

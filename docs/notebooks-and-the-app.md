@@ -15,6 +15,20 @@ A notebook file can't be opened on its own by double-clicking it or dragging it 
 
 Notebooks are never uploaded. They stay on the user's own computer, and all calculation happens in the user's browser.
 
+## Opening a notebook from a link
+
+A notebook can also be opened in one click. An instructor or a book puts a link like this on a course page or in an email:
+
+`https://parhelion.sdplearning.com/?open=https://coursesite.edu/physics101/hw3.smnb`
+
+Clicking it opens Parhelion with the notebook already loaded. Notebooks on the Parhelion site itself, such as the help notebooks, use a short path: `https://parhelion.sdplearning.com/?open=help/plotting.smnb`.
+
+- The notebook opened is the student's own copy. They can change it freely; **Save** asks where to put it on their own computer. Nothing is written back to the site the notebook came from.
+- A notebook from another site shows "Opened from coursesite.edu" under the toolbar, so it is never mistaken for part of Parhelion.
+- Reloading the page keeps the student's changes.
+- Some websites do not let other sites read their files (many course sites and Google Drive among them). Parhelion then says so, plainly as that website's setting, and offers the file to download and an **Open…** button to load it, which takes two steps instead of one. GitHub Pages works as it is, and so does `sdplearning.com` for folders set up for it.
+- A link to a file whose own address has a `?` part with `&` in it (`…/get?file=hw3&term=fall`) must have that address encoded, or the browser cuts it short. Ordinary file addresses, like the examples above, need nothing.
+
 ## Working offline
 
 - A connection is needed only to load the app.

@@ -6,6 +6,7 @@ import type { CellResult } from '../eval/evaluate.ts';
 import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
 import { notebookMenuItems } from './menu.ts';
 import { commentStart } from '../lang/comment.ts';
+import { SAFE_MACROS } from '../notebook/safe-latex.ts';
 
 export type MoveDirection = 'upward' | 'downward' | 'forward' | 'backward';
 export interface CellHandlers {
@@ -15,6 +16,15 @@ export interface CellHandlers {
   onFocus(id: string): void; // the cell gained focus (the app remembers it as the current cell)
   onNewCell(id: string): void; // start a new math cell below (Shift+Enter in a text cell, D030)
   onImage(id: string, file: File): void; // an image pasted or dropped into a Markdown cell (D030)
+}
+
+// MathLive's macros can only be read once a field is mounted. The field is drawn again with them, so styling
+// commands in a notebook's math never reach the page (F042).
+function safeMacros(mf: MathfieldElement): void {
+  mf.macros = { ...mf.macros, ...SAFE_MACROS };
+  const value = mf.value;
+  mf.value = '';
+  mf.value = value;
 }
 
 export class CellView {
@@ -79,7 +89,8 @@ export class CellView {
       handlers.onKey(this.id, e);
     }, true);
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
-    this.view.addEventListener('mount', () => { this.view.menuItems = []; });
+    this.view.addEventListener('mount', () => { this.view.menuItems = []; safeMacros(this.view); });
+    this.edit.addEventListener('mount', () => safeMacros(this.edit));
     // Clicking the result view edits the cell; the view itself never takes focus.
     this.view.addEventListener('pointerdown', (e) => { e.preventDefault(); this.focus('end'); });
   }

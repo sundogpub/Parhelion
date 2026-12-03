@@ -12,6 +12,7 @@ import type { CellResult } from '../eval/evaluate.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { TextView } from './text-view.ts';
 import { convertLatexToMarkup } from 'mathlive';
+import { SAFE_MACROS } from '../notebook/safe-latex.ts';
 
 type View = CellView | TextView;
 
@@ -140,7 +141,7 @@ export class UnitsDialog {
       const source = this.state.edits[symbol] ?? e.source;
       const entry = el('div', 'entry');
       entry.tabIndex = 0;
-      entry.innerHTML = convertLatexToMarkup(source);
+      entry.innerHTML = convertLatexToMarkup(source, { macros: SAFE_MACROS }); // a notebook's own text (F042)
       const message = el('div', 'message');
       const box = el('div', 'cell');
       box.dataset.id = id;

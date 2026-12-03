@@ -10,6 +10,7 @@ import { createFileAccess } from './platform/files.ts';
 import { localAutosave } from './platform/autosave.ts';
 import { ModuleLibrary } from './platform/module-library.ts';
 import { APP_VERSION } from './version.ts';
+import { resolveLink } from './platform/open-link.ts';
 
 // The build copies MathLive's fonts next to the page (D040), so the app works from any folder on any server.
 MathfieldElement.fontsDirectory = new URL('vendor/fonts', document.baseURI).href;
@@ -23,14 +24,18 @@ for (const id of ['app-version', 'colophon-version']) byId(id).textContent = APP
 // and removes MathLive's focus ring, which no print style can reach.
 window.addEventListener('beforeprint', () => (document.activeElement as HTMLElement | null)?.blur());
 // ?files=download forces the download fallback (used by the end-to-end tests).
-const files = createFileAccess(new URLSearchParams(location.search).get('files') === 'download');
+const params = new URLSearchParams(location.search);
+const files = createFileAccess(params.get('files') === 'download');
+// ?open=<path or URL>: open that notebook (D041).
+const openParam = params.get('open');
+const link = openParam === null ? null : resolveLink(openParam, new URL(location.href)) ?? 'bad-link';
 const cellTypeMenu = byId('cell-type') as HTMLSelectElement;
 const browserStorage = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const library = new ModuleLibrary(browserStorage(), nextId);
 const app = new NotebookApp(byId('cells'),
   { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement,
-    moduleProblems: byId('module-problems') as HTMLDialogElement },
-  { nextId, files, autosave: localAutosave(), library });
+    moduleProblems: byId('module-problems') as HTMLDialogElement, source: byId('source'), linkFailure: byId('link-failure') as HTMLDialogElement },
+  { nextId, files, autosave: localAutosave(), library, link });
 
 byId('new').addEventListener('click', () => app.newNotebook());
 byId('open').addEventListener('click', () => void app.open());

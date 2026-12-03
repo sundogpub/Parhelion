@@ -4,6 +4,7 @@
 import MarkdownIt from 'markdown-it';
 import { convertLatexToMarkup } from 'mathlive';
 import type { Attachments } from './model.ts';
+import { SAFE_MACROS } from './safe-latex.ts';
 
 interface Math { latex: string; display: boolean }
 
@@ -91,7 +92,7 @@ function mathHtml({ latex, display }: Math): string {
   const source = `<span class="math-source">${escapeHtml(delim + latex + delim)}</span>`;
   if (HTML_COMMANDS.test(latex)) return source;
   try {
-    const markup = convertLatexToMarkup(latex, { defaultMode: display ? 'math' : 'inline-math' });
+    const markup = convertLatexToMarkup(latex, { defaultMode: display ? 'math' : 'inline-math', macros: SAFE_MACROS });
     if (markup.includes('ML__error')) return source; // something MathLive cannot draw: show the source
     return `<span class="math${display ? ' display' : ''}">${markup}</span>`;
   } catch { return source; }

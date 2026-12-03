@@ -343,7 +343,7 @@ F008: identical results after a JSON round-trip of `{cells:[{id, source}]}`. Bro
 - Storing derived results: stale after edits or engine upgrades (D001).
 
 **Revisit if:**  
-Student testing shows that download-style saving in Safari/Firefox loses work or confuses students; instructor-supplied exercises (Phase 4) need loading from a URL; or a desktop wrapper is adopted.
+Student testing shows that download-style saving in Safari/Firefox loses work or confuses students; instructor-supplied exercises (Phase 4) need loading from a URL; or a desktop wrapper is adopted. (Loading from a URL: decided in D041.)
 
 ---
 
@@ -858,6 +858,32 @@ Release build checked in Chrome (no failed requests or console errors; header at
 
 **Revisit if:**  
 The app needs offline loading (a service worker), a second deployment target, or the EU becomes a commercial market for Sundog (then have a trademark attorney confirm the name).
+
+---
+
+### D041 — Notebooks open from a link, `?open=<path or URL>` (decided; implemented)
+
+**Decision:**  
+- **Links.** `https://parhelion.sdplearning.com/?open=help/plotting.smnb` opens a notebook on the Parhelion site; `?open=https://coursesite.edu/physics101/hw3.smnb` one on another site, where that site lets browsers read it. The browser fetches the file itself; the Parhelion server never sees it, and stays a static site (D040).
+- **A copy.** The notebook opens as Open would (a module too), titled with its file name and with no file handle, so the first Save asks where to put it on the user's computer. The address keeps `?open=`, so it can be copied and shared.
+- **Autosave.** A tab started from a link restores its own unsaved work only if that work was made under the same link (a reload); work from another link or a plain start in the same tab is moved aside for the next plain start to adopt, and the new link opens. It never adopts work left by a closed tab, which stays for the next plain start (`AutosaveStore.load({ adopt: false, link })`; entries record the tab's link). The cells take no input while the file arrives ("Opening hw3.smnb…"); if another notebook is opened, or this one changes, meanwhile, the link is not applied ("hw3.smnb was not opened: this tab's notebook changed while it was arriving."). A site that has not answered in 30 s is reported as refusing (Parhelion's own site: unreachable).
+- **Failures** get a dialog that says whose problem it is: another site that does not let browsers read the file ("coursesite.edu does not allow this notebook to be opened directly from a link. This is a setting of that website, not a problem with Parhelion."), with a link to the file and an Open… button; an HTTP error; not a notebook; a newer format; offline; Parhelion's own site unreachable; too large; a link that is not one Parhelion opens. Copy in `app/src/platform/open-link.ts`.
+- **Safety.** A link puts someone else's content under the Parhelion address in one click, so: only `https:` URLs and paths on the Parhelion site (`http:` only when the page itself is `http:`, in development); no cookies sent to other sites; 20 MB at most; a notebook from another site shows "Opened from coursesite.edu" under the header until it is saved, replaced, or New; and MathLive's `\htmlStyle`, `\cssId`, `\class` and `\htmlData` draw only their content wherever math is drawn: math-fields, plot labels and legends, Markdown, and the Units dialog (F042, `app/src/notebook/safe-latex.ts`).
+- **Hosting.** Help notebooks ship in the build. Other notebooks never go in `/var/www/parhelion` (each deploy replaces it); the owner's own exercises live on `sdplearning.com`, which needs an `Access-Control-Allow-Origin` header for their folder (`docs/deploying.md`).
+
+**Reason:**  
+Owner's direction (2026-12-03): opening a prepared notebook took three steps (download it, open Parhelion, Open the file); it should take one click, for instructors' exercises, a book's exercises, and the help notebooks to come. The owner chose links to any site that allows it over links to the Parhelion site only, and asked that a refusal make plain the problem lies with the other site.
+
+**Evidence / context:**  
+Unit tests `app/test/open-link.test.ts`; end-to-end `app/e2e/open-link.test.ts` (each kind of failure, reload, closed-tab work, a slow fetch, a module link, F042). F042 for the styling commands. Design `docs/superpowers/specs/2026-12-03-open-by-link-design.md`; plan `docs/superpowers/plans/2026-12-03-open-by-link.md`.
+
+**Alternatives considered:**  
+- A relay on the Parhelion server that fetches files for the browser: avoids refusals, but makes the site a service, needs limits against being an open relay, lets the server see what people open, and still cannot read files behind a course-site login.
+- Links to the Parhelion site only: simplest, but instructors could not link to their own files.
+- A list of approved hosts, or signed notebooks: would defeat instructors hosting their own files, or add much complexity for little protection.
+
+**Revisit if:**  
+Instructors keep meeting hosts that refuse; accounts or a server arrive (Phase 8); or Markdown images from other sites (which let that site see who opened a notebook, as with Open) become a concern.
 
 ---
 

@@ -1,0 +1,24 @@
+{
+  "format": "semantic-math-notebook",
+  "formatVersion": 1,
+  "app": "0.2.0",
+  "engine": "0.148.0",
+  "cells": [
+    {
+      "id": "a",
+      "type": "math",
+      "source": "a\\coloneq2"
+    },
+    {
+      "id": "b",
+      "type": "math",
+      "source": "a="
+    }
+  ],
+  "units": {
+    "version": 1,
+    "edits": {},
+    "removed": [],
+    "cells": []
+  }
+}
