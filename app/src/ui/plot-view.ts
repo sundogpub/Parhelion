@@ -1,6 +1,7 @@
 // Draws a plot cell's chart (D039): an SVG of the axes and curves, with HTML around it for the title,
 // the axis labels and the legend, so typed expressions can be drawn as math by MathLive.
 import { convertLatexToMarkup } from 'mathlive';
+import { SAFE_MACROS } from '../notebook/safe-latex.ts';
 import type { PlotData, Label } from '../eval/plot.ts';
 import { niceTicks, tickText } from './ticks.ts';
 
@@ -26,7 +27,7 @@ function labelElement(label: Label, className: string): HTMLElement | null {
   const el = div(className);
   if ('text' in label) { el.textContent = label.text; return el; }
   if (label.latex === '' && label.unit === undefined) return null;
-  if (label.latex !== '') el.innerHTML = convertLatexToMarkup(label.latex);
+  if (label.latex !== '') el.innerHTML = convertLatexToMarkup(label.latex, { macros: SAFE_MACROS });
   if (label.unit !== undefined) el.append(`${label.latex === '' ? '' : ' '}(${label.unit})`);
   return el;
 }
@@ -93,7 +94,7 @@ export function renderPlot(plot: PlotData, width: number): HTMLElement {
       const sample = svg('svg', { width: 28, height: 10 });
       sample.append(svg('line', { class: `curve curve-${(i % 6) + 1}`, x1: 1, x2: 27, y1: 5, y2: 5, 'stroke-dasharray': DASHES[i % 6] }));
       const name = document.createElement('span');
-      name.innerHTML = convertLatexToMarkup(latex);
+      name.innerHTML = convertLatexToMarkup(latex, { macros: SAFE_MACROS });
       entry.append(sample, name);
       legend.append(entry);
     });

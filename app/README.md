@@ -14,6 +14,7 @@ npm run typecheck  type-check with tsc
 On Linux without Chrome, `npx playwright-core install chromium` downloads Chromium into `~/.cache/ms-playwright`;
 then run `CHROME_PATH=$(ls ~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | tail -1) npm run e2e`.
 The end-to-end tests press Meta for Cmd and some wait on timing tuned for a Mac, so a few may fail on a slow Linux server.
+There, set `E2E_TIMEOUT=30000` (milliseconds; default 10 000): loading the app can take most of 10 s, and run one test file at a time with nothing else running.
 
 Layers:
 

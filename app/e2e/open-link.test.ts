@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright-core';
-import { startApp, skipWithoutChrome, shown, sources, typeInto, waitForSources } from './harness.ts';
+import { startApp, skipWithoutChrome, TIMEOUT, shown, sources, typeInto, waitForSources } from './harness.ts';
 
 const LINKED = readFileSync(fileURLToPath(new URL('fixtures/linked.smnb', import.meta.url)), 'utf8');
 const LINKED_SOURCES = ['a\\coloneq2', 'a='];
@@ -38,7 +38,7 @@ const opts = { skip: skipWithoutChrome };
 // Each case gets a new tab: a tab keeps its own autosave across navigations, as a reload does.
 async function openTab(query: string, init?: string): Promise<Page> {
   const tab = await app.page.context().newPage();
-  tab.setDefaultTimeout(10_000);
+  tab.setDefaultTimeout(TIMEOUT);
   if (init) await tab.addInitScript(init);
   await tab.goto(`${base}?${query}`);
   await tab.waitForFunction(() => document.querySelectorAll('#cells .cell math-field.edit').length > 0);
@@ -174,5 +174,30 @@ test('the shown result uses the linked definitions', opts, async () => {
   const tab = await openTab('open=../e2e/fixtures/linked.smnb');
   await waitShown(tab, 1, 'a=2');
   assert.equal(await shown(tab, 1), 'a=2');
+  await tab.close();
+});
+
+// F042: a notebook's math cannot lay anything over the page, or give it ids, classes or data.
+test('LaTeX in a linked notebook cannot restyle the page (F042)', opts, async () => {
+  const tab = await openTab('open=../e2e/fixtures/styled.smnb');
+  await tab.waitForFunction(() => document.querySelectorAll('#cells .cell').length === 4);
+  await tab.waitForFunction(() => document.querySelectorAll('#cells math-field.edit').length === 4);
+  await tab.locator('header h1').click();
+  await tab.waitForTimeout(500);
+  const found = await tab.evaluate(() => {
+    const hits: string[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      for (const el of root.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        if (getComputedStyle(el).position === 'fixed' && r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) hits.push(`covers:${el.tagName}`);
+        if (el.id === 'probe-id' || el.classList.contains('probe-class') || el.hasAttribute('data-probe')) hits.push(`marked:${el.tagName}`);
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(document);
+    return hits;
+  });
+  assert.deepEqual(found, []);
+  assert.match((await sources(tab))[0], /^\\htmlStyle/); // the source itself is kept
   await tab.close();
 });

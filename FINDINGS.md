@@ -595,6 +595,16 @@ Consequences observed:
 
 **Implication:** When a result is a quantity of magnitude exactly 0, the app checks the expression for a non-real factor multiplied by a unit and treats the value as not a number (`imaginaryTimesUnit` in `app/src/eval/units.ts`). Not caught: the same product inside a user function's body (`f(t):=√(t−1)·m` gives 0 m at t = 0).
 
+### F042 — LaTeX in a math cell or plot label can restyle the page; macros that drop the styling stop it
+
+**Question:** Do MathLive's `\htmlStyle`, `\cssId`, `\class` and `\htmlData` in a notebook's math reach the page, and does overriding them with macros neutralize them (guard 5 of D041)?
+
+**Test / experiment:** `phase0/probes/56-latex-html-commands.mjs` (MathLive 0.111.0, Chromium 153, 2026-12-03): `convertLatexToMarkup` with and without macros `{ htmlStyle|cssId|class|htmlData: { args: 2, def: '#2' } }`; in the app, math cells loaded with `\htmlStyle{position:fixed;top:0;left:0;width:100vw;height:100vh;background:red}{x}` (edit field, result view, a plot legend) and with `\cssId`, `\class`, `\htmlData`, then searched for elements covering the viewport or carrying the probe's id, class or data, including inside shadow roots.
+
+**Result:** Without macros, all four commands pass through `convertLatexToMarkup`, and in the app a `<span>` covers the whole viewport from a math cell's edit field and result view; the id, class and data appear on elements. (The probe's plot case drew no plot: the evaluator rejects `\htmlStyle` in an expression, so typed math cannot reach a plot label or legend today; the covering span there came from the cell's edit field.) With the macros set on each math-field (and passed to `convertLatexToMarkup`), nothing covers the viewport and nothing carries the probe's markers; the cell's source still contains the command, and its content (`x`) is still drawn.
+
+**Implication:** A shared notebook, and since D041 a one-click link, could cover or imitate Parhelion's page. The app sets the four macros on every math-field and passes them wherever it draws LaTeX itself (plot labels and legends, as a precaution; Markdown math, which also keeps showing such math as source). `\style`, in the Markdown guard's list, is not a MathLive command.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
