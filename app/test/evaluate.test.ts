@@ -35,9 +35,9 @@ test('= always shows a number; stored values stay exact (D019)', () => {
 });
 
 test('plain e and i are names; the constants are separate (D018)', () => {
-  const r = run('e\\coloneq3', 'i\\coloneq2', 'x_i\\coloneq5', 'x_2=', '\\exponentialE^{\\imaginaryI\\cdot\\pi}=');
-  assert.equal(r[3].displayLatex, 'x_2=5');
-  assert.equal(r[4].displayLatex, '\\exponentialE^{\\imaginaryI\\cdot\\pi}=-1');
+  const r = run('e\\coloneq3', 'i\\coloneq2', 'x\\coloneq\\begin{pmatrix}0\\\\ 0\\end{pmatrix}', 'x_i\\coloneq5', 'x_2=', '\\exponentialE^{\\imaginaryI\\cdot\\pi}=');
+  assert.equal(r[4].displayLatex, 'x_2=5');
+  assert.equal(r[5].displayLatex, '\\exponentialE^{\\imaginaryI\\cdot\\pi}=-1');
   const used = run('e\\coloneq3', 'i\\coloneq2', 'e=', 'i=', 'e\\cdot i=');
   assert.deepEqual(used.slice(2).map((c) => c.displayLatex), ['e=3', 'i=2', 'e\\cdot i=6']);
 });
@@ -175,12 +175,12 @@ test('Δx and Δt are names; other Greek letters before a name are still implied
 });
 
 test('labels with digits: the screenshot case defines ρ(Z) from ρ.0 without a recursion error', () => {
-  const r = run('\\rho.0\\coloneq2', '\\rho\\left(Z\\right)\\coloneq\\rho.0\\cdot Z', '\\rho\\left(3\\right)=', '\\rho_0=', 'X.12\\coloneq5', 'X_{12}=');
+  const r = run('\\rho.0\\coloneq2', '\\rho\\left(Z\\right)\\coloneq\\rho.0\\cdot Z', '\\rho\\left(3\\right)=', '\\rho.0=', 'X.12\\coloneq5', 'X.12=');
   assert.deepEqual(r.flatMap((c) => [...c.diagnostics.map((d) => d.message), ...(c.error ? [c.error.message] : [])]), []);
   assert.equal(r[2].displayLatex, '\\rho\\left(3\\right)=6');
-  assert.equal(r[3].displayLatex, '\\rho_0=2');
+  assert.equal(r[3].displayLatex, '\\rho_{\\mathrm{0}}=2');
   assert.equal(r[0].displayLatex, '\\rho_{\\mathrm{0}}\\coloneq2');
-  assert.equal(r[5].displayLatex, 'X_{12}=5');
+  assert.equal(r[5].displayLatex, 'X_{\\mathrm{12}}=5');
 });
 
 test('messages spell Greek names with Greek letters', () => {

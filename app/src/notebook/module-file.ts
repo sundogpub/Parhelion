@@ -84,6 +84,7 @@ export function buildModule(nb: Notebook, info: ModuleInfo, date: string, result
     const r = byId.get(c.id);
     if (c.type || !r) return;
     if (r.error) problems.push(`Cell ${i + 1}: ${r.error.message}`);
+    if (r.array) problems.push(`Cell ${i + 1}: vectors and matrices cannot be in a module yet`); // D038
     for (const d of r.diagnostics) if (d.code === 'undefined-symbol') problems.push(`Cell ${i + 1}: ${d.message}`);
   });
   problems.push(...unitProblems(nb.units ?? NO_CHANGES, tableResults));

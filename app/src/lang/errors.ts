@@ -5,7 +5,9 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'subscript-not-integer' | 'unparseable' | 'unsupported' | 'invalid-definition-target'
   | 'not-a-function' | 'function-arity' | 'recursive-function' | 'function-parameters'
   | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
-  | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice';
+  | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice'
+  | 'index-negative' | 'array-units' | 'array-shape' | 'array-scalar-add' | 'array-singular' | 'array-unsupported'
+  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -29,6 +31,18 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'variable-used-by-function': (d) => d as string, // D027; the finished sentence
   'subscript-parameter': (d) => `subscript "${d}" uses a parameter of the function, which is not allowed`,
   'subscript-call': (d) => `subscript "${d}" calls a function, which is not supported`,
+  'index-negative': (d) => `subscript "${d}" is negative`,
+  // Vectors and matrices (D038); several details are the finished sentence.
+  'array-units': (d) => d as string,
+  'array-shape': (d) => d as string,
+  'array-scalar-add': () => 'cannot add a number to a vector or matrix',
+  'array-singular': (d) => `${d} is singular (its determinant is 0) and has no inverse`,
+  'array-unsupported': () => 'this operation is not supported for vectors and matrices yet',
+  'array-function': () => 'functions of vectors and matrices are not supported yet',
+  'not-an-array': (d) => d as string,
+  'index-count': (d) => d as string,
+  'index-range': (d) => d as string,
+  'element-units': (d) => d as string,
 };
 
 export class CellError extends Error {

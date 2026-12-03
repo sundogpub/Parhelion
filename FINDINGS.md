@@ -558,6 +558,20 @@ Consequences observed:
 
 **Implication:** The unit the engine returns is not fit to show. The app chooses the shown unit from the dimension itself (D036).
 
+### F039 — The engine computes plain-number arrays, but not arrays with units; its raw parse keeps product order
+
+**Question:** Can vectors and matrices with units be evaluated by the Compute Engine (D038)?
+
+**Test / experiment:** short scripts run from `app/`, engine 0.148.0, 2026-12-03: `box(...).evaluate().N()` on lists, matrices and quantities; `ce.parse(latex, { form: 'raw' })` on vector expressions with `\operatorname{u_x}` names.
+
+**Result:**
+- Plain numbers work: `2·[1,2,3]`, sums, `Dot` (32), `Cross` (`[-3,6,-3]`), `Norm` (5), `Determinant` (−2), `Inverse`, matrix × vector.
+- Units do not: `[1,2,3]·Quantity(1,m)` → `Quantity(NaN, m)`; `Quantity([1,2,3], m)` survives alone but any arithmetic gives `NaN`; lists of quantities add and scale, but `Dot`, `Norm`, `Total` and `Determinant` stay unevaluated; mixed units times a quantity give `NaN`.
+- The raw parse keeps operand order (`M^{-1}·b` → `Multiply(Power(M, Negate(1)), b)`; the canonical form reorders it to `b·M⁻¹`). `\cdot` and `\times` both give `Multiply`; `\star` gives `Star`. `pmatrix`/`bmatrix`/`matrix` give `Matrix`; `\left|x\right|` `Abs`; `\left\Vert x\right\Vert` `Norm`; `x^{T}` and `x^{\top}` `Transpose` (but a resolved `\operatorname{u_T}` exponent is a power of tesla); `\det(M)` `Determinant`, whose canonical parse is invalid for a symbol of unknown type.
+- Element symbols such as `u_x__i2`, `rho____i0` and `u_M__i1_2` survive `\operatorname{}` unchanged; a negative index (`u_x__i-1`) does not.
+
+**Implication:** The app evaluates array expressions itself on the raw parse, with `\times` rewritten to `\star` (D038).
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

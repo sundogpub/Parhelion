@@ -78,8 +78,8 @@ test('built-in functions are not function notation errors', () => {
 });
 
 test('unsupported constructs', () => {
-  assertError('\\begin{pmatrix}1\\end{pmatrix}', 'unsupported', 'matrices are not supported yet');
-  assertError('A\\coloneq\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}', 'unsupported', 'matrices are not supported yet');
+  assertError('\\begin{vmatrix}1\\end{vmatrix}', 'unsupported', 'matrices are not supported yet');
+  assertError('\\begin{cases}1\\end{cases}', 'unsupported', '"cases" environments are not supported yet');
   assertError('\\int_0^1x', 'unsupported', 'integrals are not supported yet');
   assertError('\\sum_{n=1}^3n', 'unsupported', 'sums are not supported yet');
   assertError('\\prod_{n=1}^3n', 'unsupported', 'products are not supported yet');
@@ -89,4 +89,10 @@ test('unsupported constructs', () => {
 test('unparseable input', () => {
   assertError('\\frac{', 'unparseable', 'cannot parse this expression');
   assertError('x\\coloneq', 'unparseable', 'cannot parse this expression');
+});
+
+test('a matrix literal parses, and names inside it are resolved (D038)', () => {
+  const p = parse('x\\coloneq\\begin{pmatrix}a\\\\ 2\\end{pmatrix}\\cdot meter');
+  assert.equal(p.kind, 'definition');
+  assert.deepEqual(p.names, ['u_a', 'u_meter']);
 });

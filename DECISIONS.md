@@ -185,7 +185,7 @@ The `u.` notation reads badly to students; a different separator can be swapped 
 ### D009 — Two subscript kinds (decided)
 
 **Decision:**  
-(1) Named: `x.abs` or `x_{\mathrm{abs}}`, a label, renders upright. *(In `app/`, 2026-12-02: the field shows `x.abs` as typed while it is edited; the cell's read-only view, D021, shows it as `x_{\mathrm{abs}}`. The stored source is never rewritten.)* (2) Index: `x_j` / `x_{expr}`, the expression must evaluate to an integer using symbols defined in earlier cells, otherwise an error; `x_j` denotes the same variable as the literal `x_<value>`. Both are resolved to flat symbols by our normalization layer (D005).
+(1) Named: `x.abs` or `x_{\mathrm{abs}}`, a label, renders upright. *(In `app/`, 2026-12-02: the field shows `x.abs` as typed while it is edited; the cell's read-only view, D021, shows it as `x_{\mathrm{abs}}`. The stored source is never rewritten.)* (2) Index: `x_j` / `x_{expr}`, the expression must evaluate to an integer using symbols defined in earlier cells, otherwise an error; ~~`x_j` denotes the same variable as the literal `x_<value>`~~ **SUPERSEDED by D038 (2026-12-03):** an index now selects an element of a vector or matrix `x`; `x_2` is no longer a name of its own. Both are resolved to flat symbols by our normalization layer (D005).
 
 **Reason:**  
 Project owner's direction. The engine's native subscript handling is unusable for definitions (F004).
@@ -718,7 +718,7 @@ Students meet the same trap outside functions (`F:mg`), or intentionally unused 
 ### D035 — Labels may contain digits; a backslash command ends at the first non-letter; messages show Greek letters (decided; implemented; extends D009)
 
 **Decision:**  
-- **Labels:** any run of letters and digits after `.` (directly after a name or a Greek letter) is a label: `\rho.0`, `X.12`, `T.2b`, `v.max`. A label of digits only is the same name as that numbered subscript (`\rho.0` is `\rho_0`, both shown ρ₀); a label with a letter in it can never meet an index.
+- **Labels:** any run of letters and digits after `.` (directly after a name or a Greek letter) is a label: `\rho.0`, `X.12`, `T.2b`, `v.max`. ~~A label of digits only is the same name as that numbered subscript (`\rho.0` is `\rho_0`, both shown ρ₀); a label with a letter in it can never meet an index.~~ **SUPERSEDED by D038 (2026-12-03):** a label is always a different name from an indexed element; `\rho.0` is a name, `\rho_0` is element 0 of the vector ρ.
 - **Backslash commands** end, as in TeX, at the first key that is not a letter: `\rho(` gives ρ followed by "(", and `.`, `_`, `:`, digits and operators work the same way. Space and Enter end it as before; `{` stays part of the command (`\mathbf{…}`).
 - **Messages** spell Greek names with Greek letters (ρ, Δt, π_1), never backslash commands.
 
@@ -780,6 +780,33 @@ Probe (2026-12-03): MathLive stores a typed `#` as `\#` and, in math mode, drops
 
 **Revisit if:**  
 Students want math or Markdown in comments, or comments in the middle of a cell.
+
+---
+
+### D038 — Vectors and matrices: one unit per array, `_` is always an index, a per-notebook index origin (decided; implemented; supersedes parts of D009 and D035)
+
+**Decision:**  
+- **Values.** A vector is a column (n×1); a matrix is r×c; a 1×n matrix is a row vector. Every element has the same dimension: elements are entered as numbers (`[3, 4]·m`) or as quantities that all have the same dimension (`[1 m, 20 cm]` is `[1, 0.2]·m`); a plain 0 fits any unit. Mixed dimensions are an error ("units do not match: m and s").
+- **Entry.** MathLive's matrix template: Ctrl+M inserts a two-element column vector, Alt+Enter adds a row, Alt+Tab a column; the cell menu's Insert Matrix and its row and column items are offered. Ctrl+8 inserts × (Mathcad's cross product key). The virtual keyboard's 123 tab has a column of vector keys: |□|, ×, □ᵀ and a two-element column vector (owner's request, 2026-12-03). `pmatrix`, `bmatrix` and `matrix` are accepted; other environments are not yet.
+- **`_` is always an index** into a vector or matrix, never part of a name: `x_2`, `x_j`, `x_{j+1}`; `M_{i,j}` for a matrix. Indices are evaluated when the cell is parsed (as D009). `x_2=` shows an element; `x_2:5` replaces one element of an existing vector (its units must match), which is a redefinition of `x` (D027, D032). A subscript on something that is not a vector or matrix says what to write instead ("x is not a vector or matrix; for a name with a subscript, use x.2"). Labels (`x.abs`, `\rho.0`) are names, always different from indexed elements.
+- **Index origin** is a per-notebook setting, saved in the file only when 0: Settings › "Indices start at 1/0" switches it. Messages state the origin ("x has 3 elements, numbered from 1; x_5 does not exist").
+- **Operations:** `+`, `−`, negation; multiplying or dividing by a number or a scalar quantity; `x·y` of two vectors is the dot product; `A·B`, `A·x`, `x^T·A` matrix products (a 1×1 result is a scalar); `x×y` the cross product of two 3-vectors; `|x|` and `‖x‖` the length; `|M|` and `det(M)` the determinant; `x^T` (also `x^{\top}`) the transpose — only in an expression that uses a vector or matrix; elsewhere `2^T` is a power of the name or unit T; `M^{-1}` the inverse, so `M^{-1}·b` solves a linear system. Units follow (det of an n×n matrix in m is in mⁿ). Anything else on an array is an error ("this operation is not supported for vectors and matrices yet").
+- **Display:** a `pmatrix` of numbers (D020) followed by the unit chosen from the dimension (D036). `x=cm` and the bold `=` work as for scalars.
+- **Not yet:** user functions taking or using whole arrays ("functions of vectors and matrices are not supported yet"; elements are fine), element-wise functions, slicing, ranges, arrays in modules (Save as module… refuses them), mixed units.
+
+**Reason:**  
+Project owner, 2026-12-03: homework needs vectors and small matrices; elements are pure numbers times one unit for the whole object; `_` should always mean an index; the index origin is a setting, 1 by default, because a series' constant term is often numbered 0. The engine cannot compute arrays with units (F039), so the app evaluates array expressions itself on the raw parse, keeping SI magnitudes and the dimension; scalar parts still go to the engine. Ctrl+M, the messages and the deferred list are Claude's calls.
+
+**Evidence / context:**  
+F039. Design: `docs/superpowers/specs/2026-12-03-vectors-design.md`; plan (with review amendments): `docs/superpowers/plans/2026-12-03-vectors.md`. Code: `app/src/eval/arrays.ts`, `app/src/lang/lexer.ts` (matrix tokens), `app/src/lang/names.ts` (`elementOf`, `elementSymbol`, `__i` encoding, transpose T, `det`), `app/src/lang/cell.ts` (array sides keep the raw parse with `\times` as `\star`), `app/src/eval/evaluate.ts`, `app/src/eval/units.ts` (dimension helpers). Tests: `app/test/arrays.test.ts`, `vectors.test.ts`, `app/e2e/vectors.test.ts`.
+
+**Alternatives considered:**  
+- Elements with different units: needed for state vectors and mixed-unit linear systems, which are rarer in homework; the engine supports neither form, so it would be the app's own work either way.
+- `x_2` as a separate name (D009 before): conflicts with indexing.
+- Binding vectors in the engine as plain matrices and computing units in a second pass: two evaluations that must agree, and the engine's canonical form reorders matrix products.
+
+**Revisit if:**  
+Students need slicing, ranges (plots will), functions of vectors, vectors in modules or mixed units. On Windows and Linux, Alt+Tab belongs to the operating system: a column is added there from the cell menu (Insert Matrix, or Add Column After inside a matrix).
 
 ---
 

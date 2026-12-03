@@ -44,7 +44,7 @@ test('a variable a function uses cannot be redefined below it (D027, review focu
   const failing = run('a\\coloneq2', 'g\\left(x\\right)\\coloneq a\\cdot x', 'a\\coloneq z+1', 'g\\left(3\\right)=', 'a=');
   assert.equal(failing[2].error?.message, msg);
   assert.deepEqual([failing[3].displayLatex, failing[4].displayLatex], ['g\\left(3\\right)=6', 'a=2']);
-  const indexed = run('x_1\\coloneq2', 'g\\left(t\\right)\\coloneq x_1\\cdot t', 'i\\coloneq1', 'x_i\\coloneq5');
+  const indexed = run('x\\coloneq\\begin{pmatrix}2\\end{pmatrix}', 'g\\left(t\\right)\\coloneq x_1\\cdot t', 'i\\coloneq1', 'x_i\\coloneq5');
   assert.equal(indexed[3].error?.code, 'variable-used-by-function');
   const twoParams = run('a\\coloneq2', 'KE\\left(m,v\\right)\\coloneq a\\cdot m\\cdot v', 'a\\coloneq1');
   assert.match(twoParams[2].error?.message ?? '', /Pass it as a parameter, KE\(m, v, a\),/);
@@ -108,16 +108,16 @@ test('no single cell can make evaluation throw (review #2)', () => {
 });
 
 test('a subscript in a function body cannot use a parameter (review #3)', () => {
-  const r = run('n\\coloneq1', 'x_1\\coloneq5', 'x_2\\coloneq7', 'g\\left(n\\right)\\coloneq x_{n}');
-  assert.equal(r[3].error?.code, 'subscript-parameter');
-  assert.equal(r[3].error?.message, 'subscript "n" uses a parameter of the function, which is not allowed');
+  const r = run('n\\coloneq1', 'x\\coloneq\\begin{pmatrix}5\\\\ 7\\end{pmatrix}', 'g\\left(n\\right)\\coloneq x_{n}');
+  assert.equal(r[2].error?.code, 'subscript-parameter');
+  assert.equal(r[2].error?.message, 'subscript "n" uses a parameter of the function, which is not allowed');
 });
 
 test('a subscript cannot call a user-defined function (review #4)', () => {
-  const r = run('f\\left(x\\right)\\coloneq z', 'x_0\\coloneq7', 'x_{f\\left(1\\right)}=');
+  const r = run('f\\left(x\\right)\\coloneq z', 'x\\coloneq\\begin{pmatrix}7\\end{pmatrix}', 'x_{f\\left(1\\right)}=');
   assert.equal(r[2].error?.code, 'subscript-call');
   assert.equal(r[2].error?.message, 'subscript "f\\left(1\\right)" calls a function, which is not supported');
-  assert.equal(last(run('x_0\\coloneq7', 'x_{\\sin\\left(0\\right)}=')).displayLatex, 'x_{\\sin\\left(0\\right)}=7');
+  assert.equal(last(run('x\\coloneq\\begin{pmatrix}7\\end{pmatrix}', 'x_{\\sin\\left(0\\right)+1}=')).displayLatex, 'x_{\\sin\\left(0\\right)+1}=7');
 });
 
 test('a function that does not use a parameter gets a warning, and is still defined', () => {

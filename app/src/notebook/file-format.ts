@@ -48,6 +48,7 @@ export function serializeNotebook(nb: Notebook): string {
     units: writeUnits(nb.units),
     ...(nb.modules?.length ? { modules: nb.modules.map((r) => ({ ...(r.url ? { url: r.url } : {}), embedded: moduleObject(r.embedded) })) } : {}),
     ...(nb.moduleInfo ? { module: { name: nb.moduleInfo.name, id: nb.moduleInfo.id, version: nb.moduleInfo.version } } : {}),
+    ...(nb.indexOrigin === 0 ? { indexOrigin: 0 } : {}),
   }, null, 2);
 }
 
@@ -68,6 +69,8 @@ export function parseNotebookFile(text: string, nextId: IdFactory):
   if (migrated && (Object.keys(migrated.edits).length || migrated.removed.length || migrated.cells.length)) notebook.units = migrated;
   if (d.modules !== undefined) notebook.modules = readModuleRefs(d.modules, nextId);
   if (d.module !== undefined) notebook.moduleInfo = readModuleInfo(d.module);
+  if (d.indexOrigin !== undefined && d.indexOrigin !== 0 && d.indexOrigin !== 1) throw new FileFormatError('not-a-notebook');
+  if (d.indexOrigin === 0) notebook.indexOrigin = 0;
   return {
     notebook,
     savedEngine,

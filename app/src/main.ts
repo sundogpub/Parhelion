@@ -35,7 +35,12 @@ byId('new-section').addEventListener('click', () => app.insertSection());
 byId('insert-image').addEventListener('click', () => app.insertImage());
 // Settings › Units… (D031)
 const settingsMenu = byId('settings-menu');
-byId('settings').addEventListener('click', () => { settingsMenu.hidden = !settingsMenu.hidden; });
+const indexOrigin = byId('index-origin');
+byId('settings').addEventListener('click', () => {
+  indexOrigin.textContent = `Indices start at ${app.indexOrigin}`; // this notebook's setting (D038)
+  settingsMenu.hidden = !settingsMenu.hidden;
+});
+indexOrigin.addEventListener('click', () => { settingsMenu.hidden = true; app.toggleIndexOrigin(); });
 document.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.settings')) settingsMenu.hidden = true; });
 const unitsDialog = new UnitsDialog(byId('units') as HTMLDialogElement,
   { nextId, changes: () => app.unitChanges, apply: (c) => app.setUnits(c), layers: () => app.moduleLayers() });

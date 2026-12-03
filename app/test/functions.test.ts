@@ -80,3 +80,8 @@ test('parameters must be distinct plain names, not units or functions', () => {
     assertError(s, 'function-parameters', msg);
   assertError('meter\\left(x\\right)\\coloneq x', 'builtin-redefinition', 'cannot redefine built-in name "meter"');
 });
+
+test('a call inside a matrix is found (D038)', () => {
+  assert.deepEqual(parse('x\\coloneq\\begin{pmatrix}f\\left(2\\right)\\\\ 1\\end{pmatrix}').calls, ['u_f']);
+  assertError('x\\coloneq\\begin{pmatrix}a\\left(2\\right)\\\\ 1\\end{pmatrix}', 'not-a-function');
+});

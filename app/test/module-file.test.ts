@@ -111,3 +111,8 @@ test("review #4: Save as module refuses a notebook whose own units have errors",
   assert.ok('problems' in r);
   assert.deepEqual(r.problems, ['Unit cell 1: w is not defined']);
 });
+
+test('a notebook that defines a vector or matrix cannot be saved as a module yet (D038)', () => {
+  const r = build({ cells: [{ id: 'a', source: 'x\\coloneq\\begin{pmatrix}1\\\\ 2\\end{pmatrix}' }, { id: 'b', source: 'x_1\\coloneq3' }] });
+  assert.deepEqual('problems' in r && r.problems, ['Cell 1: vectors and matrices cannot be in a module yet', 'Cell 2: vectors and matrices cannot be in a module yet']);
+});

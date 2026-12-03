@@ -18,6 +18,9 @@ export interface ParsedCell {
   calls: string[];     // user-defined functions called (engine symbols, sorted)
   lhsLatex?: string;   // display-in-units: the LaTeX left of '='
   rhsLatex?: string;   // display-in-units: the LaTeX right of '=' (the requested unit)
+  // A side that uses a vector or matrix (D038) keeps the engine's raw parse, with \times as Star (the cross
+  // product): the canonical form would reorder products. array is true if any side does.
+  array?: boolean;
 }
 
 const UNSUPPORTED_CMDS: Record<string, string> = {
@@ -30,6 +33,7 @@ function rejectUnsupported(tokens: Token[]): void {
     if (tok.t === 'env') throw new CellError('unsupported', /matrix$/.test(tok.name) ? 'matrices' : `"${tok.name}" environments`);
     if (tok.t === 'cmd' && UNSUPPORTED_CMDS[tok.name]) throw new CellError('unsupported', UNSUPPORTED_CMDS[tok.name]);
     if (tok.t === 'group') rejectUnsupported(tok.tokens);
+    if (tok.t === 'matrix') tok.rows.flat().forEach(rejectUnsupported);
   }
 }
 
@@ -52,16 +56,35 @@ export function containsInvisibleOperator(json: unknown): boolean {
   return Array.isArray(json) && (json[0] === 'InvisibleOperator' || json.slice(1).some(containsInvisibleOperator));
 }
 
-interface Side { json: unknown; raw: unknown }
+interface Side { json: unknown; raw: unknown; array: boolean }
 
-function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator): Side {
+// True if raw MathJSON has a matrix literal or one of the given array names (D038).
+function usesArrayNames(json: unknown, arrays: ReadonlySet<string>): boolean {
+  if (typeof json === 'string') return arrays.has(json);
+  return Array.isArray(json) && (json[0] === 'Matrix' || json.slice(1).some((j) => usesArrayNames(j, arrays)));
+}
+
+// \times as \star, so that the raw parse of an array side tells the cross product from the dot product.
+const timesAsStar = (tokens: Token[]): Token[] => tokens.map((t): Token =>
+  t.t === 'cmd' && t.name === 'times' ? { t: 'cmd', name: 'star' }
+    : t.t === 'group' ? { t: 'group', tokens: timesAsStar(t.tokens) }
+    : t.t === 'matrix' ? { ...t, rows: t.rows.map((r) => r.map(timesAsStar)) } : t);
+
+function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator, arrays: ReadonlySet<string> = new Set()): Side {
   if (tokens.length === 0) throw new CellError('unparseable');
   const latex = resolveNames(tokens, evalIndex);
   const raw = ce.parse(latex, { form: 'raw' }); // not canonicalized: implied products are still visible
   if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
+  if (!raw.isValid) throw new CellError('unparseable');
+  if (usesArrayNames(raw.json, arrays)) {
+    // On an array side, \times is the cross product and ^T the transpose (D038); elsewhere T is a name.
+    const starred = ce.parse(resolveNames(timesAsStar(tokens), evalIndex, { transpose: true }), { form: 'raw' });
+    if (!starred.isValid) throw new CellError('unparseable');
+    return { json: starred.json, raw: raw.json, array: true };
+  }
   const expr = ce.parse(latex);
-  if (!raw.isValid || !expr.isValid) throw new CellError('unparseable');
-  return { json: expr.json, raw: raw.json };
+  if (!expr.isValid) throw new CellError('unparseable');
+  return { json: expr.json, raw: raw.json, array: false };
 }
 
 function checkTargetName(target: string, builtins: ReadonlySet<string>): void {
@@ -80,7 +103,8 @@ function definitionTarget(tokens: Token[], evalIndex: IndexEvaluator, builtins: 
 
 // name(p1, …) := body (D024). Recursion is checked before calls, so r(n-1) inside r reports recursion.
 function functionDefinition(head: { name: string; params: Token[][] }, body: Token[], ce: ComputeEngine,
-                            evalIndex: IndexEvaluator, builtins: ReadonlySet<string>, fns: FunctionTable): ParsedCell {
+                            evalIndex: IndexEvaluator, builtins: ReadonlySet<string>, fns: FunctionTable,
+                            arrays: ReadonlySet<string>): ParsedCell {
   const { name } = head;
   checkTargetName(name, builtins);
   const params = head.params.map((slice) => internalName(slice, evalIndex));
@@ -95,15 +119,19 @@ function functionDefinition(head: { name: string; params: Token[][] }, body: Tok
   if (!valid) throw new CellError('function-parameters', displayName(name));
   const hidden = new Set(params as string[]);
   const calls = scanCalls(body, fns, bodyIndex, hidden);
-  const s = parseSide(body, ce, bodyIndex);
+  // A parameter hides a vector of the same name (D024), so the body is not an array side because of it.
+  const s = parseSide(body, ce, bodyIndex, new Set([...arrays].filter((n) => !hidden.has(n))));
+  if (s.array) throw new CellError('array-function'); // elements (x_2) are fine; whole arrays are not yet (D038)
   return { kind: 'function-definition', target: name, params: params as string[], rhs: s.json,
            names: symbolsOf(s.raw).filter((n) => !hidden.has(n)), calls };
 }
 
 // Precondition: every name in functions is bound in ce to a Function. The engine's raw parse reads
 // f(3)^2 or f\left(3\right) as a call only when it knows f as a function (F035).
+// arrays: the names that are vectors or matrices at this point (D038).
 export function parseCell(source: string, ce: ComputeEngine, evalIndex: IndexEvaluator,
-                          builtins: ReadonlySet<string>, functions: FunctionTable = new Map()): ParsedCell {
+                          builtins: ReadonlySet<string>, functions: FunctionTable = new Map(),
+                          arrays: ReadonlySet<string> = new Set()): ParsedCell {
   const tokens = lex(source);
   if (tokens.length === 0) return { kind: 'empty', names: [], calls: [] };
   rejectUnsupported(tokens);
@@ -117,26 +145,30 @@ export function parseCell(source: string, ce: ComputeEngine, evalIndex: IndexEva
   const calls = new Set<string>();
   const side = (toks: Token[]): Side => {
     for (const c of scanCalls(toks, functions, evalIndex)) calls.add(c);
-    return parseSide(toks, ce, evalIndex);
+    const s = parseSide(toks, ce, evalIndex, arrays);
+    if (s.array) array = true;
+    return s;
   };
+  let array = false;
+  const withArray = (c: ParsedCell): ParsedCell => (array ? { ...c, array } : c);
   const called = (): string[] => [...calls].sort();
 
-  if (relations.length === 0) { const s = side(tokens); return { kind: 'expression', lhs: s.json, names: symbolsOf(s.raw), calls: called() }; }
+  if (relations.length === 0) { const s = side(tokens); return withArray({ kind: 'expression', lhs: s.json, names: symbolsOf(s.raw), calls: called() }); }
   const r = relations[0];
   const left = tokens.slice(0, r);
   const right = tokens.slice(r + 1);
   const op = tokens[r];
   if (op.t === 'define') {
     const head = parseFunctionHead(left, evalIndex);
-    if (head) return functionDefinition(head, right, ce, evalIndex, builtins, functions);
+    if (head) return functionDefinition(head, right, ce, evalIndex, builtins, functions, arrays);
     const target = definitionTarget(left, evalIndex, builtins);
     const s = side(right);
-    return { kind: 'definition', target, rhs: s.json, names: symbolsOf(s.raw), calls: called() };
+    return withArray({ kind: 'definition', target, rhs: s.json, names: symbolsOf(s.raw), calls: called() });
   }
   const l = side(left);
-  if (op.t === 'char' && right.length === 0) return { kind: 'display', lhs: l.json, names: symbolsOf(l.raw), calls: called() };
+  if (op.t === 'char' && right.length === 0) return withArray({ kind: 'display', lhs: l.json, names: symbolsOf(l.raw), calls: called() });
   const r2 = side(right);
   const names = symbolsOf(r2.raw, symbolsOf(l.raw));
-  if (op.t === 'compare') return { kind: 'comparison', lhs: l.json, rhs: r2.json, names, calls: called() };
-  return { kind: 'display-in-units', lhs: l.json, rhs: r2.json, lhsLatex: print(left), rhsLatex: print(right), names, calls: called() };
+  if (op.t === 'compare') return withArray({ kind: 'comparison', lhs: l.json, rhs: r2.json, names, calls: called() });
+  return withArray({ kind: 'display-in-units', lhs: l.json, rhs: r2.json, lhsLatex: print(left), rhsLatex: print(right), names, calls: called() });
 }

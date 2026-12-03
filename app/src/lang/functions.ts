@@ -50,6 +50,7 @@ export function scanCalls(tokens: Token[], fns: FunctionTable, evalIndex: IndexE
     for (let i = 0; i < toks.length; ) {
       const tok = toks[i];
       if (tok.t === 'group') { walk(tok.tokens); i++; continue; }
+      if (tok.t === 'matrix') { tok.rows.flat().forEach(walk); i++; continue; }
       const n = readName(toks, i, evalIndex);
       if (!n) { i++; continue; }
       if (!hidden.has(n.internal)) {
@@ -82,6 +83,7 @@ export function containsCall(tokens: Token[], evalIndex: IndexEvaluator): boolea
   for (let i = 0; i < tokens.length; ) {
     const tok = tokens[i];
     if (tok.t === 'group') { if (containsCall(tok.tokens, evalIndex)) return true; i++; continue; }
+    if (tok.t === 'matrix') { if (tok.rows.flat().some((c) => containsCall(c, evalIndex))) return true; i++; continue; }
     const n = readName(tokens, i, evalIndex);
     if (!n) { i++; continue; }
     if (isOpenParen(tokens, n.next)) return true;
@@ -95,6 +97,7 @@ export function mentions(tokens: Token[], name: string, evalIndex: IndexEvaluato
   for (let i = 0; i < tokens.length; ) {
     const tok = tokens[i];
     if (tok.t === 'group') { if (mentions(tok.tokens, name, evalIndex)) return true; i++; continue; }
+    if (tok.t === 'matrix') { if (tok.rows.flat().some((c) => mentions(c, name, evalIndex))) return true; i++; continue; }
     const n = readName(tokens, i, evalIndex);
     if (!n) { i++; continue; }
     if (n.internal === name) return true;

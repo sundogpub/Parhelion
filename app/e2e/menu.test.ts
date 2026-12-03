@@ -17,7 +17,9 @@ test('the edit field menu offers only supported constructs (D023)', opts, async 
   await focusCell(page, 0);
   const menu = await page.locator('#cells .cell').nth(0).locator('math-field.edit').evaluate(
     (mf) => JSON.parse(JSON.stringify((mf as unknown as { menuItems: unknown[] }).menuItems)) as Item[]);
-  assert.deepEqual(ids(menu), ['insert', 'cut', 'copy', 'paste', 'select-all']);
+  // The row and column items are listed always; MathLive shows them only inside a matrix (D038).
+  assert.deepEqual(ids(menu), ['add-row-above', 'add-row-below', 'add-column-before', 'add-column-after', 'delete-row', 'delete-column',
+    'insert-matrix', 'insert', 'cut', 'copy', 'paste', 'select-all']);
   assert.deepEqual(ids(menu.find((i) => i.id === 'insert')?.submenu ?? []), ['insert-abs', 'insert-nth-root']);
 });
 

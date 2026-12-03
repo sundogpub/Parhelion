@@ -39,11 +39,19 @@ test('MathLive parentheses lex as left/right commands with chars', () => {
     [cmd('left'), ch('('), num('1'), ch('+'), num('2'), cmd('right'), ch(')')]);
 });
 
-test('an environment is one opaque env token', () => {
+test('pmatrix, bmatrix and matrix are read into rows of cells of tokens; other environments stay opaque', () => {
   const toks = lex('A\\coloneq\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}');
   assert.equal(toks.length, 3);
-  assert.equal(toks[2].t, 'env');
-  assert.equal((toks[2] as { name: string }).name, 'pmatrix');
+  assert.deepEqual(toks[2], { t: 'matrix', name: 'pmatrix', rows: [[[num('1')], [num('2')]], [[num('3')], [num('4')]]] });
+  assert.deepEqual(lex('\\begin{pmatrix}1\\\\ 2\\cdot a\\end{pmatrix}'),
+    [{ t: 'matrix', name: 'pmatrix', rows: [[[num('1')]], [[num('2'), cmd('cdot'), name('a')]]] }]);
+  assert.deepEqual(lex('\\begin{bmatrix}1 & 2\\end{bmatrix}'), [{ t: 'matrix', name: 'bmatrix', rows: [[[num('1')], [num('2')]]] }]);
+  assert.equal(lex('\\begin{vmatrix}1\\end{vmatrix}')[0].t, 'env');
+  assert.equal(lex('\\begin{cases}1\\end{cases}')[0].t, 'env');
+});
+
+test('a comment inside a matrix is not allowed (D037)', () => {
+  assert.throws(() => lex('\\begin{pmatrix}1\\#\\end{pmatrix}'), (e: unknown) => e instanceof CellError && e.code === 'unparseable');
 });
 
 test('whitespace is ignored; empty input gives no tokens', () => {
@@ -57,7 +65,7 @@ test('control symbols such as \\, are commands', () => {
 
 test('print round-trips through lex', () => {
   const sources = ['x2\\cdot3', '2a', 'x\\coloneq=3', 'x\\mathrel{\\bm{=}}y', '\\frac{1}{3}', '\\left(1+2\\right)',
-    'A\\coloneq\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}', 'v_{\\mathrm{max}}', '2\\,\\imaginaryI', 'x.abs'];
+    'A\\coloneq\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}', '\\begin{bmatrix}a\\cdot b & 2\\end{bmatrix}', 'v_{\\mathrm{max}}', '2\\,\\imaginaryI', 'x.abs'];
   for (const s of sources) assert.deepEqual(lex(print(lex(s))), lex(s), s);
 });
 
