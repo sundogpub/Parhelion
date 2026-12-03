@@ -32,6 +32,7 @@ function rejectUnsupported(tokens: Token[]): void {
   for (const tok of tokens) {
     if (tok.t === 'env') throw new CellError('unsupported', /matrix$/.test(tok.name) ? 'matrices' : `"${tok.name}" environments`);
     if (tok.t === 'cmd' && UNSUPPORTED_CMDS[tok.name]) throw new CellError('unsupported', UNSUPPORTED_CMDS[tok.name]);
+    if (tok.t === 'text') throw new CellError('text-not-label');
     if (tok.t === 'group') rejectUnsupported(tok.tokens);
     if (tok.t === 'matrix') tok.rows.flat().forEach(rejectUnsupported);
   }

@@ -96,3 +96,8 @@ test('a matrix literal parses, and names inside it are resolved (D038)', () => {
   assert.equal(p.kind, 'definition');
   assert.deepEqual(p.names, ['u_a', 'u_meter']);
 });
+
+test('text outside a plot label is an error (D039)', () => {
+  assertError('x\\coloneq\\text{abc}', 'text-not-label', 'text is only allowed as a plot label');
+  assert.equal(parse('x\\coloneq2\\#\\text{ a comment}').kind, 'definition'); // a comment is not text in the math
+});
