@@ -31,7 +31,7 @@ const button = (text: string, cls: string, title: string | undefined, onClick: (
   return b;
 };
 
-function header(dialog: HTMLDialogElement, title: string): HTMLElement {
+export function dialogHeader(dialog: HTMLDialogElement, title: string): HTMLElement {
   const h = el('header');
   h.append(el('h2', undefined, title), button('✕', 'close', 'Close', () => dialog.close()));
   return h;
@@ -41,7 +41,7 @@ function header(dialog: HTMLDialogElement, title: string): HTMLElement {
 export function showProblems(dialog: HTMLDialogElement, heading: string, problems: readonly string[]): void {
   const list = el('ul');
   for (const p of problems) list.append(el('li', undefined, p));
-  dialog.replaceChildren(header(dialog, heading), list);
+  dialog.replaceChildren(dialogHeader(dialog, heading), list);
   dialog.showModal();
 }
 
@@ -66,7 +66,7 @@ export function askModuleName(dialog: HTMLDialogElement, suggested: string, chec
     dialog.close();
     save(name); // still inside the click or Enter, so the save picker may open
   });
-  dialog.replaceChildren(header(dialog, 'Save as module'), form);
+  dialog.replaceChildren(dialogHeader(dialog, 'Save as module'), form);
   dialog.showModal();
   input.select();
 }
@@ -177,7 +177,7 @@ export class ModulesDialog {
     const help = el('p', 'help', 'Make a module from any notebook with Save as module…. Keep that notebook: it holds your checks, and the module is saved again from it. Removing a module from the library never breaks a notebook: each notebook keeps a copy of the modules it uses.');
     const message = el('p', 'modules-message', this.message);
     message.hidden = this.message === '';
-    this.dialog.replaceChildren(header(this.dialog, 'Modules'), message, uses, lib, help);
+    this.dialog.replaceChildren(dialogHeader(this.dialog, 'Modules'), message, uses, lib, help);
   }
 
   // Use a module in this notebook: the newest of the given copy and the installed copy of the same module.

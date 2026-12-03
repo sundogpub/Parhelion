@@ -12,7 +12,9 @@ import { resolveModules } from '../notebook/resolve-modules.ts';
 import type { ModuleLibrary } from '../platform/module-library.ts';
 import type { ModuleFile, ModuleInfo, ModuleRef } from '../notebook/model.ts';
 import type { FileAccess } from '../platform/files.ts';
-import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
+import type { AutosaveEntry, AutosaveStore, WriteResult } from '../platform/autosave.ts';
+import { fetchLink, failureMessage, type Link, type LinkFailure } from '../platform/open-link.ts';
+import { showLinkFailure } from './open-link-dialog.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { SectionView } from './section-view.ts';
 import { TextView } from './text-view.ts';
@@ -28,11 +30,14 @@ function viewFor(cell: Cell, handlers: CellHandlers): View {
   return new CellView(cell, handlers);
 }
 
-export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore; library: ModuleLibrary }
+// link: the notebook named by ?open= (D041); 'bad-link' when that is not a link Parhelion opens.
+export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore; library: ModuleLibrary;
+  link?: Link | 'bad-link' | null }
 // The toolbar elements the app writes to; cellType is the Cell menu, insertImage the "Insert image…" button (D030).
-// moduleProblems: the dialog listing why Save as module… was refused (D033).
+// moduleProblems: the dialog listing why Save as module… was refused (D033). source: the "Opened from …" line and
+// linkFailure: the dialog for a link that cannot be opened (D041).
 export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement;
-  moduleProblems: HTMLDialogElement }
+  moduleProblems: HTMLDialogElement; source: HTMLElement; linkFailure: HTMLDialogElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
 
@@ -47,6 +52,8 @@ export class NotebookApp {
   private nb: Notebook;
   private fileName: string | null = null;
   private handle: unknown | null = null;
+  // The other site this notebook was opened from by a link, until it is saved or replaced (D041).
+  private from: string | null = null;
   private savedText: string; // serialized notebook at the last New, Open or Save
   private saving = false;
   private savingModule = false;
@@ -82,7 +89,7 @@ export class NotebookApp {
     this.savedText = serializeNotebook(this.nb);
     this.render();
     void this.views.get(this.nb.cells[0].id)?.focus('end');
-    void this.restoreAutosave();
+    void this.start();
     window.addEventListener('keydown', (e) => this.onGlobalKey(e), true);
     window.addEventListener('pointerdown', () => { this.pending = null; }, true); // a click ends any typing hold
     window.addEventListener('beforeunload', (e) => { if (this.dirty) e.preventDefault(); });
@@ -100,6 +107,7 @@ export class NotebookApp {
     this.nb = nb;
     this.fileName = fileName;
     this.handle = handle;
+    this.from = null;
     this.savedText = serializeNotebook(nb);
     this.opts.autosave.clear();
     this.openNotices = [];
@@ -220,6 +228,7 @@ export class NotebookApp {
       if (!result) return;
       this.fileName = result.name;
       this.handle = result.handle;
+      this.from = null; // now the user's own file
       this.savedText = text;
       this.setStatus('');
       this.updateAutosave(); // edits typed during the save stay protected
@@ -236,9 +245,38 @@ export class NotebookApp {
     this.insertAfter(this.nb.cells[this.nb.cells.length - 1].id);
   }
 
-  private async restoreAutosave(): Promise<void> {
-    const saved = await this.opts.autosave.load();
-    if (!saved) return;
+  // A plain start restores unsaved work, adopting a closed tab's. A link restores only this tab's own work
+  // (a reload), else opens the link (D041).
+  private async start(): Promise<void> {
+    const link = this.opts.link ?? null;
+    if (link === null) { const saved = await this.opts.autosave.load(); if (saved) this.restore(saved); return; }
+    if (link === 'bad-link') { this.showLinkFailure({ kind: 'bad-link' }, null); return; }
+    const saved = await this.opts.autosave.load({ adopt: false });
+    if (saved) { this.restore(saved); return; }
+    // Nothing typed while the file arrives could be kept, so the cells take no input meanwhile.
+    this.host.inert = true;
+    this.setStatus(`Opening ${link.fileName}…`);
+    const got = await fetchLink(link, fetch, navigator.onLine);
+    this.host.inert = false;
+    this.setStatus('');
+    if (!('text' in got)) { this.showLinkFailure(got, link); return; }
+    try {
+      this.openText(got.text, link.fileName, null);
+    } catch (e) {
+      if (!(e instanceof FileFormatError)) throw e;
+      const notNotebook = e.code === 'not-json' || e.code === 'not-a-notebook' || e.code === 'not-a-module';
+      this.showLinkFailure(notNotebook ? { kind: 'not-notebook' } : { kind: 'format', message: e.message }, link);
+      return;
+    }
+    this.from = link.sameSite ? null : link.host;
+    this.updateTitle();
+  }
+
+  private showLinkFailure(f: LinkFailure, link: Link | null): void {
+    showLinkFailure(this.chrome.linkFailure, failureMessage(f, link), link, () => void this.open());
+  }
+
+  private restore(saved: AutosaveEntry): void {
     try {
       this.nb = parseNotebookFile(saved.text, this.opts.nextId).notebook;
     } catch {
@@ -247,6 +285,7 @@ export class NotebookApp {
     }
     this.fileName = saved.name;
     this.handle = null;
+    this.from = saved.from ?? null;
     // Work saved by a download (which the app cannot confirm) is shown as saved; anything else as unsaved.
     this.savedText = saved.saved ? serializeNotebook(this.nb) : '';
     this.openNotices = saved.saved ? [] : [RESTORED];
@@ -261,9 +300,9 @@ export class NotebookApp {
   private updateAutosave(): void {
     const text = serializeNotebook(this.nb);
     let result: WriteResult = 'ok';
-    if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false });
+    if (text !== this.savedText) result = this.opts.autosave.write({ text, name: this.fileName, saved: false, from: this.from });
     // The copy kept after a download save is a convenience: the work is saved, so a refusal is not reported.
-    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true });
+    else if (this.opts.files.mode === 'download') this.opts.autosave.write({ text, name: this.fileName, saved: true, from: this.from });
     else this.opts.autosave.clear();
     if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
     else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');
@@ -316,6 +355,8 @@ export class NotebookApp {
   }
 
   private updateTitle(): void {
+    this.chrome.source.hidden = this.from === null;
+    this.chrome.source.textContent = this.from === null ? '' : `Opened from ${this.from}`;
     const name = this.fileName ?? 'Untitled';
     const mark = this.dirty ? ' •' : '';
     this.chrome.fileName.textContent = name + mark;
