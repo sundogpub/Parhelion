@@ -715,6 +715,28 @@ Students meet the same trap outside functions (`F:mg`), or intentionally unused 
 
 ---
 
+### D035 — Labels may contain digits; a backslash command ends at the first non-letter; messages show Greek letters (decided; implemented; extends D009)
+
+**Decision:**  
+- **Labels:** any run of letters and digits after `.` (directly after a name or a Greek letter) is a label: `\rho.0`, `X.12`, `T.2b`, `v.max`. A label of digits only is the same name as that numbered subscript (`\rho.0` is `\rho_0`, both shown ρ₀); a label with a letter in it can never meet an index.
+- **Backslash commands** end, as in TeX, at the first key that is not a letter: `\rho(` gives ρ followed by "(", and `.`, `_`, `:`, digits and operators work the same way. Space and Enter end it as before; `{` stays part of the command (`\mathbf{…}`).
+- **Messages** spell Greek names with Greek letters (ρ, Δt, π_1), never backslash commands.
+
+**Reason:**  
+Project owner's trial (2026-12-02): `\rho.0` (ρ with the label 0, a baseline value rather than the first of a series) was read as ρ times .0, and the cell got a misleading recursion error that also showed `\rho`; and typing `\rho(Z):…` without a space after `\rho` put every following key into the command, so editing a cell that starts with a Greek letter seemed erratic. The owner asked for any string after `.` to be a label; an all-digit label equals the numbered subscript because both are drawn the same, and two names that look identical would invite "not defined" under a visible ρ₀ (Claude's recommendation, accepted).
+
+**Evidence / context:**  
+`app/src/lang/lexer.ts` (label after a name or Greek letter), `app/src/lang/names.ts` (`displayName` with Greek letters; `sourceName` keeps the typed spelling for the unit table's keys), `app/src/lang/upright.ts`, `app/src/ui/cell-view.ts` (`endCommand`). Tests in `app/test/names.test.ts`, `evaluate.test.ts` and `app/e2e/keys.test.ts`. After `_`, MathLive keeps typing in the subscript until →, for Greek and Latin alike (unchanged).
+
+**Alternatives considered:**  
+- A digit label as a different name from the numbered subscript: matches the reading "0 is part of the symbol", but both look like ρ₀.
+- Keeping `_0` as the only way, with a clearer error for `\rho.0`.
+
+**Revisit if:**  
+Students need a label and an index on the same name, or a command that takes arguments other than with `{`.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

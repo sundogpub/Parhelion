@@ -51,7 +51,7 @@ Rules:
 
 | Kind | Typed as | Meaning |
 |---|---|---|
-| Named | `x.abs` (shown as x with upright subscript "abs" when the cell is not being edited) | A label; part of the name. `x.abs` and `x` are different names. |
+| Named | `x.abs`, `\rho.0`, `X.12`, `T.2b` (shown as x with upright subscript "abs" when the cell is not being edited) | A label: any run of letters and digits, part of the name. `x.abs` and `x` are different names. A label of digits only is the same name as that numbered subscript: `\rho.0` is `\rho_0` (D035). |
 | Index | `x_j`, `x_{j+1}`, `x_2` | The subscript is evaluated now and must be an integer; `x_j` with j = 2 is the same name as `x_2`. |
 
 Named subscripts work on Greek letters too: `\rho.air`. An index subscript may only use names defined in earlier cells.
@@ -148,7 +148,8 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | `^` | power |
 | → | leave a fraction, power or subscript |
 | `_` | index subscript |
-| `.` after a name | named subscript |
+| `.` after a name | named subscript (letters and digits) |
+| `\` then letters | a command such as `\rho`; it ends at the first key that is not a letter (`\rho(` is ρ then "("), or at space or Enter (D035) |
 | Option+letter | Greek lowercase (Mathcad phonetic layout: a α, b β, d δ, q θ, r ρ, w ω, y ψ, …) |
 | Shift+Option+letter | Greek capital where distinct from Latin (D Δ, G Γ, Q Θ, S Σ, W Ω, …) |
 | Shift+Option+E | e (Euler's number) |
