@@ -9,6 +9,7 @@ import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/fun
 import { numText } from '../lang/format.ts';
 import { createEngine, unitLatex, valueLatex } from './units.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
+import type { ModuleReport } from './modules.ts';
 import { uprightUnits } from '../lang/upright.ts';
 
 export interface CellSource { id: string; source: string; type?: 'raw' | 'markdown' | 'section' }
@@ -25,6 +26,36 @@ export interface CellResult {
   references: string[];    // student spelling, sorted
   displayLatex?: string;   // full text for the read-only result view (D021); absent if nothing to show
   value?: unknown;         // exact MathJSON value (definitions, displays)
+  binding?: Binding;       // what a successful definition bound (internal names), for modules (D033)
+}
+
+// A value, or a function's parameters and body (MathJSON, internal names).
+export interface Binding { name: string; value?: unknown; params?: string[]; body?: unknown }
+export type Def = Omit<Binding, 'name'>;
+
+// What every section starts from (D029, D031, D033): names bound on first use (table units and module
+// constants, already resolved by precedence), which of them are units, module functions (bound at once,
+// they must be known before parsing, F035), the modules' private names (bound at once: module function
+// bodies use only these), and the public names that come from modules.
+export interface Environment {
+  table: UnitTable;
+  values: ReadonlyMap<string, unknown>;
+  units: ReadonlySet<string>;
+  functions: ReadonlyMap<string, Def>;
+  privates: ReadonlyMap<string, Def>;
+  publicNames: ReadonlySet<string>;
+  reports: readonly ModuleReport[];
+}
+
+// The environment of a unit table and no modules.
+export function tableEnvironment(table: UnitTable): Environment {
+  return { table, values: table.bindings, units: new Set(table.symbols), functions: new Map(), privates: new Map(), publicNames: new Set(), reports: [] };
+}
+
+let cachedDefault: Environment | null = null;
+export function defaultEnvironment(): Environment {
+  cachedDefault ??= tableEnvironment(defaultUnitTable());
+  return cachedDefault;
 }
 
 const diag = {
@@ -68,6 +99,7 @@ interface Scope {
   bind(names: Iterable<string>): void; // binds core and table units on first use
   settle(name: string): void;          // the section defines this name itself: never bind the table's value
   units: Set<string>;  // table units not overridden in this section so far (D031)
+  modules: Set<string>; // module names not overridden in this section so far (D033)
   displayFor: ReadonlyMap<string, string>; // engine unit symbol -> table name (from the unit table)
   used: Set<string>;   // names used by cells above in this section (D032)
 }
@@ -117,23 +149,34 @@ function usedByMessage(variable: string, fn: string, entry: FunctionEntry): stri
 // Everything one section evaluates in: an engine, the names known so far, and the index evaluator.
 interface Section { ce: ComputeEngine; scope: Scope; evalIndex: IndexEvaluator }
 
-// Every section starts from the core and the unmodified unit table (D029, D031). Table units are bound
-// on first use, and never after the section has defined the name itself.
-function newSection(belowBreak: boolean, units: UnitTable): Section {
+// Every section starts from the core, the unmodified unit table and the unmodified modules (D029, D031,
+// D033). Table units and module constants are bound on first use, and never after the section has
+// defined the name itself.
+function newSection(belowBreak: boolean, env: Environment): Section {
   const { ce, builtins, bind: bindCore } = createEngine();
   const settled = new Set<string>(); // table names bound or overridden in this section
   const bind = (names: Iterable<string>): void => {
     const list = [...names];
     bindCore(list);
     for (const n of list) {
-      if (settled.has(n) || !units.bindings.has(n)) continue;
-      ce.assign(n, ce.box(units.bindings.get(n) as never));
+      if (settled.has(n) || !env.values.has(n)) continue;
+      ce.assign(n, ce.box(env.values.get(n) as never));
       settled.add(n);
     }
   };
+  const assignDef = (name: string, d: Def): void => {
+    ce.assign(name, ce.box((d.params ? ['Function', d.body, ...d.params] : d.value) as never));
+  };
+  // Core units in module function bodies are bound now: no cell of the section may ever name them.
+  const strings = (x: unknown): string[] => (typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(strings) : []);
+  bindCore([...env.privates.values(), ...env.functions.values()].flatMap((d) => (d.params ? strings(d.body) : [])));
+  for (const [n, d] of env.privates) assignDef(n, d);
+  for (const [n, d] of env.functions) assignDef(n, d);
   const scope: Scope = {
-    defined: new Set([...builtins, ...units.symbols]), broken: new Set(), builtins, functions: new Map(), usedBy: new Map(),
-    belowBreak, units: new Set(units.symbols), displayFor: units.displayFor, used: new Set(), bind, settle: (n) => { settled.add(n); },
+    defined: new Set([...builtins, ...env.values.keys()]), broken: new Set(), builtins, usedBy: new Map(),
+    functions: new Map([...env.functions].map(([n, d]) => [n, { params: d.params as string[], ok: true }])),
+    belowBreak, units: new Set(env.units), modules: new Set(env.publicNames), displayFor: env.table.displayFor, used: new Set(),
+    bind, settle: (n) => { settled.add(n); },
   };
 
   const evalIndex: IndexEvaluator = (inner) => {
@@ -151,12 +194,13 @@ function newSection(belowBreak: boolean, units: UnitTable): Section {
   return { ce, scope, evalIndex };
 }
 
-export function evaluateNotebook(cells: CellSource[], units: UnitTable = defaultUnitTable()): CellResult[] {
-  let section = newSection(false, units);
+export function evaluateNotebook(cells: CellSource[], environment: Environment | UnitTable = defaultEnvironment()): CellResult[] {
+  const env = 'bindings' in environment ? tableEnvironment(environment) : environment;
+  let section = newSection(false, env);
   return cells.map((cell) => {
     // A section break starts from scratch: nothing defined above it is visible below it (D029).
     if (cell.type === 'section') {
-      section = newSection(true, units);
+      section = newSection(true, env);
       return { id: cell.id, kind: 'section', diagnostics: [], defines: [], references: [] };
     }
     // Raw and Markdown cells are text: never evaluated, no effect on names (D030).
@@ -210,10 +254,16 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     case 'function-definition': {
       const target = p.target as string;
       const params = p.params as string[];
-      if (scope.functions.has(target)) throw new CellError('function-redefined', displayName(target));
+      // A module name may be overridden by anything (D033); D026 counts only the notebook's own definitions.
+      const fromModule = scope.modules.has(target);
+      if (scope.functions.has(target) && !fromModule) throw new CellError('function-redefined', displayName(target));
       // A table unit may be overridden as a function too (D031); a variable may not (D026).
-      if ((scope.defined.has(target) && !scope.units.has(target)) || scope.broken.has(target))
+      if (((scope.defined.has(target) && !scope.units.has(target)) || scope.broken.has(target)) && !fromModule)
         throw new CellError('variable-not-function', displayName(target));
+      // D027: a name a function above uses (a module name or a table unit) cannot be redefined below it.
+      const userOf = scope.usedBy.get(target);
+      if (userOf !== undefined)
+        throw new CellError('variable-used-by-function', usedByMessage(target, userOf, scope.functions.get(userOf) as FunctionEntry));
       redefine(scope, target, out);
       out.defines = [displayName(target)];
       if (blocked) {
@@ -223,15 +273,17 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       }
       ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
       scope.functions.set(target, { params, ok: true });
-      for (const n of p.names) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
+      out.binding = { name: target, params, body: p.rhs };
+      for (const n of [...p.names, ...p.calls]) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
       return uses;
     }
     case 'definition': {
       const target = p.target as string;
-      if (scope.functions.has(target)) throw new CellError('function-redefined', displayName(target));
+      if (scope.functions.has(target) && !scope.modules.has(target)) throw new CellError('function-redefined', displayName(target));
       const user = scope.usedBy.get(target);
       if (user !== undefined)
         throw new CellError('variable-used-by-function', usedByMessage(target, user, scope.functions.get(user) as FunctionEntry));
+      scope.functions.delete(target); // a variable over a module function (D033)
       redefine(scope, target, out);
       out.defines = [displayName(target)];
       if (blocked) {
@@ -244,6 +296,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       scope.defined.add(target);
       scope.broken.delete(target);
       out.value = value.json;
+      out.binding = { name: target, value: value.json };
       return uses;
     }
     case 'display': {
@@ -283,5 +336,6 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
 function redefine(scope: Scope, target: string, out: CellResult): void {
   if (scope.used.has(target)) out.diagnostics.push(diag.redefinedAfterUse(displayName(target), scope.units.has(target)));
   scope.units.delete(target);
+  scope.modules.delete(target);
   scope.settle(target);
 }

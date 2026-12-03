@@ -16,7 +16,17 @@ export interface UnitChanges {
   removed: readonly string[];
   cells: readonly Cell[];
 }
-export interface Notebook { cells: Cell[]; units?: UnitChanges }
+// A module (D033). id: random and hidden; it is the module's identity, since two authors' modules may
+// share a name. cells: definitions, function definitions and comments only.
+export interface ModuleFile {
+  name: string; id: string; version: number; date: string; requires: string[]; units: UnitChanges; cells: Cell[];
+}
+// A module a notebook uses: the copy embedded in the notebook (the version last used) and its URL, if any.
+export interface ModuleRef { url?: string; embedded: ModuleFile }
+// The module this notebook is the source of, set by its first Save as module.
+export interface ModuleInfo { name: string; id: string; version: number }
+// modules: in order, later ones winning (D033).
+export interface Notebook { cells: Cell[]; units?: UnitChanges; modules?: ModuleRef[]; moduleInfo?: ModuleInfo }
 export type IdFactory = () => string;
 
 export function newNotebook(nextId: IdFactory): Notebook {

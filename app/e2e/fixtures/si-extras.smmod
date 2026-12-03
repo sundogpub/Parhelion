@@ -1,0 +1,30 @@
+{
+  "format": "semantic-math-module",
+  "formatVersion": 1,
+  "app": "0.1.0",
+  "engine": "0.148.0",
+  "name": "si-extras",
+  "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "version": 1,
+  "date": "2026-12-02",
+  "requires": [],
+  "units": {
+    "version": 1,
+    "edits": {},
+    "removed": [],
+    "cells": [
+      {
+        "id": "c1",
+        "type": "math",
+        "source": "inH2O\\coloneq249.0889\\cdot pascal"
+      }
+    ]
+  },
+  "cells": [
+    {
+      "id": "c1",
+      "type": "math",
+      "source": "g\\coloneq9.8\\cdot\\frac{m}{s^2}"
+    }
+  ]
+}

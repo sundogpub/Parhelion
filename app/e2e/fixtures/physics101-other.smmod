@@ -1,0 +1,24 @@
+{
+  "format": "semantic-math-module",
+  "formatVersion": 1,
+  "app": "0.1.0",
+  "engine": "0.148.0",
+  "name": "physics101",
+  "id": "00000000000000000000000000000000",
+  "version": 7,
+  "date": "2026-12-02",
+  "requires": [],
+  "units": {
+    "version": 1,
+    "edits": {},
+    "removed": [],
+    "cells": []
+  },
+  "cells": [
+    {
+      "id": "c1",
+      "type": "math",
+      "source": "g\\coloneq1"
+    }
+  ]
+}

@@ -3,8 +3,14 @@
 import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cellType, attachmentName, addAttachment, type Cell, type CellType, type IdFactory,
          type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
-import { evaluateNotebook } from '../eval/evaluate.ts';
-import { evaluateUnitTable, defaultUnitTable, type UnitTable } from '../eval/unit-table.ts';
+import { evaluateNotebook, defaultEnvironment, tableEnvironment, type Environment } from '../eval/evaluate.ts';
+import { evaluateUnitTable, NO_CHANGES, type UnitLayer } from '../eval/unit-table.ts';
+import { evaluateEnvironment } from '../eval/modules.ts';
+import { parseModuleFile, buildModule, notebookFromModule, newModuleId, serializeModule, MODULE_NAME, MODULE_FORMAT } from '../notebook/module-file.ts';
+import { showProblems } from './modules-dialog.ts';
+import { resolveModules } from '../notebook/resolve-modules.ts';
+import type { ModuleLibrary } from '../platform/module-library.ts';
+import type { ModuleFile, ModuleRef } from '../notebook/model.ts';
 import type { FileAccess } from '../platform/files.ts';
 import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
@@ -21,11 +27,17 @@ function viewFor(cell: Cell, handlers: CellHandlers): View {
   return new CellView(cell, handlers);
 }
 
-export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore }
+export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore; library: ModuleLibrary }
 // The toolbar elements the app writes to; cellType is the Cell menu, insertImage the "Insert image…" button (D030).
-export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement }
+// moduleProblems: the dialog listing why Save as module… was refused (D033).
+export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement;
+  moduleProblems: HTMLDialogElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
+
+const isModuleText = (text: string): boolean => {
+  try { return (JSON.parse(text) as { format?: unknown } | null)?.format === MODULE_FORMAT; } catch { return false; }
+};
 const RESTORED = 'Restored unsaved work from your last session.';
 const TOO_LARGE = 'This notebook is too large for crash protection. Save it to keep your changes.';
 const UNITS_CHANGED = "The app's default units have changed since this notebook was saved. Results may differ.";
@@ -36,11 +48,19 @@ export class NotebookApp {
   private handle: unknown | null = null;
   private savedText: string; // serialized notebook at the last New, Open or Save
   private saving = false;
+  private savingModule = false;
   // A new cell whose field has not mounted yet, and the keys typed meanwhile (replayed into it).
   private pending: { view: CellView; keys: string[] } | null = null;
   private readonly views = new Map<string, View>();
   private current: string | null = null; // the last focused cell; survives a click on the toolbar
-  private table: { changes: Notebook['units']; table: UnitTable } | null = null; // evaluated once per change (D031)
+  // The unit table and modules, evaluated once per change of either (D031, D033).
+  private env: { units: Notebook['units']; modules: Notebook['modules']; env: Environment } | null = null;
+  // Modules as the notebook was opened, URL copies fetched since, and the list as last resolved (D033).
+  private modulesOpened: readonly ModuleRef[] = [];
+  private fetched = new Map<string, ModuleFile | 'failed'>();
+  private modulesResolved: Notebook['modules'];
+  private openNotices: string[] = [];   // shown in the status line with the module notices
+  private moduleNotices: string[] = [];
   private readonly host: HTMLElement;
   private readonly chrome: Chrome;
   private readonly opts: AppOptions;
@@ -81,6 +101,8 @@ export class NotebookApp {
     this.handle = handle;
     this.savedText = serializeNotebook(nb);
     this.opts.autosave.clear();
+    this.openNotices = [];
+    this.startModules();
     this.render();
   }
 
@@ -102,17 +124,79 @@ export class NotebookApp {
     }
     if (!file) return;
     try {
+      if (isModuleText(file.text)) { this.openModule(file.text); return; }
       const { notebook, savedEngine, engineChanged, unitsChanged } = parseNotebookFile(file.text, this.opts.nextId);
       this.load(notebook, file.name, file.handle);
-      const notices = [
+      this.openNotices = [
         ...(engineChanged ? [`This notebook was saved with a different math engine version (${savedEngine}). Results may differ.`] : []),
         ...(unitsChanged ? [UNITS_CHANGED] : []),
       ];
-      this.setStatus(notices.join(' '));
+      this.showNotices();
     } catch (e) {
       if (!(e instanceof FileFormatError)) throw e;
       this.setStatus(e.message, 'error'); // the open notebook is left as it was
     }
+  }
+
+  // A module opened with Open is shown as a notebook, to edit and save as a module again; the modules it
+  // requires are taken from the library where installed (D033).
+  private openModule(text: string): void {
+    const m = parseModuleFile(text, this.opts.nextId);
+    const refs = m.requires.flatMap((name) => {
+      const installed = this.opts.library.get(name);
+      return installed ? [{ embedded: installed }] : [];
+    });
+    this.load(notebookFromModule(m, refs, this.opts.nextId), `${m.name}.smnb`);
+    this.showNotices();
+  }
+
+  // Save as module… (D033): the first time asks for the module's name and makes its hidden id. The version
+  // is one more than the higher of this notebook's last one and the installed copy's. A notebook that
+  // cannot be a module gets the list of what to fix; otherwise the module is saved as a file and installed.
+  async saveAsModule(): Promise<void> {
+    if (this.savingModule) return;
+    let info = this.nb.moduleInfo;
+    if (!info) {
+      const stem = (this.fileName ?? '').replace(/\.[^.]*$/, '');
+      const name = window.prompt('Module name (letters, digits and -):', MODULE_NAME.test(stem) ? stem : '')?.trim();
+      if (name === undefined || name === '') return;
+      if (!MODULE_NAME.test(name)) { this.setStatus(`"${name}" cannot be a module name: use letters, digits and -, starting with a letter.`, 'error'); return; }
+      info = { name, id: newModuleId(), version: 0 };
+    }
+    const installed = this.opts.library.get(info.name);
+    const version = Math.max(info.version, installed?.id === info.id ? installed.version : 0) + 1;
+    const built = buildModule(this.nb, { ...info, version }, new Date().toISOString().slice(0, 10),
+      evaluateNotebook(this.nb.cells, this.environment()), this.environment().table.results);
+    if ('problems' in built) { showProblems(this.chrome.moduleProblems, 'This notebook cannot be saved as a module yet:', built.problems); return; }
+    this.savingModule = true;
+    try {
+      const saved = await this.opts.files.save(serializeModule(built.module), null, `${info.name}.smmod`, 'module');
+      if (!saved) return;
+      this.nb = { ...this.nb, moduleInfo: { name: info.name, id: info.id, version } };
+      this.changed();
+      const result = this.opts.library.install(built.module);
+      if (result === 'different') this.setStatus(`A different module named ${info.name} is already installed.`, 'error');
+      else if (result === 'unavailable') this.setStatus(`${info.name} v${version} was saved, but could not be installed in this browser.`, 'error');
+      else this.setStatus(`Saved ${info.name} v${version} and installed it in this browser.`);
+    } catch (e) {
+      this.setStatus(`Could not save ${info.name}.smmod: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    } finally {
+      this.savingModule = false;
+    }
+  }
+
+  // The modules this notebook uses, in order (Settings › Modules…, D033).
+  get moduleRefs(): readonly ModuleRef[] { return this.nb.modules ?? []; }
+
+  setModules(refs: readonly ModuleRef[]): void {
+    const { modules: _old, ...rest } = this.nb;
+    this.nb = refs.length ? { ...rest, modules: [...refs] } : rest;
+    this.changed();
+  }
+
+  // The unit-table layers the modules add, for the Units dialog.
+  moduleLayers(): UnitLayer[] {
+    return (this.nb.modules ?? []).map((r) => ({ changes: r.embedded.units, label: r.embedded.name }));
   }
 
   async save(asNew = false): Promise<void> {
@@ -154,7 +238,8 @@ export class NotebookApp {
     this.handle = null;
     // Work saved by a download (which the app cannot confirm) is shown as saved; anything else as unsaved.
     this.savedText = saved.saved ? serializeNotebook(this.nb) : '';
-    if (!saved.saved) this.setStatus(RESTORED);
+    this.openNotices = saved.saved ? [] : [RESTORED];
+    this.startModules();
     this.render();
     void this.views.get(this.nb.cells[0].id)?.focus('end');
   }
@@ -171,6 +256,47 @@ export class NotebookApp {
     else this.opts.autosave.clear();
     if (result === 'too-large') this.setStatus(TOO_LARGE, 'error');
     else if (result === 'ok' && this.chrome.status.textContent === TOO_LARGE) this.setStatus('');
+  }
+
+  private showNotices(): void {
+    this.setStatus([...this.openNotices, ...this.moduleNotices].join(' '));
+  }
+
+  // A notebook was opened or restored: use the newest copy of each module at hand now, then fetch the
+  // modules that have a URL in the background and resolve again when they arrive (D033).
+  private startModules(): void {
+    const opened = this.nb.modules ?? [];
+    this.modulesOpened = opened;
+    this.fetched = new Map();
+    this.moduleNotices = [];
+    this.applyModules();
+    for (const url of new Set(opened.flatMap((r) => (r.url === undefined ? [] : [r.url])))) void this.fetchModule(url, opened);
+  }
+
+  // Resolve the modules as opened against the library and the fetched copies. A newer copy replaces the
+  // embedded one, which leaves the notebook unsaved.
+  private applyModules(): boolean {
+    const { refs, notices, changed } = resolveModules(this.modulesOpened, (n) => this.opts.library.get(n), this.fetched);
+    this.moduleNotices = notices;
+    if (changed) this.nb = { ...this.nb, modules: refs };
+    this.modulesResolved = this.nb.modules;
+    this.showNotices();
+    return changed;
+  }
+
+  private async fetchModule(url: string, opened: readonly ModuleRef[]): Promise<void> {
+    let result: ModuleFile | 'failed';
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(String(response.status));
+      result = parseModuleFile(await response.text(), this.opts.nextId);
+    } catch {
+      result = 'failed';
+    }
+    // Another notebook was opened, or the module list was changed by hand, meanwhile.
+    if (this.modulesOpened !== opened || this.nb.modules !== this.modulesResolved) return;
+    this.fetched.set(url, result);
+    if (this.applyModules()) this.changed();
   }
 
   private setStatus(text: string, kind: 'note' | 'error' = 'note'): void {
@@ -324,15 +450,19 @@ export class NotebookApp {
     this.changed();
   }
 
-  // The notebook's unit table, re-evaluated only when its changes do.
-  private unitTable(): UnitTable {
-    if (!this.table || this.table.changes !== this.nb.units)
-      this.table = { changes: this.nb.units, table: this.nb.units ? evaluateUnitTable(this.nb.units) : defaultUnitTable() };
-    return this.table.table;
+  // The notebook's unit table and modules, re-evaluated only when either changes.
+  environment(): Environment {
+    const { units, modules } = this.nb;
+    if (!this.env || this.env.units !== units || this.env.modules !== modules) {
+      const env = modules?.length ? evaluateEnvironment(modules.map((r) => r.embedded), units ?? NO_CHANGES)
+        : units ? tableEnvironment(evaluateUnitTable(units)) : defaultEnvironment();
+      this.env = { units, modules, env };
+    }
+    return this.env.env;
   }
 
   private evaluate(): void {
-    for (const r of evaluateNotebook(this.nb.cells, this.unitTable())) this.views.get(r.id)?.show(r);
+    for (const r of evaluateNotebook(this.nb.cells, this.environment())) this.views.get(r.id)?.show(r);
   }
 
   private onInput(id: string, source: string): void {

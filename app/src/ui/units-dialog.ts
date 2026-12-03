@@ -1,11 +1,13 @@
 // The Units dialog (D031), opened from Settings › Units…: the notebook's unit table as cells. Two parts:
 // the notebook's own units (math cells, and Markdown comments), and the defaults, each editable,
-// deletable and resettable. Every change is applied at once, so the notebook re-evaluates as you type.
+// deletable and resettable. Units from the notebook's modules are listed with the defaults, marked with
+// their module's name (D033), and are edited and deleted the same way (by symbol). Every change is
+// applied at once, so the notebook re-evaluates as you type.
 // Default entries are drawn as static math; an editable field is created only when one is clicked
 // (some 100 live fields would be slow to set up, and clicks before they are ready are lost).
 import type { Cell, IdFactory, UnitChanges } from '../notebook/model.ts';
-import { DEFAULT_UNITS, DEFAULT_UNITS_VERSION } from '../eval/default-units.ts';
-import { defaultSource, evaluateUnitTable, NO_CHANGES } from '../eval/unit-table.ts';
+import { DEFAULT_UNITS_VERSION } from '../eval/default-units.ts';
+import { evaluateUnitTable, tableCells, NO_CHANGES, type UnitLayer } from '../eval/unit-table.ts';
 import type { CellResult } from '../eval/evaluate.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
 import { TextView } from './text-view.ts';
@@ -17,7 +19,11 @@ export interface UnitsDialogOptions {
   nextId: IdFactory;
   changes(): UnitChanges | undefined;   // the notebook's current changes (undefined: none)
   apply(changes: UnitChanges): void;    // store new changes in the notebook and re-evaluate
+  layers(): UnitLayer[];                // the unit-table layers of the notebook's modules, in order
 }
+
+// An entry the notebook can edit, delete and reset: a default unit, or a unit from a module.
+interface BaseEntry { id: string; symbol: string; source: string; origin: string }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -30,6 +36,8 @@ export class UnitsDialog {
   private readonly dialog: HTMLDialogElement;
   private readonly opts: UnitsDialogOptions;
   private state: UnitChanges = NO_CHANGES;
+  private layers: UnitLayer[] = [];
+  private base: BaseEntry[] = [];
   private readonly views = new Map<string, View>();       // by table cell id (default:<symbol> or own id)
   private readonly rows = new Map<string, HTMLElement>(); // default rows by symbol
   private readonly messages = new Map<string, HTMLElement>(); // message lines of default rows not being edited
@@ -44,6 +52,12 @@ export class UnitsDialog {
 
   open(): void {
     this.state = this.opts.changes() ?? { ...NO_CHANGES };
+    this.layers = this.opts.layers();
+    const { cells, origin, symbols } = tableCells(this.layers);
+    this.base = cells.flatMap((c, i) => {
+      const symbol = symbols[i];
+      return c.type || symbol === null ? [] : [{ id: c.id, symbol, source: c.source, origin: origin[i] }];
+    });
     this.build();
     this.dialog.showModal();
     this.search.focus();
@@ -90,15 +104,15 @@ export class UnitsDialog {
     const defaultsPart = el('section', 'part');
     defaultsPart.append(el('h3', undefined, 'Default units'));
     const list = el('div', 'defaults');
-    for (const [symbol, rhs] of DEFAULT_UNITS) list.append(this.defaultRow(symbol, rhs));
+    for (const e of this.base) list.append(this.defaultRow(e));
     const resetAll = el('button', 'reset-all', 'Reset to defaults');
     resetAll.type = 'button';
     resetAll.addEventListener('click', () => {
       this.state = { ...this.state, edits: {}, removed: [] };
-      for (const [symbol, rhs] of DEFAULT_UNITS) {
-        this.views.delete(`default:${symbol}`);
-        this.messages.delete(`default:${symbol}`);
-        this.rows.get(symbol)?.replaceWith(this.defaultRow(symbol, rhs));
+      for (const e of this.base) {
+        this.views.delete(e.id);
+        this.messages.delete(e.id);
+        this.rows.get(e.symbol)?.replaceWith(this.defaultRow(e));
       }
       this.commit();
     });
@@ -112,7 +126,8 @@ export class UnitsDialog {
     return view;
   }
 
-  private defaultRow(symbol: string, rhs: string): HTMLElement {
+  private defaultRow(e: BaseEntry): HTMLElement {
+    const { symbol, id } = e;
     const row = el('div', 'unit-row');
     row.dataset.symbol = symbol;
     const removed = this.state.removed.includes(symbol);
@@ -122,35 +137,35 @@ export class UnitsDialog {
       row.classList.add('deleted');
       row.append(el('span', 'deleted-text', `${symbol} (deleted)`));
     } else {
-      const source = this.state.edits[symbol] ?? defaultSource(symbol, rhs);
+      const source = this.state.edits[symbol] ?? e.source;
       const entry = el('div', 'entry');
       entry.tabIndex = 0;
       entry.innerHTML = convertLatexToMarkup(source);
       const message = el('div', 'message');
       const box = el('div', 'cell');
-      box.dataset.id = `default:${symbol}`;
+      box.dataset.id = id;
       box.append(entry, message);
-      this.messages.set(`default:${symbol}`, message);
+      this.messages.set(id, message);
       const startEditing = (): void => {
-        if (this.views.has(`default:${symbol}`)) return;
-        const view = new CellView({ id: `default:${symbol}`, source: this.state.edits[symbol] ?? defaultSource(symbol, rhs) },
-          this.handlers('default', symbol));
-        this.views.set(`default:${symbol}`, view);
-        this.messages.delete(`default:${symbol}`);
+        if (this.views.has(id)) return;
+        const view = new CellView({ id, source: this.state.edits[symbol] ?? e.source }, this.handlers('default', symbol));
+        this.views.set(id, view);
+        this.messages.delete(id);
         box.replaceWith(view.root);
         this.refresh();
         void view.focus('end');
       };
       entry.addEventListener('click', startEditing);
-      entry.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startEditing(); } });
+      entry.addEventListener('keydown', (k) => { if (k.key === 'Enter') { k.preventDefault(); startEditing(); } });
       row.append(box);
+      if (e.origin !== 'default') row.append(el('span', 'from-module', `from ${e.origin}`));
       const del = el('button', 'delete', '🗑');
       del.type = 'button';
       del.title = `Delete ${symbol}`;
       del.addEventListener('click', () => {
         const { [symbol]: _gone, ...edits } = this.state.edits;
         this.state = { ...this.state, edits, removed: [...this.state.removed, symbol] };
-        this.replaceRow(symbol, rhs);
+        this.replaceRow(e);
       });
       row.append(del);
     }
@@ -161,7 +176,7 @@ export class UnitsDialog {
       reset.addEventListener('click', () => {
         const { [symbol]: _gone, ...edits } = this.state.edits;
         this.state = { ...this.state, edits, removed: this.state.removed.filter((s) => s !== symbol) };
-        this.replaceRow(symbol, rhs);
+        this.replaceRow(e);
       });
       row.append(reset);
     }
@@ -169,18 +184,18 @@ export class UnitsDialog {
     return row;
   }
 
-  private replaceRow(symbol: string, rhs: string): void {
-    this.views.delete(`default:${symbol}`);
-    this.messages.delete(`default:${symbol}`);
-    this.rows.get(symbol)?.replaceWith(this.defaultRow(symbol, rhs));
+  private replaceRow(e: BaseEntry): void {
+    this.views.delete(e.id);
+    this.messages.delete(e.id);
+    this.rows.get(e.symbol)?.replaceWith(this.defaultRow(e));
     this.commit();
   }
 
   private onInput(kind: 'own' | 'default', id: string, source: string, symbol?: string): void {
     if (kind === 'default' && symbol) {
-      const rhs = DEFAULT_UNITS.find(([s]) => s === symbol)?.[1] ?? '';
+      const entry = this.base.find((b) => b.symbol === symbol) as BaseEntry;
       const { [symbol]: _old, ...rest } = this.state.edits;
-      const edits = source === defaultSource(symbol, rhs) ? rest : { ...rest, [symbol]: source };
+      const edits = source === entry.source ? rest : { ...rest, [symbol]: source };
       this.state = { ...this.state, edits };
       const row = this.rows.get(symbol);
       const hadReset = !!row?.querySelector('button.reset');
@@ -192,7 +207,7 @@ export class UnitsDialog {
           reset.addEventListener('click', () => {
             const { [symbol]: _gone, ...e } = this.state.edits;
             this.state = { ...this.state, edits: e };
-            this.replaceRow(symbol, rhs);
+            this.replaceRow(entry);
           });
           row.append(reset);
         } else row.querySelector('button.reset')?.remove();
@@ -249,7 +264,7 @@ export class UnitsDialog {
       const source = this.state.edits[symbol] ?? '';
       row.hidden = q !== '' && !symbol.toLowerCase().includes(q) && !row.textContent?.toLowerCase().includes(q)
         && !source.toLowerCase().includes(q)
-        && !(DEFAULT_UNITS.find(([s]) => s === symbol)?.[1] ?? '').toLowerCase().includes(q);
+        && !(this.base.find((b) => b.symbol === symbol)?.source ?? '').toLowerCase().includes(q);
     }
   }
 
@@ -261,7 +276,7 @@ export class UnitsDialog {
   }
 
   private refresh(): void {
-    const results = evaluateUnitTable(this.state).results;
+    const results = evaluateUnitTable([...this.layers, this.state]).results;
     const byId = new Map<string, CellResult>(results.map((r) => [r.id, r]));
     for (const [id, view] of this.views) {
       const r = byId.get(id);

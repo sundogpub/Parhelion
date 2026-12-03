@@ -2,7 +2,7 @@
 // once as a chain of cells with the ordinary cell rules, so every section can bind the results.
 import type { Cell, IdFactory, UnitChanges } from '../notebook/model.ts';
 import { lex } from '../lang/lexer.ts';
-import { internalName, type IndexEvaluator } from '../lang/names.ts';
+import { internalName, displayName, type IndexEvaluator } from '../lang/names.ts';
 import { CellError } from '../lang/errors.ts';
 import { DEFAULT_UNITS, DEFAULT_UNITS_VERSION } from './default-units.ts';
 import { evaluateNotebook, type CellResult, type CellSource } from './evaluate.ts';
@@ -30,6 +30,8 @@ export interface UnitTable {
   symbols: readonly string[];
   results: readonly CellResult[];
   displayFor: ReadonlyMap<string, string>;
+  origin: ReadonlyMap<string, string>; // table cell id -> 'default', a module's name, or 'own'
+  nameOrigin: ReadonlyMap<string, string>; // internal name -> the origin of the cell that binds it
 }
 
 const noIndex: IndexEvaluator = () => { throw new CellError('unparseable'); };
@@ -47,38 +49,60 @@ export function definedName(source: string): string | null {
   } catch { return null; }
 }
 
-// The table as cells: the defaults in order (edited, deleted ones left out, and any whose symbol one of
-// the notebook's own cells defines left out too), then the notebook's own cells.
-export function tableCells(changes: UnitChanges): { cells: CellSource[]; origin: ('default' | 'own')[] } {
-  const ownNames = new Set(changes.cells.filter((c) => !c.type).map((c) => definedName(c.source)));
-  const removed = new Set(changes.removed);
-  const cells: CellSource[] = [];
-  const origin: ('default' | 'own')[] = [];
-  for (const [symbol, rhs] of DEFAULT_UNITS) {
-    if (removed.has(symbol)) continue;
-    const source = changes.edits[symbol] ?? defaultSource(symbol, rhs);
-    if (ownNames.has(definedName(source))) continue;
-    cells.push({ id: `default:${symbol}`, source });
-    origin.push('default');
+// One layer of changes (D031, D033): a module's units (label: the module's name) or the notebook's own.
+export interface UnitLayer { changes: UnitChanges; label?: string }
+type Layers = UnitChanges | UnitLayer | readonly (UnitChanges | UnitLayer)[];
+
+const asLayers = (layers: Layers): UnitLayer[] =>
+  (Array.isArray(layers) ? layers : [layers]).map((l: UnitChanges | UnitLayer) => ('changes' in l ? l : { changes: l }));
+
+// The symbol a table cell is edited and removed by: a default's own symbol, or the name a cell defines.
+const symbolOf = (source: string): string | null => {
+  const name = definedName(source);
+  return name === null ? null : displayName(name);
+};
+
+// The table as cells: the defaults in order, then each layer in order. A layer's edits and removals act
+// on the entries so far (by symbol); an entry whose name one of the layer's own cells defines is left
+// out; then the layer's own cells follow. origin: 'default', a module layer's label, or 'own'; symbols:
+// what each cell is edited and removed by (null for comments).
+export function tableCells(layers: Layers): { cells: CellSource[]; origin: string[]; symbols: (string | null)[] } {
+  let entries: { cell: CellSource; symbol: string | null; origin: string }[] = DEFAULT_UNITS.map(([symbol, rhs]) =>
+    ({ cell: { id: `default:${symbol}`, source: defaultSource(symbol, rhs) }, symbol, origin: 'default' }));
+  for (const { changes, label } of asLayers(layers)) {
+    const removed = new Set(changes.removed);
+    const ownNames = new Set(changes.cells.filter((c) => !c.type).map((c) => definedName(c.source)));
+    entries = entries.flatMap((e) => {
+      if (e.symbol === null) return [e];
+      if (removed.has(e.symbol)) return [];
+      const source = changes.edits[e.symbol] ?? e.cell.source;
+      if (ownNames.has(definedName(source))) return [];
+      // An edited entry is the editing layer's from now on (D033 precedence), wherever it started.
+      const edited = changes.edits[e.symbol] !== undefined;
+      return [{ ...e, cell: { ...e.cell, source }, origin: edited ? label ?? 'own' : e.origin }];
+    });
+    for (const c of changes.cells) {
+      const id = label === undefined ? c.id : `module:${label}:${c.id}`;
+      const text = c.type === 'raw' || c.type === 'markdown';
+      entries.push({ cell: text ? { id, source: c.source, type: c.type } : { id, source: c.source },
+        symbol: text ? null : symbolOf(c.source), origin: label ?? 'own' });
+    }
   }
-  for (const c of changes.cells) {
-    cells.push(c.type === 'raw' || c.type === 'markdown' ? { id: c.id, source: c.source, type: c.type } : { id: c.id, source: c.source });
-    origin.push('own');
-  }
-  return { cells, origin };
+  return { cells: entries.map((e) => e.cell), origin: entries.map((e) => e.origin), symbols: entries.map((e) => e.symbol) };
 }
 
 const fail = (r: CellResult, err: CellError): CellResult =>
   ({ ...r, kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
 
 // The table itself is evaluated with the core only.
-export const EMPTY_TABLE: UnitTable = { bindings: new Map(), symbols: [], results: [], displayFor: new Map() };
+export const EMPTY_TABLE: UnitTable = { bindings: new Map(), symbols: [], results: [], displayFor: new Map(), origin: new Map(), nameOrigin: new Map() };
 
-export function evaluateUnitTable(changes: UnitChanges): UnitTable {
-  const { cells } = tableCells(changes);
+export function evaluateUnitTable(layers: Layers): UnitTable {
+  const { cells, origin } = tableCells(layers);
   const evaluated = evaluateNotebook(cells, EMPTY_TABLE);
   const bindings = new Map<string, unknown>();
   const displayFor = new Map<string, string>();
+  const nameOrigin = new Map<string, string>();
   const results = evaluated.map((r, i) => {
     if (r.kind === 'text' || r.kind === 'empty' || r.kind === 'invalid') return r;
     if (r.kind !== 'definition') return fail(r, new CellError('unit-not-definition'));
@@ -86,12 +110,13 @@ export function evaluateUnitTable(changes: UnitChanges): UnitTable {
     if (bindings.has(name)) return fail(r, new CellError('unit-defined-twice', r.defines[0]));
     if (r.value === undefined) return r; // not bound: it uses undefined names (shown as diagnostics)
     bindings.set(name, r.value);
+    nameOrigin.set(name, origin[i]);
     const v = r.value;
     if (Array.isArray(v) && v[0] === 'Quantity' && v[1] === 1 && typeof v[2] === 'string' && !displayFor.has(v[2]))
       displayFor.set(v[2], name);
     return r;
   });
-  return { bindings, symbols: [...bindings.keys()], results, displayFor };
+  return { bindings, symbols: [...bindings.keys()], results, displayFor, origin: new Map(cells.map((c, i) => [c.id, origin[i]])), nameOrigin };
 }
 
 let cachedDefault: UnitTable | null = null;
