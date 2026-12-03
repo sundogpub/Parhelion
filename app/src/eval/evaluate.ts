@@ -10,6 +10,7 @@ import { numText } from '../lang/format.ts';
 import { splitComment } from '../lang/comment.ts';
 import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText, dimensionedArgument, resolveMinMax, imaginaryTimesUnit } from './units.ts';
 import { evalArray, type ArrayValue, type ArrayContext, type Val } from './arrays.ts';
+import { plotData, type PlotData } from './plot.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
 import { uprightUnits } from '../lang/upright.ts';
@@ -27,7 +28,8 @@ export interface CellResult {
   diagnostics: Diagnostic[];
   defines: string[];       // student spelling
   references: string[];    // student spelling, sorted
-  displayLatex?: string;   // full text for the read-only result view (D021); absent if nothing to show
+  displayLatex?: string;
+  plot?: PlotData;         // a plot cell's chart (D039)   // full text for the read-only result view (D021); absent if nothing to show
   value?: unknown;         // exact MathJSON value (definitions, displays)
   binding?: Binding;       // what a successful definition bound (internal names), for modules (D033)
   comment?: string;        // the cell's comment as plain text (D037), shown beside the view
@@ -446,8 +448,13 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       else out.diagnostics.push(diag.undecided());
       return uses;
     }
-    case 'plot':
-      return uses; // evaluated into PlotData in Task 5 of the plots plan
+    case 'plot': {
+      out.displayLatex = upright(cell.source);
+      if (blocked) return uses;
+      const latex = p.curveLatex as string[];
+      out.plot = plotData((p.curves as unknown[]).map(arrayValue), latex, latex.map(upright), p.keywords ?? {}, names);
+      return uses;
+    }
     case 'expression':
       if (!blocked && p.array) arrayValue(p.lhs); // checked like any other expression
       return uses; // checked for errors and undefined names; nothing is shown

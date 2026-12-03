@@ -116,3 +116,10 @@ test('a notebook that defines a vector or matrix cannot be saved as a module yet
   const r = build({ cells: [{ id: 'a', source: 'x\\coloneq\\begin{pmatrix}1\\\\ 2\\end{pmatrix}' }, { id: 'b', source: 'x_1\\coloneq3' }] });
   assert.deepEqual('problems' in r && r.problems, ['Cell 1: vectors and matrices cannot be in a module yet', 'Cell 2: vectors and matrices cannot be in a module yet']);
 });
+
+test('a plot cell contributes nothing to a module; linspace definitions are refused like vectors (D039)', () => {
+  const ok = build({ cells: [{ id: 'a', source: 'g\\coloneq9.81' }, { id: 'b', source: 'plot\\left(linspace\\left(0,1,3\\right),linspace\\left(0,2,3\\right)\\right)' }] });
+  assert.ok(!('problems' in ok), JSON.stringify(ok));
+  const bad = build({ cells: [{ id: 'a', source: 'x\\coloneq linspace\\left(0,1\\right)' }] });
+  assert.deepEqual('problems' in bad && bad.problems, ['Cell 1: vectors and matrices cannot be in a module yet']);
+});
