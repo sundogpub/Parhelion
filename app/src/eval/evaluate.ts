@@ -7,6 +7,7 @@ import { parseCell, symbolsOf, containsInvisibleOperator, type CellKind } from '
 import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
+import { splitComment } from '../lang/comment.ts';
 import { createEngine, resultUnitLatex, valueLatex } from './units.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
@@ -28,6 +29,7 @@ export interface CellResult {
   displayLatex?: string;   // full text for the read-only result view (D021); absent if nothing to show
   value?: unknown;         // exact MathJSON value (definitions, displays)
   binding?: Binding;       // what a successful definition bound (internal names), for modules (D033)
+  comment?: string;        // the cell's comment as plain text (D037), shown beside the view
 }
 
 // A value, or a function's parameters and body (MathJSON, internal names).
@@ -215,12 +217,16 @@ export function evaluateNotebook(cells: CellSource[], environment: Environment |
     if (cell.type === 'raw' || cell.type === 'markdown') return { id: cell.id, kind: 'text', diagnostics: [], defines: [], references: [] };
     const { ce, scope, evalIndex } = section;
     const out: CellResult = { id: cell.id, kind: 'invalid', diagnostics: [], defines: [], references: [] };
+    // Only the math before a comment is evaluated (D037).
+    const { math, comment } = splitComment(cell.source);
+    if (comment !== null) out.comment = comment;
     try {
-      for (const n of evaluateCell(cell, out, ce, scope, evalIndex)) scope.used.add(n); // a cell with an error uses nothing
+      for (const n of evaluateCell({ ...cell, source: math }, out, ce, scope, evalIndex)) scope.used.add(n); // a cell with an error uses nothing
+      if (out.kind === 'empty' && comment !== null) out.displayLatex = ''; // a comment alone still shows its view
     } catch (e) {
       const err = e instanceof CellError ? e : new CellError('unparseable');
       Object.assign(out, { kind: 'invalid', defines: [], diagnostics: [], displayLatex: undefined, error: { code: err.code, message: err.message } });
-      const t = targetOf(cell.source, evalIndex);
+      const t = targetOf(math, evalIndex);
       if (t?.arity === undefined) markBroken(scope, t?.name ?? null);
       else if (!scope.functions.has(t.name) && !scope.defined.has(t.name) && !scope.broken.has(t.name)
                && bindPlaceholder(ce, t.name, t.arity)) {

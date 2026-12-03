@@ -27,6 +27,12 @@
   .slot math-field.view { cursor: text; }
   .slot.showing-view math-field.edit { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
   .slot:not(.showing-view) math-field.view { display: none; }
+  /* A comment (D037) starts at a fixed column to the right of the math, or further right; on a narrow screen it wraps below. */
+  .slot.showing-view.has-comment { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; }
+  .slot.showing-view.has-comment math-field.view { width: auto; flex: 0 1 auto; min-width: min(24rem, 100%); }
+  .slot.showing-view.only-comment math-field.view { display: none; }
+  .slot .comment { flex: 1 1 12rem; color: var(--muted); font-size: .95rem; padding: .25rem .5rem; overflow-wrap: anywhere; }
+  .slot:not(.showing-view) .comment, .slot .comment:empty { display: none; }
   .message { font-size: .85rem; min-height: 0; padding: 0 .6rem; }
   .message.error { color: var(--error); }
   .message.diagnostic { color: var(--warn); }

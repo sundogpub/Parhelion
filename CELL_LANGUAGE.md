@@ -35,6 +35,7 @@ Rules:
 - Plain `=` is **never** an equation. With nothing after it, it displays the value. With a quantity after it, it displays the value in units of that quantity (D015).
 - Equations and equality tests use the bold `=` (Ctrl+=), stored as `\mathrel{\bm{=}}` (D015).
 - A cell may contain at most one plain `=`, and may not combine `:=` with `=` (D015).
+- **Comments** (D037): `#` starts a comment that runs to the end of the cell, as in Python: `x:2# initial value`. It is typed in text mode (spaces and plain letters), stored in the source after `\#` (`x\coloneq2\#\text{ initial value}`), never evaluated, and shown as plain text to the right of the math (below it on a narrow screen). A cell may hold only a comment.
 - Display in units divides the value by the right-hand quantity. If the result is a plain number, it is shown with the requested unit. If units remain, the leftover is shown after it: `L=second` with L = 3 m shows `3·second·meter/second`. Any quantity may be the display unit, including a student's own variable (`L=h` shows `0.03·h`), because a unit is just a coefficient times a base quantity (D015).
 
 ## 3. Names
@@ -149,6 +150,7 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | → | leave a fraction, power or subscript |
 | `_` | index subscript |
 | `.` after a name | named subscript (letters and digits) |
+| `#` | starts the cell's comment at the end of the cell, or moves into the comment it already has; the rest is plain text (D037) |
 | `\` then letters | a command such as `\rho`; it ends at the first key that is not a letter (`\rho(` is ρ then "("), or at space or Enter (D035) |
 | Option+letter | Greek lowercase (Mathcad phonetic layout: a α, b β, d δ, q θ, r ρ, w ω, y ψ, …) |
 | Shift+Option+letter | Greek capital where distinct from Latin (D Δ, G Γ, Q Θ, S Σ, W Ω, …) |

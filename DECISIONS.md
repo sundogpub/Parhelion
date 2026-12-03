@@ -760,6 +760,29 @@ Students find base units unreadable for common quantities (fluxes, specific heat
 
 ---
 
+### D037 — `#` starts a comment that runs to the end of a math cell (decided; implemented)
+
+**Decision:**  
+- In a math cell, `#` starts a comment that runs to the end of the cell, as in Python. Typing `#` inserts `\#` and switches the field to text mode, so spaces and plain letters work; the source is `x\coloneq2\#\text{ initial value}`. The comment is part of the cell's source: the file format does not change, and the comment moves, copies and is deleted with its cell.
+- Only the math before `\#` is evaluated (the lexer stops there). A cell holding only a comment is allowed and shows no message. `\#` inside a group (only possible by pasting) is an error.
+- `#` typed anywhere in the math goes to the end of the cell: it starts the comment there, or moves into the comment the cell already has. A comment is never inside a fraction or subscript.
+- The read-only view shows the comment as plain text, starting at a fixed column (24rem) to the right of the math, or further right when the math is wider, and wrapping; on a narrow screen it moves below. While a cell is edited, its comment shows inline after `#`. MathLive's text escapes are shown as typed (`\_` as `_`, `\textasciicircum` as `^`); a `$` typed in a comment is dropped by MathLive.
+
+**Reason:**  
+Owner's request (TODO, 2026-12-02): short comments to the right of math, as in Mathcad worksheets. The owner proposed `#` as in Python, with the comment stored in the cell and evaluation stopping at it (2026-12-03), over a separate comment field. Moving `#` to the end of the cell is Claude's call, so a comment never ends up inside a structure.
+
+**Evidence / context:**  
+Probe (2026-12-03): MathLive stores a typed `#` as `\#` and, in math mode, drops spaces and italicises the words after it; in text mode it writes `\text{…}` with escapes. `app/src/lang/comment.ts`, `app/src/lang/lexer.ts`, `app/src/eval/evaluate.ts` (`CellResult.comment`), `app/src/ui/cell-view.ts` (`startComment`). Tests in `app/test/comment.test.ts`, `evaluate.test.ts` and `app/e2e/comments.test.ts`. Design: `docs/superpowers/specs/2026-12-03-comments-design.md`.
+
+**Alternatives considered:**  
+- A separate comment field beside the math: its own keys and focus; the owner preferred the comment in the source.
+- A key to leave the comment and return to math (comments in the middle of a cell): more to learn, little use.
+
+**Revisit if:**  
+Students want math or Markdown in comments, or comments in the middle of a cell.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
