@@ -446,6 +446,8 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       else out.diagnostics.push(diag.undecided());
       return uses;
     }
+    case 'plot':
+      return uses; // evaluated into PlotData in Task 5 of the plots plan
     case 'expression':
       if (!blocked && p.array) arrayValue(p.lhs); // checked like any other expression
       return uses; // checked for errors and undefined names; nothing is shown

@@ -15,7 +15,7 @@ export const isOpenParen = (tokens: Token[], i: number): boolean =>
 // The parenthesised list starting at tokens[i] (where isOpenParen holds): the argument slices and
 // the index just after the closing parenthesis. \left and \right are separate cmd tokens, so the
 // '(' / ')' chars balance the same way in both spellings.
-function readParens(tokens: Token[], i: number): { args: Token[][]; next: number } {
+export function readParens(tokens: Token[], i: number): { args: Token[][]; next: number } {
   const open = isChar(tokens[i], '(') ? i : i + 1;
   const args: Token[][] = [];
   let current: Token[] = [];

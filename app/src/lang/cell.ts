@@ -4,9 +4,13 @@ import { lex, print, type Token } from './lexer.ts';
 import { lex as lexInner } from './lexer.ts';
 import { resolveNames, internalName, displayName, FUNCTIONS, type IndexEvaluator } from './names.ts';
 import { CellError } from './errors.ts';
-import { scanCalls, parseFunctionHead, mentions, type FunctionTable } from './functions.ts';
+import { scanCalls, parseFunctionHead, mentions, readParens, isOpenParen, type FunctionTable } from './functions.ts';
+import { commentText } from './comment.ts';
 
-export type CellKind = 'empty' | 'definition' | 'function-definition' | 'display' | 'display-in-units' | 'comparison' | 'expression';
+export type CellKind = 'empty' | 'definition' | 'function-definition' | 'display' | 'display-in-units' | 'comparison' | 'expression' | 'plot';
+
+export type PlotKeyword = 'xlabel' | 'ylabel' | 'title';
+const PLOT_KEYWORDS: readonly PlotKeyword[] = ['xlabel', 'ylabel', 'title'];
 
 export interface ParsedCell {
   kind: CellKind;
@@ -21,6 +25,11 @@ export interface ParsedCell {
   // A side that uses a vector or matrix (D038) keeps the engine's raw parse, with \times as Star (the cross
   // product): the canonical form would reorder products. array is true if any side does.
   array?: boolean;
+  // plot (D039): each positional argument's raw array-side JSON (the first is x) and its LaTeX as typed;
+  // keyword labels as plain text.
+  curves?: unknown[];
+  curveLatex?: string[];
+  keywords?: Partial<Record<PlotKeyword, string>>;
 }
 
 const UNSUPPORTED_CMDS: Record<string, string> = {
@@ -71,13 +80,14 @@ const timesAsStar = (tokens: Token[]): Token[] => tokens.map((t): Token =>
     : t.t === 'group' ? { t: 'group', tokens: timesAsStar(t.tokens) }
     : t.t === 'matrix' ? { ...t, rows: t.rows.map((r) => r.map(timesAsStar)) } : t);
 
-function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator, arrays: ReadonlySet<string> = new Set()): Side {
+function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator, arrays: ReadonlySet<string> = new Set(),
+                   forceArray = false): Side {
   if (tokens.length === 0) throw new CellError('unparseable');
   const latex = resolveNames(tokens, evalIndex);
   const raw = ce.parse(latex, { form: 'raw' }); // not canonicalized: implied products are still visible
   if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
   if (!raw.isValid) throw new CellError('unparseable');
-  if (usesArrayNames(raw.json, arrays)) {
+  if (forceArray || usesArrayNames(raw.json, arrays)) {
     // On an array side, \times is the cross product and ^T the transpose (D038); elsewhere T is a name.
     const starred = ce.parse(resolveNames(timesAsStar(tokens), evalIndex, { transpose: true }), { form: 'raw' });
     if (!starred.isValid) throw new CellError('unparseable');
@@ -86,6 +96,47 @@ function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator
   const expr = ce.parse(latex);
   if (!expr.isValid) throw new CellError('unparseable');
   return { json: expr.json, raw: raw.json, array: false };
+}
+
+const mentionsPlot = (tokens: Token[]): boolean => tokens.some((t) =>
+  (t.t === 'name' && t.text === 'plot') || (t.t === 'group' && mentionsPlot(t.tokens)) || (t.t === 'matrix' && t.rows.flat().some(mentionsPlot)));
+
+// plot(x, y1, y2, …, xlabel="…", ylabel="…", title="…") as the whole cell (D039). Inside it, "=" after a
+// keyword sets that keyword; every positional argument is parsed as an array side.
+function plotCell(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator, functions: FunctionTable,
+                  arrays: ReadonlySet<string>): ParsedCell {
+  const first = tokens[0];
+  if (first?.t === 'name' && first.text === 'plot' && tokens[1]?.t === 'define') throw new CellError('builtin-redefinition', 'plot');
+  if (first?.t !== 'name' || first.text !== 'plot' || !isOpenParen(tokens, 1)) throw new CellError('plot-whole-cell');
+  const { args, next } = readParens(tokens, 1);
+  if (next !== tokens.length) throw new CellError('plot-whole-cell');
+  const positional: Token[][] = [];
+  const keywords: Partial<Record<PlotKeyword, string>> = {};
+  for (const arg of args) {
+    const [k, eq, value] = arg;
+    if (k?.t === 'name' && eq?.t === 'char' && eq.ch === '=') {
+      const key = PLOT_KEYWORDS.find((w) => w === k.text);
+      if (!key) throw new CellError('plot-keyword', `plot has no keyword ${k.text}; use xlabel, ylabel or title`);
+      if (keywords[key] !== undefined) throw new CellError('plot-keyword', `${key} is given twice`);
+      if (arg.length !== 3 || value?.t !== 'text') throw new CellError('plot-keyword', `${key} needs text in quotes, like ${key}="Time (s)"`);
+      keywords[key] = commentText(value.raw);
+      continue;
+    }
+    if (Object.keys(keywords).length > 0) throw new CellError('plot-keyword', 'keywords come after the curves');
+    positional.push(arg);
+  }
+  if (positional.length < 2) throw new CellError('plot-arguments', 'plot needs x and at least one y: plot(x, y)');
+  const calls = new Set<string>();
+  const names: string[] = [];
+  const curves = positional.map((arg) => {
+    rejectUnsupported(arg);
+    for (const c of scanCalls(arg, functions, evalIndex)) calls.add(c);
+    const s = parseSide(arg, ce, evalIndex, arrays, true);
+    names.push(...symbolsOf(s.raw));
+    return s.json;
+  });
+  return { kind: 'plot', curves, curveLatex: positional.map(print), keywords, names: [...new Set(names)].sort(),
+           calls: [...calls].sort(), array: true };
 }
 
 function checkTargetName(target: string, builtins: ReadonlySet<string>): void {
@@ -135,6 +186,7 @@ export function parseCell(source: string, ce: ComputeEngine, evalIndex: IndexEva
                           arrays: ReadonlySet<string> = new Set()): ParsedCell {
   const tokens = lex(source);
   if (tokens.length === 0) return { kind: 'empty', names: [], calls: [] };
+  if (mentionsPlot(tokens)) return plotCell(tokens, ce, evalIndex, functions, arrays);
   rejectUnsupported(tokens);
 
   const relations = tokens.flatMap((tok, i) =>
