@@ -35,7 +35,8 @@ const browserStorage = (): Storage | null => { try { return window.localStorage;
 const library = new ModuleLibrary(browserStorage(), nextId);
 const app = new NotebookApp(byId('cells'),
   { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement,
-    moduleProblems: byId('module-problems') as HTMLDialogElement, source: byId('source'), linkFailure: byId('link-failure') as HTMLDialogElement },
+    moduleProblems: byId('module-problems') as HTMLDialogElement, source: byId('source'), linkFailure: byId('link-failure') as HTMLDialogElement,
+    restore: byId('restore-original') as HTMLButtonElement },
   { nextId, files, autosave: localAutosave(), library, link });
 
 byId('new').addEventListener('click', () => app.newNotebook());
@@ -43,6 +44,7 @@ byId('open').addEventListener('click', () => void app.open());
 byId('save').addEventListener('click', () => void app.save());
 byId('save-as').addEventListener('click', () => void app.save(true));
 byId('save-module').addEventListener('click', () => void app.saveAsModule());
+byId('restore-original').addEventListener('click', () => void app.restoreOriginal()); // D042
 byId('new-section').addEventListener('click', () => app.insertSection());
 byId('insert-image').addEventListener('click', () => app.insertImage());
 // Settings › Units… (D031)
