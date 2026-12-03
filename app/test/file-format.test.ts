@@ -18,7 +18,7 @@ test('serialize writes exactly the D017 header and the cells', () => {
   assert.deepEqual(Object.keys(json).sort(), ['app', 'cells', 'engine', 'format', 'formatVersion', 'units']);
   assert.equal(json.format, 'semantic-math-notebook');
   assert.equal(json.formatVersion, 1);
-  assert.equal(json.app, '0.1.0');
+  assert.equal(json.app, '0.2.0');
   assert.equal(json.engine, ENGINE_VERSION);
   assert.deepEqual(json.cells, nb.cells.map((c) => ({ id: c.id, type: 'math', source: c.source })));
 });
