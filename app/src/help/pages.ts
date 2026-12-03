@@ -3,6 +3,16 @@ export interface HelpPage { file: string; title: string; group: 'tour' | 'refere
 
 export const HELP_PAGES: readonly HelpPage[] = [
   { file: 'tour', title: 'Tour: your first notebook', group: 'tour' },
+  { file: 'math-entry', title: 'Math entry: definitions, =, names, Greek, subscripts, comments', group: 'reference' },
+  { file: 'units', title: 'Units', group: 'reference' },
+  { file: 'functions', title: 'Functions', group: 'reference' },
+  { file: 'sections', title: 'Sections', group: 'reference' },
+  { file: 'text-cells', title: 'Text and Markdown cells', group: 'reference' },
+  { file: 'vectors', title: 'Vectors and matrices', group: 'reference' },
+  { file: 'plotting', title: 'Plotting', group: 'reference' },
+  { file: 'files', title: 'Files, modules, saving and sharing', group: 'reference' },
+  { file: 'keys', title: 'Keyboard shortcuts', group: 'reference' },
+  { file: 'messages', title: 'Messages: what errors and warnings mean', group: 'reference' },
   { file: 'about', title: 'About Parhelion', group: 'about' },
 ];
 

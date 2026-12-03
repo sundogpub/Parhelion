@@ -53,7 +53,7 @@ async function openTab(query: string): Promise<Page> {
   const tab = await app.page.context().newPage();
   tab.setDefaultTimeout(TIMEOUT);
   await tab.goto(`${app.page.url().split('?')[0]}${query ? `?${query}` : ''}`);
-  await tab.waitForFunction(() => document.querySelectorAll('#cells .cell math-field.edit').length > 0);
+  await tab.waitForFunction(() => document.querySelectorAll('#cells .cell').length > 0); // a help page may have no math cell
   return tab;
 }
 const restoreShown = (tab: Page) => tab.locator('#restore-original').evaluate((el) => !(el as HTMLElement).hidden);
@@ -121,3 +121,20 @@ test('a failed restore shows why and keeps the edits', opts, async () => {
   assert.deepEqual(await sources(tab), EDITED);
   await tab.close();
 });
+
+// Every help page as it opens: the editor keeps each math cell's source exactly (a source MathLive rewrites
+// would change under the reader's first keystroke), and nothing fails to open.
+for (const p of HELP_PAGES) {
+  test(`help page ${p.file} opens, and the editor keeps every source`, opts, async () => {
+    const tab = await openTab(`open=help/${p.file}.smnb`);
+    await tab.waitForFunction(() => document.getElementById('file-name')?.textContent?.endsWith('.smnb'));
+    const fields = await tab.evaluate(() => {
+      const nb = (window as unknown as { __notebook(): { cells: { source: string; type?: string }[] } }).__notebook();
+      const kept = [...document.querySelectorAll('#cells .cell')].map((c) => (c.querySelector('math-field.edit') as unknown as { value: string } | null)?.value ?? null);
+      return nb.cells.map((c, i) => ({ stored: c.source, kept: (c.type ?? 'math') === 'math' ? kept[i] : c.source }));
+    });
+    assert.deepEqual(fields.filter((f) => f.kept !== f.stored), []);
+    assert.equal(await tab.locator('#link-failure[open]').count(), 0);
+    await tab.close();
+  });
+}

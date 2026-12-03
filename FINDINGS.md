@@ -605,6 +605,16 @@ Consequences observed:
 
 **Implication:** A shared notebook, and since D041 a one-click link, could cover or imitate Parhelion's page. The app sets the four macros on every math-field and passes them wherever it draws LaTeX itself (plot labels and legends, as a precaution; Markdown math, which also keeps showing such math as source; the Units dialog, which draws a notebook's own unit definitions). `\style`, in the Markdown guard's list, is not a MathLive command.
 
+### F043 — A unit times an exact transcendental value (`sin 1`, `ln 2`, `e⁻¹`) does not evaluate to a number
+
+**Question:** Why did a help-page plot of `300·K − 40·K·exp(−u/(10·minute))` lose its points at whole-number ratios (found while writing the help notebooks, D042)?
+
+**Test / experiment:** `evaluateNotebook` from `app/` (engine 0.148.0, 2026-12-03), one cell each: `40\cdot K\cdot\exp\left(-1\right)=`, `2\cdot m\cdot\sin\left(1\right)=`, `2\cdot m\cdot\ln\left(2\right)=`, `\exp\left(-1\right)\cdot K=`, and for comparison `40\cdot K\cdot\exp\left(1\right)=`, `40\cdot K\cdot\exp\left(-0.5\right)=`, `2\cdot m\cdot\sqrt{2}=`, `2\cdot m\cdot\pi=`, `2\cdot m\cdot\exponentialE=`; and a function `a(u):=300\cdot K-40\cdot K\cdot\exp(-u)` applied to `linspace(0,2,3)`.
+
+**Result:** The first four show no value and the warning "this does not evaluate to a number"; the comparisons all evaluate (108.7 K, 24.26 K, 2.828 m, 6.283 m, 5.437 m). Element-wise, `a(z)` is 260 K, NaN, NaN: every element whose `exp` argument is an exact non-zero integer is NaN. The same expressions without units evaluate (`300-40\cdot\exp(-u)` gives 260, 285.3, 294.6).
+
+**Implication:** An ordinary formula with units (Newton cooling, decay, a sine of a whole number of radians) can fail with a misleading warning. Not yet traced to the engine or to the app's unit handling (`app/src/eval/units.ts`); needs its own debugging before a fix. The help pages avoid such values for now.
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
