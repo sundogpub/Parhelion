@@ -52,15 +52,15 @@ Rules:
 
 | Kind | Typed as | Meaning |
 |---|---|---|
-| Named | `x.abs`, `\rho.0`, `X.12`, `T.2b` (shown as x with upright subscript "abs" when the cell is not being edited) | A label: any run of letters and digits, part of the name. `x.abs` and `x` are different names. A label of digits only is the same name as that numbered subscript: `\rho.0` is `\rho_0` (D035). |
-| Index | `x_j`, `x_{j+1}`, `x_2` | The subscript is evaluated now and must be an integer; `x_j` with j = 2 is the same name as `x_2`. |
+| Named | `x.abs`, `\rho.0`, `X.12`, `T.2b` (shown as x with upright subscript "abs" when the cell is not being edited) | A label: any run of letters and digits, part of the name. `x.abs` and `x` are different names (D035). |
+| Index | `x_j`, `x_{j+1}`, `x_2`; `M_{i,j}` | An element of the vector `x` or the matrix `M` (D038). The subscript is evaluated now and must be a whole number, counted from the notebook's index origin (1, or 0). `x_2` is never a name of its own: `\rho.0` (a name) and `\rho_0` (element 0 of ρ) are different. |
 
 Named subscripts work on Greek letters too: `\rho.air`. An index subscript may only use names defined in earlier cells.
 
 ### Reserved and built-in names
 
 - **Built-in units** (section 5) cannot be redefined: `meter := 3` is an error (D011).
-- **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`) are functions, not names (D005).
+- **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`, `det`) are functions, not names (D005).
 - **Engine words are ordinary names.** Inside the engine every student name carries a marker (D028), so words the engine uses itself, such as `lb`, `deg`, `mod`, `Pi`, `Power`, `N` and `D`, can be defined as variables or functions like any other name. (Before D028, the engine words listed in F024 could not be defined.)
 
 ## 4. Numbers, operators and functions
@@ -137,6 +137,25 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 
 Message wording is Phase 0 text and needs rewriting for students. Errors and diagnostics are shown on the cell itself, under the field (Phase 1b).
 
+## 7a. Vectors and matrices (D038)
+
+- A vector is a column; enter it with Ctrl+M (two entries; Alt+Enter adds a row, Alt+Tab a column) or the cell menu's Insert Matrix. Elements are numbers, or quantities that all have the same units; one unit may multiply the whole: `x:[3; 4]*m`. A plain 0 fits any unit.
+- `x_2` is an element (see Subscripts); `x_2:5*m` replaces one element of an existing vector, with the same units.
+- Settings › "Indices start at 1" switches this notebook between numbering from 1 (the default) and from 0.
+
+| Typed | Meaning |
+|---|---|
+| `x+y`, `x-y`, `-x`, `2*x`, `x/2`, `3*N*x` | element-wise sums; scaling by a number or quantity |
+| `x*y` (two vectors) | dot product, a number or quantity |
+| `A*B`, `A*x`, `x^T*A` | matrix product |
+| `x\times y` (two 3-vectors) | cross product |
+| `\|x\|` | length of a vector; determinant of a square matrix |
+| `det(M)` | determinant |
+| `x^T` | transpose |
+| `M^{-1}` | inverse; `M^{-1}*b` solves M·x = b |
+
+Not yet: functions of whole vectors (elements are fine), element-wise functions, slicing, ranges, vectors in modules, elements with different units.
+
 ## 8. Keyboard entry
 
 | Keys | Inserts |
@@ -148,7 +167,9 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | `/` | fraction |
 | `^` | power |
 | → | leave a fraction, power or subscript |
-| `_` | index subscript |
+| `_` | index subscript (an element of a vector or matrix; `M_` then `i,j` for a matrix) |
+| Ctrl+M | a two-element column vector (D038) |
+| Alt+Enter / Alt+Tab inside a matrix | add a row / a column (MathLive) |
 | `.` after a name | named subscript (letters and digits) |
 | `#` | starts the cell's comment at the end of the cell, or moves into the comment it already has; the rest is plain text (D037) |
 | `\` then letters | a command such as `\rho`; it ends at the first key that is not a letter (`\rho(` is ρ then "("), or at space or Enter (D035) |
