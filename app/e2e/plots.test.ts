@@ -20,3 +20,37 @@ test('" switches to text and back (F040)', opts, async () => {
   await waitForSources(page, ['a\\text{Time (s)}+1']);
   assert.ok(true);
 });
+
+const PLOT = ['x\\coloneq linspace\\left(0,1,11\\right)', 'plot\\left(x,x,2\\cdot x,xlabel=\\text{Time}\\right)'];
+
+test('a plot cell draws an SVG chart with labels and a legend (D039)', opts, async () => {
+  await loadSources(page, PLOT);
+  const chart = page.locator('#cells .cell').nth(1).locator('.chart');
+  await chart.waitFor();
+  assert.equal(await chart.locator('svg polyline').count(), 2);
+  assert.equal(await chart.locator('.x-label').textContent(), 'Time');
+  assert.equal(await chart.locator('.legend .entry').count(), 2);
+  assert.ok((await chart.locator('svg .tick').count()) >= 4);
+});
+
+test('editing into an error dims the chart; leaving with the error removes it; fixing restores it', opts, async () => {
+  await loadSources(page, PLOT);
+  const cell = page.locator('#cells .cell').nth(1);
+  await cell.locator('.chart').waitFor();
+  await focusCell(page, 1);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace'); // removes the closing parenthesis: an error
+  await cell.locator('.chart.stale').waitFor();
+  await page.locator('header h1').click();
+  await cell.locator('.chart').waitFor({ state: 'detached' });
+  await loadSources(page, PLOT);
+  await page.locator('#cells .cell').nth(1).locator('.chart:not(.stale)').waitFor();
+});
+
+test('a NaN point breaks the line', opts, async () => {
+  await loadSources(page, ['x\\coloneq linspace\\left(-1,1,5\\right)', 'plot\\left(x,\\sqrt{x}\\right)']);
+  const chart = page.locator('#cells .cell').nth(1).locator('.chart');
+  await chart.waitFor();
+  assert.equal(await chart.locator('svg polyline').count(), 1); // the two negative points are skipped, one run remains
+  assert.equal(await chart.locator('.legend').count(), 0); // one curve: no legend
+});

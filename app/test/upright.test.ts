@@ -77,3 +77,10 @@ test('linspace and plot are drawn as operator names (D039)', () => {
   assert.equal(uprightUnits('2\\cdot linspace\\left(0,1\\right)', never), '2\\cdot \\operatorname{linspace}\\left(0,1\\right)');
   assert.equal(uprightUnits('plot\\left(x,y\\right)', never), '\\operatorname{plot}\\left(x,y\\right)');
 });
+
+test('plot keywords are drawn upright, as words, not variables (D039)', () => {
+  const never = (): boolean => false;
+  assert.equal(uprightUnits('plot\\left(t,y,xlabel=\\text{T},title=\\text{A}\\right)', never),
+    '\\operatorname{plot}\\left(t,y,\\mathrm{xlabel}=\\text{T},\\mathrm{title}=\\text{A}\\right)');
+  assert.equal(uprightUnits('title+xlabel', never), 'title+xlabel'); // only before "="
+});

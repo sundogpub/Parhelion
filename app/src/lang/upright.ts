@@ -58,6 +58,11 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
         afterDelta = false;
         continue;
       }
+      if (/^(xlabel|ylabel|title)$/.test(name) && /^\s*=/.test(latex.slice(i + name.length))) { // a plot keyword (D039)
+        out += `\\mathrm{${name}}`;
+        i += name.length;
+        continue;
+      }
       if (!afterDelta && FUNCTIONS.has(name)) { // a built-in function: upright, as its command
         out += `${functionLatex(name)}${name === 'log' && latex[i + name.length] !== '_' ? '_{10}' : ''}`;
         i += name.length;

@@ -1,5 +1,6 @@
 // One cell's DOM: the editable field (source only), the read-only result view (D021), and a message line.
 import { MathfieldElement } from 'mathlive';
+import { renderPlot } from './plot-view.ts';
 import type { Cell } from '../notebook/model.ts';
 import type { CellResult } from '../eval/evaluate.ts';
 import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
@@ -67,7 +68,11 @@ export class CellView {
       this.applyView();
       for (const resolve of this.focusWaiters.splice(0)) resolve();
     });
-    this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
+    this.edit.addEventListener('focusout', () => {
+      this.focused = false;
+      if (this.chart?.classList.contains('stale')) this.setChart(null); // left with an error: the old chart goes (D039)
+      this.applyView();
+    });
     this.edit.addEventListener('keydown', (e) => { // before MathLive's own handling
       this.endCommand(e);
       if (this.startComment(e)) { handlers.onInput(this.id, this.edit.value); return; }
@@ -79,8 +84,21 @@ export class CellView {
     this.view.addEventListener('pointerdown', (e) => { e.preventDefault(); this.focus('end'); });
   }
 
+  // A plot cell's chart sits between the field and the message line (D039).
+  private chart: HTMLElement | null = null;
+
+  private setChart(chart: HTMLElement | null): void {
+    if (this.chart) this.chart.remove();
+    this.chart = chart;
+    if (chart) this.root.insertBefore(chart, this.messageLine);
+  }
+
   show(result: CellResult): void {
     this.result = result;
+    // While the cell is being edited, an error keeps the last chart, dimmed; otherwise the chart follows the result.
+    if (result.plot) this.setChart(renderPlot(result.plot, this.root.clientWidth || 640));
+    else if (result.error && this.focused && this.chart) this.chart.classList.add('stale');
+    else this.setChart(null);
     if (result.displayLatex !== undefined && this.view.value !== result.displayLatex) this.view.value = result.displayLatex;
     this.comment.textContent = result.comment ?? '';
     this.slot.classList.toggle('has-comment', !!result.comment);
