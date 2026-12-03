@@ -2,7 +2,7 @@
 // once as a chain of cells with the ordinary cell rules, so every section can bind the results.
 import type { Cell, IdFactory, UnitChanges } from '../notebook/model.ts';
 import { lex } from '../lang/lexer.ts';
-import { internalName, displayName, type IndexEvaluator } from '../lang/names.ts';
+import { internalName, sourceName, type IndexEvaluator } from '../lang/names.ts';
 import { CellError } from '../lang/errors.ts';
 import { DEFAULT_UNITS, DEFAULT_UNITS_VERSION } from './default-units.ts';
 import { evaluateNotebook, type CellResult, type CellSource } from './evaluate.ts';
@@ -59,7 +59,7 @@ const asLayers = (layers: Layers): UnitLayer[] =>
 // The symbol a table cell is edited and removed by: a default's own symbol, or the name a cell defines.
 const symbolOf = (source: string): string | null => {
   const name = definedName(source);
-  return name === null ? null : displayName(name);
+  return name === null ? null : sourceName(name);
 };
 
 // The table as cells: the defaults in order, then each layer in order. A layer's edits and removals act

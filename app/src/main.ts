@@ -44,6 +44,7 @@ byId('open-units').addEventListener('click', () => { settingsMenu.hidden = true;
 const modulesDialog = new ModulesDialog(byId('modules') as HTMLDialogElement, {
   nextId, library, files, refs: () => app.moduleRefs, setRefs: (r) => app.setModules(r), environment: () => app.environment(),
 });
+byId('use-module').addEventListener('click', () => modulesDialog.open());
 byId('open-modules').addEventListener('click', () => { settingsMenu.hidden = true; modulesDialog.open(); });
 cellTypeMenu.addEventListener('change', () => app.setCurrentType(cellTypeMenu.value as 'math' | 'raw' | 'markdown'));
 

@@ -51,7 +51,7 @@ Rules:
 
 | Kind | Typed as | Meaning |
 |---|---|---|
-| Named | `x.abs` (shown as x with upright subscript "abs" when the cell is not being edited) | A label; part of the name. `x.abs` and `x` are different names. |
+| Named | `x.abs`, `\rho.0`, `X.12`, `T.2b` (shown as x with upright subscript "abs" when the cell is not being edited) | A label: any run of letters and digits, part of the name. `x.abs` and `x` are different names. A label of digits only is the same name as that numbered subscript: `\rho.0` is `\rho_0` (D035). |
 | Index | `x_j`, `x_{j+1}`, `x_2` | The subscript is evaluated now and must be an integer; `x_j` with j = 2 is the same name as `x_2`. |
 
 Named subscripts work on Greek letters too: `\rho.air`. An index subscript may only use names defined in earlier cells.
@@ -148,7 +148,8 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | `^` | power |
 | → | leave a fraction, power or subscript |
 | `_` | index subscript |
-| `.` after a name | named subscript |
+| `.` after a name | named subscript (letters and digits) |
+| `\` then letters | a command such as `\rho`; it ends at the first key that is not a letter (`\rho(` is ρ then "("), or at space or Enter (D035) |
 | Option+letter | Greek lowercase (Mathcad phonetic layout: a α, b β, d δ, q θ, r ρ, w ω, y ψ, …) |
 | Shift+Option+letter | Greek capital where distinct from Latin (D Δ, G Γ, Q Θ, S Σ, W Ω, …) |
 | Shift+Option+E | e (Euler's number) |
@@ -192,7 +193,7 @@ The Compute Engine binds and calls the functions (F033). Our layer checks calls 
 
 ## 10. Modules (D033)
 
-- A notebook may use **modules** (Settings › Modules…): shared constants, functions and units, made from any notebook with **Save as module…**. Their names appear directly (`g`, `weight(m)`) in every section, as if defined at its top; every section starts from the unmodified modules.
+- A notebook may use **modules** (Use module… on the toolbar, or Settings › Modules…): shared constants, functions and units, made from any notebook with **Save as module…**. Their names appear directly (`g`, `weight(m)`) in every section, as if defined at its top; every section starts from the unmodified modules.
 - **Precedence**, lowest to highest: core units, default units, each module's units and definitions in list order (a later module wins), the notebook's own unit changes, the notebook's own cells. A module constant named like a default unit (`g`) wins over it; the full name (`gram`) stays.
 - A section may **override** any module name, as a variable or a function with any number of parameters (`g:1.62*m/s^2`, `weight:3`). D032 warns when the name was used above in the section. D027 still applies to the notebook's own functions: a module name or table unit that a function above uses or calls cannot be redefined below it, as a variable or a function (`h(x):weight(x)` then `weight(x):x` is an error). D026 ("a function is defined once") counts only the notebook's own definitions.
 - **Module functions keep their module's values:** `weight(2*kg)=` uses the module's `g` even after a section's `g:1.62*m/s^2` (and the module's `kg` after a section's `kg:7`).

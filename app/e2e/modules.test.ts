@@ -32,6 +32,13 @@ async function closeModules(): Promise<void> {
   await dialog().waitFor({ state: 'hidden' });
 }
 
+// Answer Save as module…'s name box.
+async function nameModule(name: string): Promise<void> {
+  const box = page.locator('dialog#module-problems input.module-name');
+  await box.fill(name);
+  await box.press('Enter');
+}
+
 async function chooseFile(button: string, path: string): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
   await dialog().getByRole('button', { name: button, exact: true }).click();
@@ -69,6 +76,12 @@ test('module order decides clashes and shows a note', opts, async () => {
   await closeModules();
 });
 
+test('Use module… on the toolbar opens the Modules dialog', opts, async () => {
+  await page.locator('#use-module').click();
+  await dialog().waitFor({ state: 'visible' });
+  await closeModules();
+});
+
 test('the Units dialog marks units from a module', opts, async () => {
   await page.locator('#settings').click();
   await page.locator('#open-units').click();
@@ -91,9 +104,9 @@ test('removing a module from the library keeps the notebook working', opts, asyn
 
 test('Save as module… writes a .smmod, installs it, and raises the version each time', opts, async () => {
   await loadSources(page, ['h\\coloneq2\\cdot g', 'h=', { markdown: 'Twice g' }]);
-  page.once('dialog', (d) => { assert.equal(d.message(), 'Module name (letters, digits and -):'); void d.accept('mechanics'); });
   let download = page.waitForEvent('download');
   await page.locator('#save-module').click();
+  await nameModule('mechanics');
   let d = await download;
   assert.equal(d.suggestedFilename(), 'mechanics.smmod');
   let json = JSON.parse(readFileSync(await d.path(), 'utf8'));
@@ -109,8 +122,8 @@ test('Save as module… writes a .smmod, installs it, and raises the version eac
 
 test('Save as module… refuses a notebook with errors or sections, listing what to fix', opts, async () => {
   await loadSources(page, ['x\\coloneq y', { section: 'Part' }]);
-  page.once('dialog', (d) => void d.accept('broken'));
   await page.locator('#save-module').click();
+  await nameModule('broken');
   const problems = page.locator('dialog#module-problems');
   await problems.waitFor({ state: 'visible' });
   assert.equal(await problems.locator('h2').textContent(), 'This notebook cannot be saved as a module yet:');

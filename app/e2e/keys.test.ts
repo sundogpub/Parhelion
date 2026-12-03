@@ -107,3 +107,15 @@ test('Enter while typing a \\command finishes the command instead of losing it (
   await waitForSources(page, ['\\alpha']);
   assert.equal(await cellCount(page), 1);
 });
+
+test('a backslash command ends at the first character that is not a letter, as in TeX', opts, async () => {
+  await loadSources(page, ['']);
+  await typeInto(page, 0, '\\rho(Z):\\rho.0*Z');
+  await waitForSources(page, ['\\rho\\left(Z\\right)\\coloneq\\rho.0\\cdot Z']);
+  await loadSources(page, ['']);
+  await typeInto(page, 0, '\\rho.0:2');
+  await waitForSources(page, ['\\rho.0\\coloneq2']);
+  await loadSources(page, ['']);
+  await typeInto(page, 0, '\\Delta t:3');
+  await waitForSources(page, ['\\Delta t\\coloneq3']);
+});

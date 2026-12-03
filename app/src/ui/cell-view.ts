@@ -64,7 +64,7 @@ export class CellView {
       for (const resolve of this.focusWaiters.splice(0)) resolve();
     });
     this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
-    this.edit.addEventListener('keydown', (e) => handlers.onKey(this.id, e), true); // before MathLive's own handling
+    this.edit.addEventListener('keydown', (e) => { this.endCommand(e); handlers.onKey(this.id, e); }, true); // before MathLive's own handling
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
     this.view.addEventListener('mount', () => { this.view.menuItems = []; });
     // Clicking the result view edits the cell; the view itself never takes focus.
@@ -95,6 +95,20 @@ export class CellView {
   blur(): void { this.pendingFocus = null; this.edit.blur(); }
 
   get isMounted(): boolean { return this.mounted; }
+
+  // As in TeX, a backslash command's name ends at the first character that is not a letter: \rho( is ρ
+  // followed by "(", not a longer command. MathLive would otherwise keep every key in the command until a
+  // space or Enter. "{" still belongs to the command (\mathbf{…}), and so does a lone "\".
+  private commandLetters = 0;
+  private endCommand(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (this.edit.mode !== 'latex') { this.commandLetters = 0; return; }
+    if (/^[A-Za-z]$/.test(e.key)) { this.commandLetters++; return; }
+    if (e.key === 'Backspace') { this.commandLetters = Math.max(0, this.commandLetters - 1); return; }
+    if (e.key.length !== 1 || e.key === '{' || e.key === '\\' || e.key === ' ' || this.commandLetters === 0) return;
+    this.edit.executeCommand('complete');
+    this.commandLetters = 0;
+  }
 
   // True while the student is typing a \command; Enter and Backspace then belong to MathLive.
   get inLatexMode(): boolean { return this.edit.mode === 'latex'; }

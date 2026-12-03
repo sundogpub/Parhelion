@@ -1,4 +1,4 @@
-// The Modules dialog (D033), opened from Settings › Modules…. Two parts: the modules this notebook uses, in
+// The Modules dialog (D033), opened from Use module… on the toolbar or Settings › Modules…. Two parts: the modules this notebook uses, in
 // order (later ones win), each with its version, where it comes from and any problems; and the modules
 // installed in this browser's library. Every change is applied to the notebook at once.
 import type { IdFactory, ModuleFile, ModuleRef } from '../notebook/model.ts';
@@ -43,6 +43,32 @@ export function showProblems(dialog: HTMLDialogElement, heading: string, problem
   for (const p of problems) list.append(el('li', undefined, p));
   dialog.replaceChildren(header(dialog, heading), list);
   dialog.showModal();
+}
+
+// Ask for a module's name (Save as module…). This is a box in the page, not window.prompt: Chrome lets a
+// page open its save picker only shortly after a click, so the picker must follow the Save click here, not
+// the toolbar click that came before the student typed the name. check returns why a name is refused.
+export function askModuleName(dialog: HTMLDialogElement, suggested: string, check: (name: string) => string | null,
+                              save: (name: string) => void): void {
+  const form = el('form');
+  const input = el('input', 'module-name');
+  input.value = suggested;
+  input.setAttribute('aria-label', 'Module name');
+  const problem = el('p', 'name-problem');
+  const ok = el('button', undefined, 'Save');
+  ok.type = 'submit';
+  form.append(el('label', undefined, 'Module name (letters, digits and -):'), input, problem, ok);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    const why = check(name);
+    if (why) { problem.textContent = why; input.focus(); return; }
+    dialog.close();
+    save(name); // still inside the click or Enter, so the save picker may open
+  });
+  dialog.replaceChildren(header(dialog, 'Save as module'), form);
+  dialog.showModal();
+  input.select();
 }
 
 export class ModulesDialog {

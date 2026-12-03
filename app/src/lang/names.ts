@@ -102,12 +102,29 @@ export function internalName(tokens: Token[], evalIndex: IndexEvaluator): string
   return n && n.next === tokens.length ? n.internal : null;
 }
 
-// The student's spelling of an internal name.
+// Greek letters as students see them in messages.
+const GREEK_LETTER: Readonly<Record<string, string>> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ϵ', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ',
+  lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'ϕ', chi: 'χ', psi: 'ψ',
+  omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ',
+  Psi: 'Ψ', Omega: 'Ω', varepsilon: 'ε', vartheta: 'ϑ', varphi: 'φ', varrho: 'ϱ', varsigma: 'ς', pi: 'π',
+};
+
+// The student's spelling of an internal name, for messages: Greek as letters (ρ.air, Δx, π).
 export function displayName(internal: string): string {
+  return spell(internal, (letter) => GREEK_LETTER[letter] ?? `\\${letter}`, '');
+}
+
+// The spelling as typed in a cell's source (\rho.air, \Delta x): the unit table's keys.
+export function sourceName(internal: string): string {
+  return spell(internal, (letter) => `\\${letter}`, ' ');
+}
+
+function spell(internal: string, greekLetter: (name: string) => string, deltaGap: string): string {
   const delta = /^(Delta|delta)__([A-Za-z][A-Za-z0-9]*)(?:_([A-Za-z0-9]+))?$/.exec(internal);
   if (delta) {
     const [, letter, name, suffix] = delta;
-    const head = `\\${letter} ${name}`;
+    const head = `${greekLetter(letter)}${deltaGap}${name}`;
     if (suffix === undefined) return head;
     return /^\d+$/.test(suffix) ? `${head}_${suffix}` : `${head}.${suffix}`;
   }
@@ -123,8 +140,8 @@ export function displayName(internal: string): string {
   if (!m) return internal;
   const [, base, greek, suffix] = m;
   // Engine names that can reach a message: the constant Pi and function heads (Ln, Sin, Max, ...).
-  const engineWord = base === 'Pi' ? '\\pi' : FUNCTIONS.has(base.toLowerCase()) && base !== base.toLowerCase() ? base.toLowerCase() : null;
-  const head = greek ? `\\${base}` : engineWord ?? base;
+  const engineWord = base === 'Pi' ? greekLetter('pi') : FUNCTIONS.has(base.toLowerCase()) && base !== base.toLowerCase() ? base.toLowerCase() : null;
+  const head = greek ? greekLetter(base) : engineWord ?? base;
   if (suffix === undefined) return head;
   return /^\d+$/.test(suffix) ? `${head}_${suffix}` : `${head}.${suffix}`;
 }

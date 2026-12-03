@@ -53,14 +53,14 @@ test('internalName is null when the tokens are not a single name', () => {
 });
 
 test('displayName gives the student spelling of an internal name', () => {
-  assert.equal(displayName('rho__'), '\\rho');
+  assert.equal(displayName('rho__'), 'ρ');
   assert.equal(displayName('u_x_abs'), 'x.abs');
   assert.equal(displayName('u_u_x'), 'u.x'); // a student name u with the label x
-  assert.equal(displayName('rho___air'), '\\rho.air');
-  assert.equal(displayName('rho___2'), '\\rho_2');
+  assert.equal(displayName('rho___air'), 'ρ.air');
+  assert.equal(displayName('rho___2'), 'ρ_2');
   assert.equal(displayName('u_x_2'), 'x_2');
   assert.equal(displayName('u_meter'), 'meter');
-  assert.equal(displayName('Pi'), '\\pi'); // unmarked engine names keep their readable spelling
+  assert.equal(displayName('Pi'), 'π'); // unmarked engine names keep their readable spelling
 });
 
 test('Δ and δ directly followed by a name form one name (D025)', () => {
@@ -70,8 +70,25 @@ test('Δ and δ directly followed by a name form one name (D025)', () => {
   assert.equal(target('\\Delta.x'), 'Delta___x'); // Δ with the label "x" is a different name
   assert.equal(target('\\Delta'), 'Delta__');
   assert.equal(parsed('\\Delta t'), 'Delta__t');
-  assert.equal(displayName('Delta__x'), '\\Delta x');
-  assert.equal(displayName('delta__q'), '\\delta q');
-  assert.equal(displayName('Delta__x_1'), '\\Delta x_1');
-  assert.equal(displayName('Delta__x_max'), '\\Delta x.max');
+  assert.equal(displayName('Delta__x'), 'Δx');
+  assert.equal(displayName('delta__q'), 'δq');
+  assert.equal(displayName('Delta__x_1'), 'Δx_1');
+  assert.equal(displayName('Delta__x_max'), 'Δx.max');
+});
+
+test('a label is any run of letters and digits after "."; an all-digit label is the numbered subscript', () => {
+  assert.equal(target('\\rho.0'), 'rho___0');
+  assert.equal(target('\\rho.0'), target('\\rho_0'));
+  assert.equal(target('X.12'), 'u_X_12');
+  assert.equal(target('X.12'), target('X_{12}'));
+  assert.equal(target('T.2b'), 'u_T_2b');
+  assert.equal(displayName('u_T_2b'), 'T.2b');
+  assert.equal(target('\\Delta t.0'), 'Delta__t_0');
+  assert.equal(target('x\\cdot.5'), null); // a number after an operator is still a number
+});
+
+test('student spellings use Greek letters, never backslash commands', () => {
+  assert.equal(displayName('omega__'), 'ω');
+  assert.equal(displayName('Omega___max'), 'Ω.max');
+  assert.equal(displayName('varphi__'), 'φ');
 });

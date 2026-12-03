@@ -58,9 +58,9 @@ test('Greek letters, words and named subscripts are distinct names in student sp
   assert.equal(r[2].displayLatex, '\\rho=1');
   assert.equal(r[3].displayLatex, 'rho=2');
   assert.equal(r[5].displayLatex, 'v_{\\mathrm{max}}=3');
-  assert.deepEqual(r[0].defines, ['\\rho']);
+  assert.deepEqual(r[0].defines, ['ρ']);
   assert.deepEqual(r[4].defines, ['v.max']);
-  assert.deepEqual(r[2].references, ['\\rho']);
+  assert.deepEqual(r[2].references, ['ρ']);
 });
 
 test('index subscript errors', () => {
@@ -83,7 +83,7 @@ test('undefined names, not-bound definitions and forward references', () => {
 });
 
 test('messages use the student spelling of Greek names', () => {
-  assert.equal(last(run('\\psi=')).diagnostics[0].message, '\\psi is not defined');
+  assert.equal(last(run('\\psi=')).diagnostics[0].message, 'ψ is not defined');
 });
 
 test('a later definition replaces an earlier one for the cells below it', () => {
@@ -144,7 +144,7 @@ test('results that are not finite numbers are not displayed (review #2)', () => 
 test('engine-internal names never appear in messages (review #3)', () => {
   const zero = last(run('\\frac{0}{0}='));
   assert.deepEqual(codes(zero), ['not-a-number']);
-  assert.equal(last(run('\\pi_1=')).diagnostics[0].message, '\\pi_1 is not defined');
+  assert.equal(last(run('\\pi_1=')).diagnostics[0].message, 'π_1 is not defined');
   assert.equal(last(run('ln=')).diagnostics[0].message, 'ln is not defined');
 });
 
@@ -167,9 +167,23 @@ test('Δx and Δt are names; other Greek letters before a name are still implied
   const r = run('\\Delta x\\coloneq2\\cdot meter', '\\Delta t\\coloneq4\\cdot second', 'v\\coloneq\\frac{\\Delta x}{\\Delta t}', 'v=',
     '\\Delta\\coloneq1', '\\Delta=', '\\Delta x=');
   assert.equal(r[3].displayLatex, 'v=0.5\\cdot \\frac{\\mathrm{m}}{\\mathrm{s}}');
-  assert.deepEqual(r[0].defines, ['\\Delta x']);
+  assert.deepEqual(r[0].defines, ['Δx']);
   assert.equal(r[5].displayLatex, '\\Delta=1');
   assert.equal(r[6].displayLatex, '\\Delta x=2\\cdot \\mathrm{m}');
-  assert.equal(last(run('\\Delta y=')).diagnostics[0].message, '\\Delta y is not defined');
+  assert.equal(last(run('\\Delta y=')).diagnostics[0].message, 'Δy is not defined');
   assert.equal(last(run('\\omega\\coloneq2', 't\\coloneq3', '\\omega t=')).error?.code, 'implied-multiplication');
+});
+
+test('labels with digits: the screenshot case defines ρ(Z) from ρ.0 without a recursion error', () => {
+  const r = run('\\rho.0\\coloneq2', '\\rho\\left(Z\\right)\\coloneq\\rho.0\\cdot Z', '\\rho\\left(3\\right)=', '\\rho_0=', 'X.12\\coloneq5', 'X_{12}=');
+  assert.deepEqual(r.flatMap((c) => [...c.diagnostics.map((d) => d.message), ...(c.error ? [c.error.message] : [])]), []);
+  assert.equal(r[2].displayLatex, '\\rho\\left(3\\right)=6');
+  assert.equal(r[3].displayLatex, '\\rho_0=2');
+  assert.equal(r[0].displayLatex, '\\rho_{\\mathrm{0}}\\coloneq2');
+  assert.equal(r[5].displayLatex, 'X_{12}=5');
+});
+
+test('messages spell Greek names with Greek letters', () => {
+  assert.equal(last(run('\\rho\\left(Z\\right)\\coloneq\\rho\\cdot Z')).error?.message, 'ρ cannot refer to itself (recursive functions are not supported)');
+  assert.equal(last(run('\\rho=')).diagnostics[0].message, 'ρ is not defined');
 });
