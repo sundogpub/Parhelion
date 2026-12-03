@@ -2,13 +2,14 @@
 // ourselves (D002) and building the text each cell displays (D012, D015, D019, D020, D022).
 import { isFunction, type ComputeEngine, type BoxedExpression } from '@cortex-js/compute-engine';
 import { lex } from '../lang/lexer.ts';
-import { resolveNames, internalName, displayName, type IndexEvaluator } from '../lang/names.ts';
+import { resolveNames, internalName, displayName, elementOf, elementSymbol, type IndexEvaluator } from '../lang/names.ts';
 import { parseCell, symbolsOf, containsInvisibleOperator, type CellKind } from '../lang/cell.ts';
 import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
 import { splitComment } from '../lang/comment.ts';
-import { createEngine, resultUnitLatex, valueLatex } from './units.ts';
+import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText } from './units.ts';
+import { evalArray, type ArrayValue, type ArrayContext, type Val } from './arrays.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
 import { uprightUnits } from '../lang/upright.ts';
@@ -30,6 +31,7 @@ export interface CellResult {
   value?: unknown;         // exact MathJSON value (definitions, displays)
   binding?: Binding;       // what a successful definition bound (internal names), for modules (D033)
   comment?: string;        // the cell's comment as plain text (D037), shown beside the view
+  array?: true;            // the cell defines a vector or matrix, or assigns one of its elements (D038)
 }
 
 // A value, or a function's parameters and body (MathJSON, internal names).
@@ -113,12 +115,15 @@ interface Scope {
   modules: Set<string>; // module names not overridden in this section so far (D033)
   displayFor: ReadonlyMap<string, string>; // engine unit symbol -> table name (from the unit table)
   used: Set<string>;   // names used by cells above in this section (D032)
+  arrays: Map<string, ArrayValue>; // names that are vectors or matrices now (D038); the engine never sees them
+  origin: 0 | 1;       // the number of the first element (D038)
 }
 
 function markBroken(scope: Scope, target: string | null): void {
   if (target === null || scope.builtins.has(target) || scope.functions.has(target) || scope.usedBy.has(target)) return;
   scope.defined.delete(target);
   scope.broken.add(target);
+  scope.arrays.delete(target);
 }
 
 // The definition target of a cell that failed, if its left side is still a name, or a function head
@@ -131,7 +136,8 @@ function targetOf(source: string, evalIndex: IndexEvaluator): { name: string; ar
     const head = parseFunctionHead(tokens.slice(0, d), evalIndex);
     if (head) return { name: head.name, arity: head.params.length };
     const name = internalName(tokens.slice(0, d), evalIndex);
-    return name === null ? null : { name };
+    // A failed element assignment leaves its vector as it was (D038).
+    return name === null || elementOf(name) ? null : { name };
   } catch {
     return null;
   }
@@ -163,7 +169,7 @@ interface Section { ce: ComputeEngine; scope: Scope; evalIndex: IndexEvaluator }
 // Every section starts from the core, the unmodified unit table and the unmodified modules (D029, D031,
 // D033). Table units and module constants are bound on first use, and never after the section has
 // defined the name itself.
-function newSection(belowBreak: boolean, env: Environment): Section {
+function newSection(belowBreak: boolean, env: Environment, origin: 0 | 1): Section {
   const { ce, builtins, bind: bindCore } = createEngine();
   const settled = new Set<string>(); // table names bound or overridden in this section
   const bind = (names: Iterable<string>): void => {
@@ -186,6 +192,7 @@ function newSection(belowBreak: boolean, env: Environment): Section {
     defined: new Set([...builtins, ...env.values.keys()]), broken: new Set(), builtins, usedBy: new Map(),
     functions: new Map([...env.functions].map(([n, d]) => [n, { params: d.params as string[], ok: true }])),
     belowBreak, units: new Set(env.units), modules: new Set(env.publicNames), displayFor: env.table.displayFor, used: new Set(),
+    arrays: new Map(), origin,
     bind, settle: (n) => { settled.add(n); },
   };
 
@@ -196,6 +203,7 @@ function newSection(belowBreak: boolean, env: Environment): Section {
     if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
     const missing = symbolsOf(raw.json).filter((s) => !scope.defined.has(s));
     if (missing.length) throw new CellError('subscript-undefined', missing.map(displayName).join(', '));
+    if (symbolsOf(raw.json).some((s) => scope.arrays.has(s))) throw new CellError('subscript-not-integer', inner);
     bind(symbolsOf(raw.json));
     const v = ce.parse(latex).evaluate().N().re;
     if (!Number.isInteger(v)) throw new CellError('subscript-not-integer', inner);
@@ -204,13 +212,16 @@ function newSection(belowBreak: boolean, env: Environment): Section {
   return { ce, scope, evalIndex };
 }
 
-export function evaluateNotebook(cells: CellSource[], environment: Environment | UnitTable = defaultEnvironment()): CellResult[] {
+// origin: the number of the first element of a vector or matrix, 1 unless the notebook says 0 (D038).
+export function evaluateNotebook(cells: CellSource[], environment: Environment | UnitTable = defaultEnvironment(),
+                                 options: { origin?: 0 | 1 } = {}): CellResult[] {
   const env = 'bindings' in environment ? tableEnvironment(environment) : environment;
-  let section = newSection(false, env);
+  const origin = options.origin ?? 1;
+  let section = newSection(false, env, origin);
   return cells.map((cell) => {
     // A section break starts from scratch: nothing defined above it is visible below it (D029).
     if (cell.type === 'section') {
-      section = newSection(true, env);
+      section = newSection(true, env, origin);
       return { id: cell.id, kind: 'section', diagnostics: [], defines: [], references: [] };
     }
     // Raw and Markdown cells are text: never evaluated, no effect on names (D030).
@@ -241,12 +252,14 @@ export function evaluateNotebook(cells: CellSource[], environment: Environment |
 function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scope: Scope,
                       evalIndex: IndexEvaluator): string[] {
   const table: FunctionTable = new Map([...scope.functions].map(([name, e]) => [name, e.params.length]));
-  const p = parseCell(cell.source, ce, evalIndex, scope.builtins, table);
+  const p = parseCell(cell.source, ce, evalIndex, scope.builtins, table, new Set(scope.arrays.keys()));
   out.kind = p.kind;
   if (p.kind === 'empty') return [];
-  scope.bind(p.names);
+  // An element (x_2) is a use of its vector (D038): for binding, D027, D032 and undefined names.
+  const bases = [...new Set(p.names.map((n) => elementOf(n)?.base ?? n))];
+  scope.bind(bases);
   // Only names defined when this cell uses them count as used (D032): a forward reference has no earlier value.
-  const uses = [...p.names, ...p.calls].filter((n) => scope.defined.has(n) || scope.functions.has(n));
+  const uses = [...bases, ...p.calls].filter((n) => scope.defined.has(n) || scope.functions.has(n));
   // Results show units upright, with the table's symbols where the section still has them (D031).
   // A function's parameters hide units of the same name (D024), so they are never drawn as units.
   // The name a cell defines is a variable from this cell on, even if it was a unit until now (D031).
@@ -260,12 +273,48 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
   if (p.kind === 'definition' || p.kind === 'function-definition' || p.kind === 'expression') out.displayLatex = upright(cell.source);
 
   out.references = [...p.names, ...p.calls].map(displayName).sort();
-  const missing = p.names.filter((s) => !scope.defined.has(s));
+  const missing = bases.filter((s) => !scope.defined.has(s));
+  // Every element used must exist; it is bound in the engine as a scalar for this cell (D038).
+  for (const n of p.names) {
+    const el = elementOf(n);
+    if (!el || !scope.defined.has(el.base)) continue;
+    const arr = scope.arrays.get(el.base);
+    if (!arr) throw notAnArray(el.base, el.index);
+    ce.assign(n, ce.box(quantityJson(arr.data[elementAt(el.base, arr, el.index, scope.origin)], arr.dim) as never));
+  }
+  const ctx: ArrayContext = { arrays: scope.arrays, functions: new Set(scope.functions.keys()),
+    scalar: (j) => ce.box(j as never).evaluate(), names };
   for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s), scope.belowBreak));
   const brokenCalls = p.calls.filter((c) => !scope.functions.get(c)?.ok);
   for (const c of brokenCalls) out.diagnostics.push(diag.undefinedSymbol(displayName(c), true, scope.belowBreak));
   const blocked = missing.length > 0 || brokenCalls.length > 0;
   const box = (json: unknown): BoxedExpression => ce.box(json as never);
+
+  // x_2 := value replaces one element of an existing vector or matrix (D038). It redefines x.
+  const assignElement = (base: string, index: number[]): string[] => {
+    if (scope.functions.has(base) && !scope.modules.has(base)) throw new CellError('function-redefined', displayName(base));
+    const user = scope.usedBy.get(base);
+    if (user !== undefined)
+      throw new CellError('variable-used-by-function', usedByMessage(base, user, scope.functions.get(user) as FunctionEntry));
+    const arr = scope.arrays.get(base);
+    if (!arr) throw notAnArray(base, index);
+    const at = elementAt(base, arr, index, scope.origin);
+    redefine(scope, base, out);
+    out.defines = [displayName(base)];
+    if (blocked) { out.diagnostics.push(diag.notBound(displayName(base))); return uses; }
+    const v: Val | null = p.array ? evalArray(p.rhs, ctx) : (() => { const s = scalarOf(box(p.rhs).evaluate()); return s && { kind: 'scalar', ...s }; })();
+    if (v === null || v.kind !== 'scalar') throw new CellError('array-unsupported');
+    const plainZero = v.mag === 0 && v.dim.every((e) => e === 0);
+    if (!plainZero && !v.dim.every((e, i) => e === arr.dim[i])) {
+      const unit = (d: readonly number[]): string => (d.every((e) => e === 0) ? 'have no unit' : `are in ${dimText(d, names)}`);
+      throw new CellError('element-units', `the elements of ${displayName(base)} ${unit(arr.dim)}; this value ${unit(v.dim).replace('have', 'has').replace('are', 'is')}`);
+    }
+    const data = [...arr.data];
+    data[at] = v.mag;
+    scope.arrays.set(base, { ...arr, data });
+    out.array = true;
+    return uses;
+  };
 
   switch (p.kind) {
     case 'function-definition': {
@@ -293,11 +342,13 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
       scope.functions.set(target, { params, ok: true });
       out.binding = { name: target, params, body: p.rhs };
-      for (const n of [...p.names, ...p.calls]) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
+      for (const n of [...bases, ...p.calls]) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
       return uses;
     }
     case 'definition': {
       const target = p.target as string;
+      const element = elementOf(target);
+      if (element) return assignElement(element.base, element.index);
       if (scope.functions.has(target) && !scope.modules.has(target)) throw new CellError('function-redefined', displayName(target));
       const user = scope.usedBy.get(target);
       if (user !== undefined)
@@ -310,7 +361,21 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
         markBroken(scope, target);
         return uses;
       }
-      const value = box(p.rhs).evaluate();
+      let value: BoxedExpression;
+      if (p.array) {
+        const v = evalArray(p.rhs, ctx);
+        if (v.kind === 'array') {
+          scope.arrays.set(target, { rows: v.rows, cols: v.cols, data: v.data, dim: v.dim });
+          scope.defined.add(target);
+          scope.broken.delete(target);
+          out.array = true;
+          return uses;
+        }
+        value = box(quantityJson(v.mag, v.dim)).evaluate();
+      } else {
+        value = box(p.rhs).evaluate();
+      }
+      scope.arrays.delete(target);
       ce.assign(target, value);
       scope.defined.add(target);
       scope.broken.delete(target);
@@ -320,6 +385,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     }
     case 'display': {
       if (blocked) return uses;
+      if (p.array) { out.displayLatex = `${upright(cell.source)}${valLatex(evalArray(p.lhs, ctx), names)}`; return uses; }
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const shown = valueLatex(value.N(), names);
@@ -329,6 +395,12 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     }
     case 'display-in-units': {
       if (blocked) return uses;
+      if (p.array) {
+        const v = evalArray(['Divide', p.lhs, p.rhs], ctx);
+        const left = dimLatex(v.dim, names);
+        out.displayLatex = `${upright(p.lhsLatex as string)}=${valLatex({ ...v, dim: NO_DIM }, names)}\\cdot ${upright(p.rhsLatex as string)}${left === '1' ? '' : `\\cdot ${left}`}`;
+        return uses;
+      }
       const value = box(p.lhs).evaluate();
       out.value = value.json;
       const ratio = ce.box(['Divide', value.json, box(p.rhs).evaluate().json] as never).evaluate().N();
@@ -339,6 +411,11 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     }
     case 'comparison': {
       if (blocked) return uses;
+      if (p.array) {
+        const same = valsEqual(evalArray(p.lhs, ctx), evalArray(p.rhs, ctx));
+        out.displayLatex = `${upright(cell.source)}\\quad\\text{${same ? 'true' : 'false'}}`;
+        return uses;
+      }
       const res = ce.box(['Equal', p.lhs, p.rhs] as never).evaluate().json;
       if (res === 'True' || res === 'False')
         out.displayLatex = `${upright(cell.source)}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
@@ -346,8 +423,55 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       return uses;
     }
     case 'expression':
+      if (!blocked && p.array) evalArray(p.lhs, ctx); // checked like any other expression
       return uses; // checked for errors and undefined names; nothing is shown
   }
+}
+
+const NO_DIM: readonly number[] = [0, 0, 0, 0, 0, 0, 0, 0];
+
+// x_i on something that is not a vector or matrix: say how to write a name with a subscript (D038).
+function notAnArray(base: string, index: readonly number[]): CellError {
+  const x = displayName(base);
+  return new CellError('not-an-array', `${x} is not a vector or matrix; for a name with a subscript, use ${x}.${index.join('')}`);
+}
+
+// The position in arr.data of an element, checked against its shape and the origin (D038).
+function elementAt(base: string, arr: ArrayValue, index: readonly number[], origin: 0 | 1): number {
+  const x = displayName(base);
+  const spelled = displayName(elementSymbol(base, index));
+  const vector = arr.cols === 1 || arr.rows === 1;
+  if (vector && index.length !== 1) throw new CellError('index-count', `${x} is a vector: give one index, ${x}_i`);
+  if (!vector && index.length !== 2) throw new CellError('index-count', `${x} is a matrix: give a row and a column, ${x}_{i,j}`);
+  if (vector) {
+    const k = index[0] - origin;
+    const n = arr.data.length;
+    if (k < 0 || k >= n) throw new CellError('index-range', `${x} has ${n} element${n === 1 ? '' : 's'}, numbered from ${origin}; ${spelled} does not exist`);
+    return k;
+  }
+  const [r, c] = [index[0] - origin, index[1] - origin];
+  if (r < 0 || r >= arr.rows || c < 0 || c >= arr.cols)
+    throw new CellError('index-range', `${x} has ${arr.rows} row${arr.rows === 1 ? '' : 's'} and ${arr.cols} column${arr.cols === 1 ? '' : 's'}, numbered from ${origin}; ${spelled} does not exist`);
+  return r * arr.cols + c;
+}
+
+// LaTeX for a value from the array evaluator: a number or a pmatrix, then its unit (D036).
+function valLatex(v: Val, names: ReadonlyMap<string, string>): string {
+  const unit = dimLatex(v.dim, names);
+  const tail = unit === '1' ? '' : `\\cdot ${unit}`;
+  const num = (x: number): string => numText(x) ?? '\\text{NaN}';
+  if (v.kind === 'scalar') return `${num(v.mag)}${tail}`;
+  const rows: string[] = [];
+  for (let r = 0; r < v.rows; r++) rows.push(v.data.slice(r * v.cols, (r + 1) * v.cols).map(num).join('&'));
+  return `\\begin{pmatrix}${rows.join('\\\\')}\\end{pmatrix}${tail}`;
+}
+
+// Bold = between values that involve arrays: same kind, shape and dimension, and every element equal.
+function valsEqual(a: Val, b: Val): boolean {
+  if (a.kind !== b.kind || !a.dim.every((e, i) => e === b.dim[i])) return false;
+  const near = (x: number, y: number): boolean => Math.abs(x - y) <= 1e-12 * Math.max(1, Math.abs(x), Math.abs(y));
+  if (a.kind === 'scalar' || b.kind === 'scalar') return near((a as { mag: number }).mag, (b as { mag: number }).mag);
+  return a.rows === b.rows && a.cols === b.cols && a.data.every((x, i) => near(x, b.data[i]));
 }
 
 // A cell is about to define target: warn if a cell above in this section used it (D032), and from here

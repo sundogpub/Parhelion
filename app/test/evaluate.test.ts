@@ -35,9 +35,9 @@ test('= always shows a number; stored values stay exact (D019)', () => {
 });
 
 test('plain e and i are names; the constants are separate (D018)', () => {
-  const r = run('e\\coloneq3', 'i\\coloneq2', 'x_i\\coloneq5', 'x_2=', '\\exponentialE^{\\imaginaryI\\cdot\\pi}=');
-  assert.equal(r[3].displayLatex, 'x_2=5');
-  assert.equal(r[4].displayLatex, '\\exponentialE^{\\imaginaryI\\cdot\\pi}=-1');
+  const r = run('e\\coloneq3', 'i\\coloneq2', 'x\\coloneq\\begin{pmatrix}0\\\\ 0\\end{pmatrix}', 'x_i\\coloneq5', 'x_2=', '\\exponentialE^{\\imaginaryI\\cdot\\pi}=');
+  assert.equal(r[4].displayLatex, 'x_2=5');
+  assert.equal(r[5].displayLatex, '\\exponentialE^{\\imaginaryI\\cdot\\pi}=-1');
   const used = run('e\\coloneq3', 'i\\coloneq2', 'e=', 'i=', 'e\\cdot i=');
   assert.deepEqual(used.slice(2).map((c) => c.displayLatex), ['e=3', 'i=2', 'e\\cdot i=6']);
 });

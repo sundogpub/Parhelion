@@ -39,7 +39,7 @@ test('deleteCell focuses the previous cell, else the next; never leaves zero cel
 });
 
 test('a 100-cell notebook evaluates in under 300 ms', () => {
-  const sources = ['x_1\\coloneq1'];
+  const sources = [`x\\coloneq\\begin{pmatrix}${Array(100).fill('0').join('\\\\')}\\end{pmatrix}`, 'x_1\\coloneq1'];
   for (let k = 2; k <= 100; k++) sources.push(`x_{${k}}\\coloneq x_{${k - 1}}+1`);
   sources.push('x_{100}=');
   const cells = sources.map((source, i) => ({ id: `c${i}`, source }));
