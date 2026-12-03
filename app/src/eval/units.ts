@@ -129,6 +129,31 @@ export function scalarOf(value: BoxedExpression): { mag: number; dim: Dim } | nu
   return m === null ? null : { mag: m, dim: NONE };
 }
 
+// Functions whose argument must be dimensionless, by engine head; trigonometric ones also take an angle.
+const DIMENSIONLESS_ARGUMENT: ReadonlyMap<string, { name: string; angle: boolean }> = new Map<string, { name: string; angle: boolean }>([
+  ...['Exp', 'Ln', 'Log', 'Sinh', 'Cosh', 'Tanh', 'Arcsin', 'Arccos', 'Arctan'].map((h) => [h, { name: h.toLowerCase(), angle: false }] as const),
+  ...['Sin', 'Cos', 'Tan', 'Sec', 'Csc', 'Cot'].map((h) => [h, { name: h.toLowerCase(), angle: true }] as const),
+]);
+
+// The message for the innermost function argument or exponent in a scalar expression that has units,
+// such as exp(2 kg); null if there is none. Arguments that do not evaluate to a quantity are skipped.
+export function dimensionedArgument(json: unknown, evaluate: (j: unknown) => BoxedExpression, names?: ReadonlyMap<string, string>): string | null {
+  if (!Array.isArray(json)) return null;
+  for (const op of json.slice(1)) {
+    const inner = dimensionedArgument(op, evaluate, names);
+    if (inner !== null) return inner;
+  }
+  // The engine's canonical form writes exp(x) as e^x, so a power of e is reported as exp.
+  const head = json[0] === 'Power' && json[1] === 'ExponentialE' ? 'Exp' : json[0];
+  const fn = typeof head === 'string' ? DIMENSIONLESS_ARGUMENT.get(head) : undefined;
+  const arg = fn ? json[head === json[0] ? 1 : 2] : json[0] === 'Power' ? json[2] : undefined;
+  if (arg === undefined) return null;
+  const s = scalarOf(evaluate(arg));
+  if (s === null || s.dim.every((x, i) => x === 0 || (i === 7 && fn?.angle))) return null;
+  const unit = dimText(s.dim.map((x, i) => (i === 7 && fn?.angle ? 0 : x)), names);
+  return `${fn ? `the argument of ${fn.name}` : 'an exponent'} must be dimensionless; here it is in ${unit}`;
+}
+
 // MathJSON for a scalar: a number, or a quantity in the unit chosen for its dimension.
 export function quantityJson(mag: number, dim: Dim): unknown {
   const u = unitForDimension(dim);

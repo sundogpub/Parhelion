@@ -109,6 +109,7 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Implied multiplication | `2a`, `2(a+b)` | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
 | Name starts with a digit | `3a:4` | invalid variable name (names cannot start with a digit) | error |
 | Redefining a built-in | `meter:3` | cannot redefine built-in name "meter" | error |
+| A function argument or exponent with units | `exp(m0)` with m0 = 2 kg; `2^{m0}` | the argument of exp must be dimensionless; here it is in kg (an exponent must be …) | error |
 | More than one plain `=` | `x=y=` | more than one "=": use the bold = (Ctrl+=) for comparisons | error |
 | `:=` and `=` together | `x:3=` | ":=" and "=" cannot be combined in one cell | error |
 | Index uses an undefined name | `x_j` | subscript uses undefined variable j | error |

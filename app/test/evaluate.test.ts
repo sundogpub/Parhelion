@@ -211,3 +211,20 @@ test('a comment is reported as text and never evaluated (D037)', () => {
   assert.equal(r[4].diagnostics[0].message, 'z is not defined');
   assert.equal(r[4].comment, 'z is missing');
 });
+
+test('a function such as exp, ln or sin, or an exponent, must have a dimensionless argument', () => {
+  const M0 = 'm0\\coloneq2\\cdot kilogram';
+  const msg = (...cells: string[]): string | undefined => last(run(...cells)).error?.message;
+  assert.equal(msg(M0, 'exp\\left(m0\\right)='), 'the argument of exp must be dimensionless; here it is in kg');
+  assert.equal(msg(M0, 'y\\coloneq\\exp\\left(m0\\right)'), 'the argument of exp must be dimensionless; here it is in kg'); // was accepted silently
+  assert.equal(msg('\\ln\\left(2\\cdot meter\\right)='), 'the argument of ln must be dimensionless; here it is in m');
+  assert.equal(msg('\\sin\\left(2\\cdot\\frac{meter}{second}\\right)='), 'the argument of sin must be dimensionless; here it is in m/s');
+  assert.equal(msg(M0, '\\exponentialE^{m0}='), 'the argument of exp must be dimensionless; here it is in kg'); // the engine writes exp(x) as e^x
+  assert.equal(msg(M0, '2^{m0}='), 'an exponent must be dimensionless; here it is in kg');
+  assert.equal(msg(M0, 'z\\coloneq m0', 'exp\\left(z\\right)=gram'), 'the argument of exp must be dimensionless; here it is in kg');
+  assert.equal(msg(M0, 'exp\\left(\\sin\\left(m0\\right)\\right)='), 'the argument of sin must be dimensionless; here it is in kg');
+  // Still fine: ratios of like quantities, angles, and powers of quantities.
+  assert.equal(last(run(M0, 'exp\\left(\\frac{m0}{1\\cdot kilogram}\\right)=')).displayLatex, '\\exp\\left(\\frac{m0}{1\\cdot \\mathrm{kilogram}}\\right)=7.389');
+  assert.equal(last(run('\\sin\\left(30\\cdot degree\\right)=')).displayLatex, '\\sin\\left(30\\cdot \\mathrm{degree}\\right)=0.5');
+  assert.equal(last(run(M0, 'm0^2=')).displayLatex, 'm0^2=4\\cdot \\mathrm{kg}^{2}');
+});
