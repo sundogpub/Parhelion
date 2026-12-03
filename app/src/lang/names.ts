@@ -11,8 +11,16 @@ import { CellError } from './errors.ts';
 
 export const FUNCTIONS: ReadonlySet<string> = new Set([
   'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'ln', 'log', 'exp', 'arcsin', 'arccos', 'arctan',
-  'sinh', 'cosh', 'tanh', 'min', 'max', 'det',
+  'sinh', 'cosh', 'tanh', 'min', 'max', 'det', 'linspace', 'plot',
 ]);
+
+// Built-in names with no LaTeX command of their own, written \operatorname{name} (D039).
+const OPERATOR_NAMES: ReadonlySet<string> = new Set(['linspace', 'plot']);
+
+// The LaTeX for a built-in function name: \sin, or \operatorname{linspace}.
+export function functionLatex(name: string): string {
+  return OPERATOR_NAMES.has(name) ? `\\operatorname{${name}}` : `\\${name}`;
+}
 
 export const GREEK: ReadonlySet<string> = new Set([
   'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu', 'nu',
@@ -125,8 +133,9 @@ function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator, transpose = f
     if (n) {
       out.push({ t: 'cmd', name: 'operatorname' }, { t: 'group', tokens: [{ t: 'name', text: n.internal }] });
       i = n.next;
-    } else if (tok.t === 'name') { // a function word: sin -> \sin
-      out.push({ t: 'cmd', name: tok.text });
+    } else if (tok.t === 'name') { // a function word: sin -> \sin, linspace -> \operatorname{linspace}
+      if (OPERATOR_NAMES.has(tok.text)) out.push({ t: 'cmd', name: 'operatorname' }, { t: 'group', tokens: [tok] });
+      else out.push({ t: 'cmd', name: tok.text });
       i++;
     } else if (tok.t === 'group') {
       out.push({ t: 'group', tokens: resolveTokens(tok.tokens, evalIndex, transpose) });

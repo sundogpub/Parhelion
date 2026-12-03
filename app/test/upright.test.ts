@@ -71,3 +71,9 @@ test('log is shown as log₁₀ in the result view, so it is not taken for ln', 
   assert.equal(uprightUnits('\\log x+log y', never), '\\log_{10} x+\\log_{10} y');
   assert.equal(uprightUnits('\\log_{2}x', never), '\\log_{2}x'); // a base already written is kept
 });
+
+test('linspace and plot are drawn as operator names (D039)', () => {
+  const never = (): boolean => false;
+  assert.equal(uprightUnits('2\\cdot linspace\\left(0,1\\right)', never), '2\\cdot \\operatorname{linspace}\\left(0,1\\right)');
+  assert.equal(uprightUnits('plot\\left(x,y\\right)', never), '\\operatorname{plot}\\left(x,y\\right)');
+});

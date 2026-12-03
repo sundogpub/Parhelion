@@ -62,7 +62,7 @@ interface Side { json: unknown; raw: unknown; array: boolean }
 // True if raw MathJSON has a matrix literal or one of the given array names (D038).
 function usesArrayNames(json: unknown, arrays: ReadonlySet<string>): boolean {
   if (typeof json === 'string') return arrays.has(json);
-  return Array.isArray(json) && (json[0] === 'Matrix' || json.slice(1).some((j) => usesArrayNames(j, arrays)));
+  return Array.isArray(json) && (json[0] === 'Matrix' || json[0] === 'linspace' || json.slice(1).some((j) => usesArrayNames(j, arrays)));
 }
 
 // \times as \star, so that the raw parse of an array side tells the cross product from the dot product.

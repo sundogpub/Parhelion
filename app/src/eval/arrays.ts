@@ -32,7 +32,7 @@ const size = (a: ArrayValue): string => `${a.rows}×${a.cols}`;
 export function usesArrays(json: unknown, arrays: ReadonlyMap<string, ArrayValue>): boolean {
   if (typeof json === 'string') return arrays.has(json);
   if (!Array.isArray(json)) return false;
-  return json[0] === 'Matrix' || json.slice(1).some((j) => usesArrays(j, arrays));
+  return json[0] === 'Matrix' || json[0] === 'linspace' || json.slice(1).some((j) => usesArrays(j, arrays));
 }
 
 // The raw parse with \star (our cross product) back to a product, for the engine.
@@ -103,6 +103,7 @@ export function evalArray(json: unknown, ctx: ArrayContext): Val {
       if (a.kind === 'scalar') throw new CellError('array-unsupported');
       return determinant(a);
     }
+    case 'linspace': return linspace(args.map(ev), ctx);
     case 'Sqrt': {
       const a = ev(args[0]);
       if (a.kind !== 'scalar') throw new CellError('array-unsupported');
@@ -115,6 +116,20 @@ export function evalArray(json: unknown, ctx: ArrayContext): Val {
 }
 
 // A matrix literal: every element a scalar of one dimension; a plain 0 fits any dimension.
+// linspace(a, b, n): n values from a to b, both included, as a column (D039).
+function linspace(args: Val[], ctx: ArrayContext): Val {
+  const count = (): CellError => new CellError('linspace-count', 'the number of points in linspace must be a whole number from 2 to 10000');
+  if (args.length < 2 || args.length > 3) throw count();
+  const [a, b, nv] = args;
+  if (a.kind !== 'scalar' || b.kind !== 'scalar') throw new CellError('array-unsupported');
+  if (!sameDim(a.dim, b.dim))
+    throw new CellError('linspace-units', `the ends of linspace must have the same units; here they are in ${dimText(a.dim, ctx.names)} and ${dimText(b.dim, ctx.names)}`);
+  const n = nv === undefined ? 50 : nv.kind === 'scalar' && sameDim(nv.dim, NONE) ? nv.mag : NaN;
+  if (!Number.isInteger(n) || n < 2 || n > 10000) throw count();
+  const data = Array.from({ length: n }, (_, k) => (k === n - 1 ? b.mag : a.mag + (k * (b.mag - a.mag)) / (n - 1)));
+  return array(n, 1, data, a.dim);
+}
+
 function literal(rowsJson: unknown, ctx: ArrayContext, units: (a: Dim, b: Dim) => CellError): Val {
   if (!Array.isArray(rowsJson) || rowsJson[0] !== 'List') throw new CellError('array-unsupported');
   const rows = rowsJson.slice(1).map((r) => {

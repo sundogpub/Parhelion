@@ -17,6 +17,7 @@ const BUILTINS: ReadonlySet<string> = new Set(CORE_BY_NAME.keys());
 // 700 of them, so each is bound only when a cell first uses it: bind(names) binds any not yet bound.
 export function createEngine(): { ce: ComputeEngine; builtins: ReadonlySet<string>; bind(names: Iterable<string>): void } {
   const ce = new ComputeEngine();
+  ce.declare('linspace', 'function'); // so the raw parse reads linspace(a, b, n) as a call (D039, F040)
   const bound = new Set<string>();
   const bind = (names: Iterable<string>): void => {
     for (const n of names) {
