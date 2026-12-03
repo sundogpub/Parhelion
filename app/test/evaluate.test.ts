@@ -187,3 +187,15 @@ test('messages spell Greek names with Greek letters', () => {
   assert.equal(last(run('\\rho\\left(Z\\right)\\coloneq\\rho\\cdot Z')).error?.message, 'ρ cannot refer to itself (recursive functions are not supported)');
   assert.equal(last(run('\\rho=')).diagnostics[0].message, 'ρ is not defined');
 });
+
+test('the gas-law density is shown in kilograms per cubic meter, not pascals per gray (D036)', () => {
+  const r = run('R.d\\coloneq287\\cdot\\frac{J}{kg\\cdot K}', 'T\\coloneq300\\cdot K', 'p\\coloneq100000\\cdot Pa',
+    '\\frac{p}{R.d\\cdot T}=', 'R.d\\cdot T=');
+  assert.match(r[3].displayLatex ?? '', /=1\.161\\cdot \\frac\{\\mathrm\{kg\}\}\{\\mathrm\{m\}\^\{3\}\}$/);
+  assert.match(r[4].displayLatex ?? '', /=8\.61\\times10\^\{4\}\\cdot \\frac\{\\mathrm\{m\}\^\{2\}\}\{\\mathrm\{s\}\^\{2\}\}$/);
+});
+
+test('a leftover unit after the requested one follows the same rule (D036)', () => {
+  const r = run('v\\coloneq3\\cdot\\frac{meter}{second}', 'v^2=kilogram');
+  assert.equal(last(r).displayLatex, 'v^2=9\\cdot \\mathrm{kilogram}\\cdot \\frac{\\mathrm{m}^{2}}{\\mathrm{kg}\\cdot \\mathrm{s}^{2}}');
+});
