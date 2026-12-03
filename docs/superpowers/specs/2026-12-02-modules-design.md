@@ -41,8 +41,8 @@ Instructors (or any user) want to give a course or discipline its own constants,
 - Any notebook can be saved as a module with **Save as module…**, a toolbar button beside Save As (my call: modules are files, like notebooks).
 - **What goes in:** the notebook's definitions and function definitions, its Markdown and raw cells (as comments, kept in order), and its unit-table changes (as the module's units). Display, comparison and expression cells are left out: they serve as checks while writing.
 - **Refused, with a list of the cells to fix**, if the notebook has a section break (a module is one set of names), or any cell with an error or an undefined name.
-- **Name and version:** the first Save as module asks for a name (letters, digits and `-`, e.g. `physics101`). The name is remembered in the notebook; each later Save as module raises the version by one and records the date.
-- **The file** is its own kind: `<name>.smmod`, JSON with `format: "semantic-math-module"`, a format version, the name, version, date, app and engine versions, the units, the cells, and the names of the modules it requires (below).
+- **Name, identity and version:** the first Save as module asks for a name (letters, digits and `-`, e.g. `physics101`) and gives the module a random hidden **ID**, never shown or typed. Name and ID are remembered in the notebook. The version is a whole number set by the app: 1 the first time, then one more than the higher of the notebook's last version and the version of the same module (same ID) installed in the library, so re-saving from an older copy of the source never reuses a number. The date is recorded.
+- **The file** is its own kind: `<name>.smmod`, JSON with `format: "semantic-math-module"`, a format version, the name, ID, version, date, app and engine versions, the units, the cells, and the names of the modules it requires (below).
 - **Opening a `.smmod`** with Open shows it as a notebook (its definitions, comments and units), keeping its name and version, so it can be edited and saved as a module again. The author's own notebook (`.smnb`), with its check cells, remains the better source to keep (noted in the dialog's help text; my call).
 - **A module may build on other modules:** if the author's notebook uses modules, the saved module records their names as **requires**. A notebook using it is warned in the Modules dialog when a required module is not listed above it. Opening a `.smmod` as a notebook lists its required modules as that notebook's modules (taken from the library or embedded copies where available). (My call.)
 - **Save as module also installs the module into the author's library** on this browser, so the author's own notebooks pick up the new version. (My call.)
@@ -56,7 +56,11 @@ A dialog (like Units), with two parts:
 - **Problems are shown here, once,** not on every cell: a name defined by two modules ("g is also defined by si-extras; physics101's g is used"), a required module missing or listed below, and a module cell that fails to evaluate (for example after an engine upgrade).
 - **Library on this browser:** the installed modules, **Install from file…**, and **Remove from library**. Removing a module from the library never breaks a notebook: its embedded copy remains.
 - Installing a module whose name is already installed replaces it if its version is the same or newer; an older version is refused with "A newer physics101 (v5) is already installed." (My call.)
-- **Identity is the name.** A module is identified by its name and version only; there is no signing (no server). If two copies of the same name and version differ, the installed copy is used and the dialog says "Two different copies of physics101 v5 exist; the installed one is used." (My call; low stakes, since a re-saved copy only affects browsers where it is installed.)
+- **Identity is the hidden ID** (owner, 2026-12-02). Two authors' modules with the same name are different modules: versions are compared, and a newer copy replaces an older one, only between copies with the same ID. The name is what students see and what names the private names.
+  - Installing a module whose name is installed under a different ID is refused: "A different module named physics101 is already installed." (Remove it from the library first; notebooks keep their embedded copies.)
+  - A notebook cannot use two modules with the same name: "This notebook already uses a module named physics101."
+  - A copy from the library or a URL with a different ID is not used; for a URL this counts as not loaded (the URL notice below).
+- **Same ID and version, different contents** (detected by comparing the copies' contents, a hash computed when comparing, not stored): the installed copy is used and the dialog says "Two different copies of physics101 v5 exist; the installed one is used." There is no signing (no server); a hand-edited module is the editor's responsibility (owner: "If students modify a module, that's on them.").
 
 ### Which version a notebook uses
 
@@ -89,7 +93,7 @@ From lowest to highest:
 
 ### Saving
 
-- The notebook file records its modules in order: name, version last used, URL (if any), and the embedded module.
+- The notebook file records its modules in order: name, ID, version last used, URL (if any), and the embedded module.
 
 ## Documentation to update
 
