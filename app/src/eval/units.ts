@@ -59,8 +59,12 @@ const NAMED = ['N', 'J', 'W', 'Pa', 'C', 'V', 'ohm', 'F', 'Wb', 'T', 'H'];
 const BASE = ['kg', 'm', 's', 'A', 'K', 'mol', 'cd']; // display order
 const DIMENSION_ORDER = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd']; // the engine's UnitDimension order (F002)
 
+// A dimension: the engine's 8 exponents (L, M, T, I, Θ, N, J, angle), as UnitDimension gives them.
+export type Dim = readonly number[];
+const NONE: Dim = [0, 0, 0, 0, 0, 0, 0, 0];
+
 // The engine's dimension exponents for a unit expression, or null if it cannot say.
-function dimension(unit: BoxedExpression): number[] | null {
+export function dimensionOf(unit: BoxedExpression): Dim | null {
   const d: unknown = unit.engine.box(['UnitDimension', unit.json] as never).evaluate().json;
   if (!Array.isArray(d) || d[0] !== 'List' || d.length !== 9 || !d.slice(1).every((x: unknown) => typeof x === 'number')) return null;
   return d.slice(1) as number[];
@@ -68,18 +72,67 @@ function dimension(unit: BoxedExpression): number[] | null {
 
 let namedDimensions: Map<string, string> | null = null; // dimension key -> named unit
 
-function displayUnit(unit: BoxedExpression): unknown {
-  const d = dimension(unit);
-  if (d === null || d[7] !== 0) return unit.json; // unexpected: show what the engine gave
+// The unit a value of this dimension is shown in (D036), as an engine unit expression, or 1 if none.
+export function unitForDimension(d: Dim): unknown {
   if (!namedDimensions) {
-    namedDimensions = new Map();
-    for (const n of NAMED) namedDimensions.set(String(dimension(unit.engine.box(n))), n);
+    const ce = new ComputeEngine();
+    namedDimensions = new Map(NAMED.map((n) => [String(dimensionOf(ce.box(n))), n]));
   }
   const named = namedDimensions.get(String(d));
   if (named) return named;
   const factors = BASE.map((b) => [b, d[DIMENSION_ORDER.indexOf(b)]] as const).filter(([, e]) => e !== 0)
     .map(([b, e]) => (e === 1 ? b : ['Power', b, e]));
   return factors.length === 0 ? 1 : factors.length === 1 ? factors[0] : ['Multiply', ...factors];
+}
+
+function displayUnit(unit: BoxedExpression): unknown {
+  const d = dimensionOf(unit);
+  if (d === null || d[7] !== 0) return unit.json; // unexpected: show what the engine gave
+  return unitForDimension(d);
+}
+
+// LaTeX for the unit of a dimension (D036); '1' when dimensionless.
+export function dimLatex(d: Dim, names?: ReadonlyMap<string, string>): string {
+  const u = unitForDimension(d);
+  return u === 1 ? '1' : unitLatex(u, undefined, names);
+}
+
+// Plain text for the unit of a dimension, for messages: kg/m^3, N, 1/s, m^2/(s^2·K); "no unit" if none.
+// names: engine symbol -> the section's table symbol.
+export function dimText(d: Dim, names?: ReadonlyMap<string, string>): string {
+  const u = unitForDimension(d);
+  if (u === 1) return 'no unit';
+  const exps: [string, number][] = [];
+  const walk = (x: unknown): void => {
+    if (typeof x === 'string') exps.push([x, 1]);
+    else if (Array.isArray(x) && x[0] === 'Multiply') x.slice(1).forEach(walk);
+    else if (Array.isArray(x) && x[0] === 'Power') exps.push([x[1] as string, x[2] as number]);
+  };
+  walk(u);
+  const term = ([s, e]: [string, number]): string => `${names?.get(s) ?? s}${Math.abs(e) === 1 ? '' : `^${Math.abs(e)}`}`;
+  const num = exps.filter(([, e]) => e > 0).map(term).join('·') || '1';
+  const den = exps.filter(([, e]) => e < 0).map(term);
+  return den.length === 0 ? num : `${num}/${den.length > 1 ? `(${den.join('·')})` : den[0]}`;
+}
+
+// A number, or a quantity with a real numeric magnitude, as magnitude (SI) and dimension; null otherwise.
+export function scalarOf(value: BoxedExpression): { mag: number; dim: Dim } | null {
+  const v = value.N();
+  const real = (x: BoxedExpression): number | null => (typeof x.re === 'number' && !Number.isNaN(x.re) && (x.im ?? 0) === 0 ? x.re : null);
+  if (isFunction(v) && v.operator === 'Quantity') {
+    const [mag, unit] = v.ops;
+    const m = mag ? real(mag) : null;
+    const d = unit ? dimensionOf(unit) : null;
+    return m === null || d === null ? null : { mag: m, dim: d };
+  }
+  const m = real(v); // a symbol or an unevaluated expression has no numeric re
+  return m === null ? null : { mag: m, dim: NONE };
+}
+
+// MathJSON for a scalar: a number, or a quantity in the unit chosen for its dimension.
+export function quantityJson(mag: number, dim: Dim): unknown {
+  const u = unitForDimension(dim);
+  return u === 1 ? mag : ['Quantity', mag, u];
 }
 
 // LaTeX for a result's unit, chosen by displayUnit; '1' when nothing is left.
