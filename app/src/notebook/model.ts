@@ -26,7 +26,8 @@ export interface ModuleRef { url?: string; embedded: ModuleFile }
 // The module this notebook is the source of, set by its first Save as module.
 export interface ModuleInfo { name: string; id: string; version: number }
 // modules: in order, later ones winning (D033).
-export interface Notebook { cells: Cell[]; units?: UnitChanges; modules?: ModuleRef[]; moduleInfo?: ModuleInfo }
+// indexOrigin: the number of the first element of a vector or matrix; absent means 1 (D038).
+export interface Notebook { cells: Cell[]; units?: UnitChanges; modules?: ModuleRef[]; moduleInfo?: ModuleInfo; indexOrigin?: 0 }
 export type IdFactory = () => string;
 
 export function newNotebook(nextId: IdFactory): Notebook {

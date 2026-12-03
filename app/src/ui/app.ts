@@ -169,7 +169,7 @@ export class NotebookApp {
     const installed = this.opts.library.get(info.name);
     const version = Math.max(info.version, installed?.id === info.id ? installed.version : 0) + 1;
     const built = buildModule(this.nb, { ...info, version }, new Date().toISOString().slice(0, 10),
-      evaluateNotebook(this.nb.cells, this.environment()), this.environment().table.results);
+      evaluateNotebook(this.nb.cells, this.environment(), { origin: this.indexOrigin }), this.environment().table.results);
     if ('problems' in built) { showProblems(this.chrome.moduleProblems, 'This notebook cannot be saved as a module yet:', built.problems); return; }
     this.savingModule = true;
     try {
@@ -315,6 +315,17 @@ export class NotebookApp {
   }
 
   // Every change to the model: re-evaluate, autosave, update the unsaved marker.
+  // The number of the first element of a vector or matrix in this notebook (D038).
+  get indexOrigin(): 0 | 1 { return this.nb.indexOrigin ?? 1; }
+
+  // Settings › Indices start at …: switch between 1 and 0, and evaluate again.
+  toggleIndexOrigin(): void {
+    const { indexOrigin: _old, ...rest } = this.nb;
+    this.nb = this.indexOrigin === 1 ? { ...rest, indexOrigin: 0 } : rest;
+    this.changed();
+    this.setStatus(`Indices now start at ${this.indexOrigin}.`);
+  }
+
   private changed(): void {
     this.evaluate();
     this.updateAutosave();
@@ -465,7 +476,7 @@ export class NotebookApp {
   }
 
   private evaluate(): void {
-    for (const r of evaluateNotebook(this.nb.cells, this.environment())) this.views.get(r.id)?.show(r);
+    for (const r of evaluateNotebook(this.nb.cells, this.environment(), { origin: this.indexOrigin })) this.views.get(r.id)?.show(r);
   }
 
   private onInput(id: string, source: string): void {

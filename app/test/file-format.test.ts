@@ -122,3 +122,12 @@ test('older table changes are carried forward to new defaults, and the change is
   assert.deepEqual(r.notebook.units?.cells, [{ id: 'n1', source: 'gone\\coloneq3\\cdot meter' }]);
   assert.equal(r.notebook.units?.version, DEFAULT_UNITS_VERSION);
 });
+
+test('the index origin is saved only when it is 0 (D038)', () => {
+  const zero: Notebook = { ...nb, indexOrigin: 0 };
+  assert.equal(JSON.parse(serializeNotebook(zero)).indexOrigin, 0);
+  assert.equal('indexOrigin' in JSON.parse(serializeNotebook(nb)), false);
+  assert.deepEqual(parseNotebookFile(serializeNotebook(zero), counter()).notebook, zero);
+  assert.equal(parseNotebookFile(file({ cells: [], indexOrigin: 1 }), counter()).notebook.indexOrigin, undefined);
+  assertFileError(file({ cells: [], indexOrigin: 2 }), 'not-a-notebook');
+});
