@@ -572,6 +572,29 @@ Consequences observed:
 
 **Implication:** The app evaluates array expressions itself on the raw parse, with `\times` rewritten to `\star` (D038).
 
+### F040 — `"` switches MathLive to text only with a real Shift; a declared `linspace` parses as a call; per-call timings
+
+**Question:** How are plot labels typed, how does the engine parse `linspace`, and how fast is element-wise evaluation (D039)?
+
+**Test / experiment:** e2e probes in Chrome with Playwright, and short scripts from `app/`, MathLive 0.111.0, engine 0.148.0, 2026-12-03.
+
+**Result:**
+- MathLive's own binding `shift+[Quote]` (on the English layouts it recognises) switches between math and text; the cell stores `a\text{Time (s)}+1`. Playwright's `keyboard.type('"')` sends no Shift and inserts a literal `"`; `press('Shift+Quote')` behaves like a real key. Shift+Alt+T switches to text on any layout.
+- Unknown to the engine, `\operatorname{linspace}\left(0,10,21\right)` is `InvisibleOperator(linspace, Delimiter(…))`; after `ce.declare('linspace', 'function')` the raw parse is `["linspace", 0, 10, 21]`.
+- Evaluating one call: a user function with units about 0.09 ms, a built-in about 0.01 ms (Node); Chrome is about three times faster. Three 1000-point curves of a user function evaluate in about 210 ms in Node.
+
+**Implication:** No key binding is added for `"`; `createEngine` declares `linspace`; a 10000-point cap keeps a curve near one second at worst, and the scheduler (D039) keeps typing responsive.
+
+### F041 — The engine evaluates an imaginary number times a unit to zero
+
+**Question:** What does `√(−1)·m` give (found while testing NaN elements, D039)?
+
+**Test / experiment:** `ce.box(['Multiply', ['Sqrt', -1], 'u_meter']).evaluate()` from `app/`, engine 0.148.0, 2026-12-03.
+
+**Result:** `["Quantity", 0, "m"]`: the imaginary part is dropped silently (`√−1` alone is `Complex(0, 1)`). So `sqrt(-1)*meter=` showed 0 m in an ordinary cell.
+
+**Implication:** When a result is a quantity of magnitude exactly 0, the app checks the expression for a non-real factor multiplied by a unit and treats the value as not a number (`imaginaryTimesUnit` in `app/src/eval/units.ts`). Not caught: the same product inside a user function's body (`f(t):=√(t−1)·m` gives 0 m at t = 0).
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*
