@@ -103,3 +103,11 @@ test('copies are compared by contents, not ids or dates', () => {
   assert.ok(!sameContents(MOD, { ...MOD, cells: [...MOD.cells, { id: 'd', source: 'k\\coloneq1' }] }));
   assert.ok(!sameContents(MOD, { ...MOD, units: { ...MOD.units, edits: { psi: 'psi\\coloneq1' } } }));
 });
+
+test("review #4: Save as module refuses a notebook whose own units have errors", () => {
+  const nb: Notebook = { cells: [{ id: 'a', source: 'x\\coloneq1' }], units: { ...NO_CHANGES, cells: [{ id: 'v', source: 'q\\coloneq w' }] } };
+  const env = evaluateEnvironment([], nb.units);
+  const r = buildModule(nb, { name: 'mine', id: ID, version: 1 }, '2026-12-03', evaluateNotebook(nb.cells, env), env.table.results);
+  assert.ok('problems' in r);
+  assert.deepEqual(r.problems, ['Unit cell 1: w is not defined']);
+});

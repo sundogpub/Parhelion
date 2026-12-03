@@ -94,3 +94,33 @@ test("a module constant wins over a default unit; the notebook's own unit wins o
   assert.match(shown(r[1]), /^x=3\\cdot/);
   assert.match(shown(r[2]), /9\.81/);
 });
+
+test('review #1: a module function using a core unit by its full name works in a fresh section', () => {
+  const env = evaluateEnvironment([mod('m', 'f\\left(x\\right)\\coloneq x\\cdot newton')]);
+  const r = run(env, 'f\\left(2\\right)=', BREAK, 'f\\left(3\\right)=');
+  assert.match(shown(r[0]), /=2\\cdot \\mathrm\{N\}/);
+  assert.match(shown(r[2]), /=3\\cdot \\mathrm\{N\}/);
+});
+
+test("review #2: an edit of a default unit counts as the editing layer's (the notebook's edit beats a module constant)", () => {
+  const mine: UnitChanges = { ...NO_CHANGES, edits: { g: 'g\\coloneq1000\\cdot gram' } };
+  assert.match(shown(run(evaluateEnvironment([PHYSICS], mine), 'g=kilogram')[0]), /^\\mathrm\{g\}=1\\cdot/); // the notebook's unit
+  const b = { ...mod('b'), units: { ...NO_CHANGES, edits: { lb: 'lb\\coloneq2\\cdot kg' } } };
+  assert.match(shown(run(evaluateEnvironment([mod('a', 'lb\\coloneq5'), b]), 'lb=kilogram')[0]), /^\\mathrm\{lb\}=2\\cdot/);
+});
+
+test("review #3: D027 covers module functions and calls: a name a notebook function uses cannot be redefined below it", () => {
+  const env = evaluateEnvironment([PHYSICS]);
+  let r = run(env, 'h\\left(x\\right)\\coloneq weight\\left(x\\right)', 'weight\\left(x\\right)\\coloneq x');
+  assert.match(msgs(r[1])[0], /^weight is used by the function h above and cannot be redefined/);
+  r = run(env, 'h\\left(x\\right)\\coloneq weight\\left(x\\right)', 'weight\\coloneq3');
+  assert.match(msgs(r[1])[0], /^weight is used by the function h above and cannot be redefined/);
+  r = run(env, 'f\\left(x\\right)\\coloneq x\\cdot g', 'g\\left(x\\right)\\coloneq x');
+  assert.match(msgs(r[1])[0], /^g is used by the function f above and cannot be redefined/);
+});
+
+test("review #4: a module's unit errors are reported under the module", () => {
+  const units: UnitChanges = { ...NO_CHANGES, cells: [{ id: 'v', source: 'q\\coloneq w' }] };
+  const env = evaluateEnvironment([{ ...mod('z'), units }]);
+  assert.deepEqual(env.reports[0].notes, ['Unit cell 1: w is not defined']);
+});

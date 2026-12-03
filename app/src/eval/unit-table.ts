@@ -77,7 +77,9 @@ export function tableCells(layers: Layers): { cells: CellSource[]; origin: strin
       if (removed.has(e.symbol)) return [];
       const source = changes.edits[e.symbol] ?? e.cell.source;
       if (ownNames.has(definedName(source))) return [];
-      return [{ ...e, cell: { ...e.cell, source } }];
+      // An edited entry is the editing layer's from now on (D033 precedence), wherever it started.
+      const edited = changes.edits[e.symbol] !== undefined;
+      return [{ ...e, cell: { ...e.cell, source }, origin: edited ? label ?? 'own' : e.origin }];
     });
     for (const c of changes.cells) {
       const id = label === undefined ? c.id : `module:${label}:${c.id}`;

@@ -167,6 +167,9 @@ function newSection(belowBreak: boolean, env: Environment): Section {
   const assignDef = (name: string, d: Def): void => {
     ce.assign(name, ce.box((d.params ? ['Function', d.body, ...d.params] : d.value) as never));
   };
+  // Core units in module function bodies are bound now: no cell of the section may ever name them.
+  const strings = (x: unknown): string[] => (typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(strings) : []);
+  bindCore([...env.privates.values(), ...env.functions.values()].flatMap((d) => (d.params ? strings(d.body) : [])));
   for (const [n, d] of env.privates) assignDef(n, d);
   for (const [n, d] of env.functions) assignDef(n, d);
   const scope: Scope = {
@@ -257,6 +260,10 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       // A table unit may be overridden as a function too (D031); a variable may not (D026).
       if (((scope.defined.has(target) && !scope.units.has(target)) || scope.broken.has(target)) && !fromModule)
         throw new CellError('variable-not-function', displayName(target));
+      // D027: a name a function above uses (a module name or a table unit) cannot be redefined below it.
+      const userOf = scope.usedBy.get(target);
+      if (userOf !== undefined)
+        throw new CellError('variable-used-by-function', usedByMessage(target, userOf, scope.functions.get(userOf) as FunctionEntry));
       redefine(scope, target, out);
       out.defines = [displayName(target)];
       if (blocked) {
@@ -267,18 +274,16 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
       ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
       scope.functions.set(target, { params, ok: true });
       out.binding = { name: target, params, body: p.rhs };
-      for (const n of p.names) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
+      for (const n of [...p.names, ...p.calls]) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
       return uses;
     }
     case 'definition': {
       const target = p.target as string;
-      if (scope.functions.has(target)) {
-        if (!scope.modules.has(target)) throw new CellError('function-redefined', displayName(target));
-        scope.functions.delete(target); // a variable over a module function (D033)
-      }
+      if (scope.functions.has(target) && !scope.modules.has(target)) throw new CellError('function-redefined', displayName(target));
       const user = scope.usedBy.get(target);
       if (user !== undefined)
         throw new CellError('variable-used-by-function', usedByMessage(target, user, scope.functions.get(user) as FunctionEntry));
+      scope.functions.delete(target); // a variable over a module function (D033)
       redefine(scope, target, out);
       out.defines = [displayName(target)];
       if (blocked) {

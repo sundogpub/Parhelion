@@ -65,7 +65,9 @@ test('layers apply in order: edits and removals act on the symbols so far; origi
   assert.ok(t.bindings.has('u_q'));
   assert.ok(!t.bindings.has('u_g'));
   const inH2O = t.results.find((r) => r.defines[0] === 'inH2O');
-  assert.equal(t.origin.get(inH2O!.id), 'physics101');
+  assert.equal(t.origin.get(inH2O!.id), 'own'); // edited by the notebook: its precedence from now on (review #2)
+  const unedited = evaluateUnitTable([physics]);
+  assert.equal(unedited.origin.get(inH2O!.id), 'physics101');
   assert.equal(t.origin.get('default:m'), 'default');
   assert.equal(t.origin.get('n1'), 'own');
 });

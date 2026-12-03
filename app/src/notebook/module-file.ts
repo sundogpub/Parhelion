@@ -4,6 +4,7 @@ import { APP_VERSION, ENGINE_VERSION } from '../version.ts';
 import { lex } from '../lang/lexer.ts';
 import { migrateChanges, NO_CHANGES } from '../eval/unit-table.ts';
 import type { CellResult } from '../eval/evaluate.ts';
+import { unitProblems } from '../eval/modules.ts';
 import { FileFormatError, readCells, readUnits, writeCell, writeUnits } from './file-format.ts';
 import type { Cell, IdFactory, ModuleFile, ModuleInfo, ModuleRef, Notebook, UnitChanges } from './model.ts';
 
@@ -70,11 +71,11 @@ export function sameContents(a: ModuleFile, b: ModuleFile): boolean {
 
 const KEPT = new Set(['definition', 'function-definition']);
 
-// Save as module (D033): refused, with the reasons, if the notebook has a section break or any cell with
-// an error or an undefined name; otherwise its definitions, function definitions and comments in order,
+// Save as module (D033): refused, with the reasons, if the notebook has a section break, or any cell or
+// unit-table cell of its own with an error or an undefined name (tableResults: its unit table's results); otherwise its definitions, function definitions and comments in order,
 // its unit changes, and the names of the modules it uses as requirements. Display, comparison and
 // expression cells are checks while writing, and are left out.
-export function buildModule(nb: Notebook, info: ModuleInfo, date: string, results: readonly CellResult[]):
+export function buildModule(nb: Notebook, info: ModuleInfo, date: string, results: readonly CellResult[], tableResults: readonly CellResult[] = []):
     { module: ModuleFile } | { problems: string[] } {
   const byId = new Map(results.map((r) => [r.id, r]));
   const problems: string[] = [];
@@ -85,6 +86,7 @@ export function buildModule(nb: Notebook, info: ModuleInfo, date: string, result
     if (r.error) problems.push(`Cell ${i + 1}: ${r.error.message}`);
     for (const d of r.diagnostics) if (d.code === 'undefined-symbol') problems.push(`Cell ${i + 1}: ${d.message}`);
   });
+  problems.push(...unitProblems(nb.units ?? NO_CHANGES, tableResults));
   if (problems.length) return { problems };
   const cells = nb.cells.filter((c) => c.type === 'raw' || c.type === 'markdown' || KEPT.has(byId.get(c.id)?.kind ?? ''));
   return { module: {

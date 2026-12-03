@@ -166,7 +166,7 @@ export class NotebookApp {
     const installed = this.opts.library.get(info.name);
     const version = Math.max(info.version, installed?.id === info.id ? installed.version : 0) + 1;
     const built = buildModule(this.nb, { ...info, version }, new Date().toISOString().slice(0, 10),
-      evaluateNotebook(this.nb.cells, this.environment()));
+      evaluateNotebook(this.nb.cells, this.environment()), this.environment().table.results);
     if ('problems' in built) { showProblems(this.chrome.moduleProblems, 'This notebook cannot be saved as a module yet:', built.problems); return; }
     this.savingModule = true;
     try {

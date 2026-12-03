@@ -53,6 +53,18 @@ function assemble(table: UnitTable, collected: readonly Collected[], labels: rea
   return { table, values, units, functions, privates, publicNames: new Set(winners.keys()), reports };
 }
 
+// The errors and undefined names of a set of unit changes' own cells, as evaluated in a table:
+// "Unit cell <n>: <message>" (n counts the own cells from 1).
+export function unitProblems(units: UnitChanges, results: readonly CellResult[]): string[] {
+  const byId = new Map(results.map((r) => [r.id.replace(/^module:[^:]*:/, ''), r]));
+  return units.cells.flatMap((c, i) => {
+    const r = c.type ? undefined : byId.get(c.id);
+    if (!r) return [];
+    const messages = r.error ? [r.error.message] : r.diagnostics.filter((d) => d.code === 'undefined-symbol').map((d) => d.message);
+    return messages.map((t) => `Unit cell ${i + 1}: ${t}`);
+  });
+}
+
 export function evaluateEnvironment(modules: readonly ModuleFile[], notebookUnits: UnitChanges = NO_CHANGES): Environment {
   const layers: UnitLayer[] = [];
   const collected: Collected[] = [];
@@ -60,9 +72,10 @@ export function evaluateEnvironment(modules: readonly ModuleFile[], notebookUnit
   for (const m of modules) {
     layers.push({ changes: m.units, label: m.name });
     const labels = layers.map((l) => l.label as string);
-    const env = assemble(evaluateUnitTable(layers), collected, labels, []);
+    const table = evaluateUnitTable(layers);
+    const env = assemble(table, collected, labels, []);
     const results = evaluateNotebook(m.cells, env);
-    const notes: string[] = [];
+    const notes: string[] = unitProblems(m.units, table.results);
     const above = new Set(collected.map((c) => c.name));
     for (const r of m.requires) if (!above.has(r)) notes.push(`${m.name} requires ${r}, which is not listed above it`);
     const rename = new Map<string, string>();
