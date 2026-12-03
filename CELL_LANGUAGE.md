@@ -125,6 +125,7 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Left side of `:=` not a name | `x+1:3` | the left side of := must be a name | error |
 | Unparseable input | | cannot parse this expression | error |
 | Undefined name | `y:z+1` | undefined-symbol z; y is not defined (not-bound) | diagnostic |
+| Function does not use a parameter (D034) | `weight(m):mg` (`mg` is milligram, not m*g) | weight does not use its parameter m | diagnostic |
 | Redefinition after use (D032) | `x:1`, `y:x+1`, `x:2` | x was used above in this section; cells above keep its earlier value (for a table unit: m is used as a unit above in this section; from here on m is a variable) | diagnostic |
 | Unit table entry not a definition (D031) | `x=` in the Units dialog | each entry in the unit table must define a unit, like psi:poundforce/inch^2 | error |
 | Unit table symbol defined twice (D031) | `q:meter`, then `q:second` in the Units dialog | q is already defined in the unit table | error |
@@ -183,6 +184,7 @@ f(2)=           displays 4
 - **Sections (D029):** these rules apply within a section. Below a section break a function or variable from an earlier section is unknown, so the section may define `f` or `a` again.
 - **A function is defined once (D026).** To change it, edit its definition. A second definition below is an error, even if the first one failed. A name cannot be both a function and a variable, in either order (`f(x):x^2` then `f:3`; `y:2` then `y(t):2*t`).
 - **Units** pass through: `KE(m, v) := m*v^2/2`, `KE(2*kilogram, 3*meter/second)=` shows 9·joule.
+- **Every parameter should be used (D034).** A function whose body does not use a parameter still works, but gets a warning: `weight(m):mg` reads `mg` as one name (milligram), so it shows "weight does not use its parameter m"; `weight(m):m*g` was meant.
 - **No recursion:** a function may not refer to itself. Recursion through other functions is impossible, because a body can only call functions defined above it and those can never be redefined (D026).
 - **Errors:** `f=` or `f(1,2)` for a one-argument `f` → "f requires 1 argument". `a(b)` where `a` is not a function → "a is not a function. For a product, use a*(…)". The same applies to units: `meter(2)` is an error. A call above the function's definition is "not a function".
 

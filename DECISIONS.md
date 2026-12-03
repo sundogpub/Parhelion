@@ -696,6 +696,25 @@ Instructors need updates to reach students who do nothing (that needs a server),
 
 ---
 
+### D034 — A function that does not use one of its parameters gets a warning (decided; implemented)
+
+**Decision:**  
+A function definition whose body does not use one of its parameters shows a warning, one per parameter, and the function is still defined: "weight does not use its parameter m". Separately, the name a cell defines is always drawn as a variable in its read-only view, even where it was a table unit until that cell (`g:9.81*m/s^2` shows an italic g; D031 says the override applies from that cell down).
+
+**Reason:**  
+Project owner's choice (2026-12-02), after a trial where `weight(m):mg` silently meant milligram (`mg` is one name, and a default unit symbol) and `weight(2*kg)=` showed 1×10⁻⁶·kg. A function that ignores a parameter is almost always a typo in its body, and the warning catches this trap and others like it without flagging intended unit names elsewhere (`ms`, `cm`).
+
+**Evidence / context:**  
+`app/src/eval/evaluate.ts` (diagnostic `unused-parameter`; the upright predicate excludes the cell's target); tests in `app/test/functions-eval.test.ts` and `app/test/upright.test.ts`.
+
+**Alternatives considered:**  
+- Warning when a unit name is spelled by names defined here (`mg` with `m` and `g` defined): catches the trap outside functions too, but is noisy for intended units such as `ms` and `mm`.
+
+**Revisit if:**  
+Students meet the same trap outside functions (`F:mg`), or intentionally unused parameters become common.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

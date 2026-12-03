@@ -14,7 +14,8 @@ import { uprightUnits } from '../lang/upright.ts';
 
 export interface CellSource { id: string; source: string; type?: 'raw' | 'markdown' | 'section' }
 
-export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number' | 'redefined-after-use';
+export type DiagnosticCode = 'undefined-symbol' | 'not-bound' | 'comparison-undecided' | 'not-a-number' | 'redefined-after-use'
+  | 'unused-parameter';
 export interface Diagnostic { code: DiagnosticCode; message: string; symbol?: string }
 
 export interface CellResult {
@@ -69,6 +70,9 @@ const diag = {
   undecided: (): Diagnostic => ({ code: 'comparison-undecided', message: 'this comparison cannot be decided' }),
   notANumber: (): Diagnostic => ({ code: 'not-a-number', message: 'this does not evaluate to a number' }),
   // D032: a name redefined after a cell above in the same section used it.
+  // D034: almost always a typo in the body, such as mg (milligram) for m*g.
+  unusedParameter: (f: string, p: string): Diagnostic =>
+    ({ code: 'unused-parameter', symbol: p, message: `${f} does not use its parameter ${p}` }),
   redefinedAfterUse: (s: string, unit: boolean): Diagnostic => ({
     code: 'redefined-after-use', symbol: s,
     message: unit ? `${s} is used as a unit above in this section; from here on ${s} is a variable`
@@ -86,6 +90,9 @@ function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string
   const m = numText(ratio.json);
   return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}`;
 }
+
+// Every string in a MathJSON expression: its symbols and operators.
+const symbolsIn = (x: unknown): string[] => (typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(symbolsIn) : []);
 
 // Names known so far: those with a value, and those whose latest definition failed (so that later
 // uses are flagged instead of silently using an older value). Functions are defined once (D026);
@@ -168,8 +175,7 @@ function newSection(belowBreak: boolean, env: Environment): Section {
     ce.assign(name, ce.box((d.params ? ['Function', d.body, ...d.params] : d.value) as never));
   };
   // Core units in module function bodies are bound now: no cell of the section may ever name them.
-  const strings = (x: unknown): string[] => (typeof x === 'string' ? [x] : Array.isArray(x) ? x.flatMap(strings) : []);
-  bindCore([...env.privates.values(), ...env.functions.values()].flatMap((d) => (d.params ? strings(d.body) : [])));
+  bindCore([...env.privates.values(), ...env.functions.values()].flatMap((d) => (d.params ? symbolsIn(d.body) : [])));
   for (const [n, d] of env.privates) assignDef(n, d);
   for (const [n, d] of env.functions) assignDef(n, d);
   const scope: Scope = {
@@ -235,8 +241,11 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
   const uses = [...p.names, ...p.calls].filter((n) => scope.defined.has(n) || scope.functions.has(n));
   // Results show units upright, with the table's symbols where the section still has them (D031).
   // A function's parameters hide units of the same name (D024), so they are never drawn as units.
+  // The name a cell defines is a variable from this cell on, even if it was a unit until now (D031).
   const params = new Set(p.params ?? []);
-  const upright = (latex: string): string => uprightUnits(latex, (n) => !params.has(n) && (scope.units.has(n) || scope.builtins.has(n)));
+  const target = p.kind === 'definition' || p.kind === 'function-definition' ? p.target : undefined;
+  const upright = (latex: string): string =>
+    uprightUnits(latex, (n) => !params.has(n) && n !== target && (scope.units.has(n) || scope.builtins.has(n)));
   const names = new Map([...scope.displayFor].filter(([, n]) => scope.units.has(n)).map(([sym, n]) => [sym, displayName(n)]));
   // Every valid math cell has a read-only view (D021): definitions and expressions show their source with
   // upright units and labels; displays and comparisons add their result below. A cell with an error has none.
@@ -266,6 +275,8 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
         throw new CellError('variable-used-by-function', usedByMessage(target, userOf, scope.functions.get(userOf) as FunctionEntry));
       redefine(scope, target, out);
       out.defines = [displayName(target)];
+      const bodySymbols = new Set(symbolsIn(p.rhs));
+      for (const param of params) if (!bodySymbols.has(param)) out.diagnostics.push(diag.unusedParameter(displayName(target), displayName(param)));
       if (blocked) {
         out.diagnostics.push(diag.notBound(displayName(target)));
         if (bindPlaceholder(ce, target, params.length)) scope.functions.set(target, { params, ok: false });

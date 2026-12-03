@@ -46,3 +46,10 @@ test('definitions and expressions get a result view with upright units and label
   assert.equal(r[3].displayLatex, 'm_{\\mathrm{air}}+1');
   assert.equal(run('x\\coloneq2y')[0].displayLatex, undefined); // a cell with an error shows its source as typed
 });
+
+test('the name a cell defines is drawn as a variable, even where it was a unit until then', () => {
+  const r = run('g\\coloneq9.81\\cdot\\frac{m}{s^2}', 'mg\\left(x\\right)\\coloneq x', 'x\\coloneq2\\cdot g');
+  assert.equal(r[0].displayLatex, 'g\\coloneq9.81\\cdot\\frac{\\mathrm{m}}{\\mathrm{s}^2}');
+  assert.equal(r[1].displayLatex, 'mg\\left(x\\right)\\coloneq x');
+  assert.equal(r[2].displayLatex, 'x\\coloneq2\\cdot g');
+});
