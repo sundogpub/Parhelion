@@ -60,7 +60,7 @@ Named subscripts work on Greek letters too: `\rho.air`. An index subscript may o
 ### Reserved and built-in names
 
 - **Built-in units** (section 5) cannot be redefined: `meter := 3` is an error (D011).
-- **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`, `det`) are functions, not names (D005).
+- **Function names** (`sin`, `cos`, `tan`, `sec`, `csc`, `cot`, `ln`, `log`, `exp`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, `tanh`, `min`, `max`, `det`) are functions, not names (D005). Typed as letters (`exp(3)`) or as a command (`\exp(3)`), a function is shown upright in the result view. `min` and `max` take quantities of one dimension: `max(2*m, 30*cm)` is 2 m.
 - **Engine words are ordinary names.** Inside the engine every student name carries a marker (D028), so words the engine uses itself, such as `lb`, `deg`, `mod`, `Pi`, `Power`, `N` and `D`, can be defined as variables or functions like any other name. (Before D028, the engine words listed in F024 could not be defined.)
 
 ## 4. Numbers, operators and functions
@@ -109,6 +109,8 @@ A cell with an **error** is not evaluated and defines nothing. A **diagnostic** 
 | Implied multiplication | `2a`, `2(a+b)` | implied multiplication is not allowed (use * between factors); names cannot start with a digit | error |
 | Name starts with a digit | `3a:4` | invalid variable name (names cannot start with a digit) | error |
 | Redefining a built-in | `meter:3` | cannot redefine built-in name "meter" | error |
+| A function argument or exponent with units | `exp(m0)` with m0 = 2 kg; `2^{m0}` | the argument of exp must be dimensionless; here it is in kg (an exponent must be …) | error |
+| min or max of different units | `max(x, 3*s)` with x = 2 m | the arguments of max must have the same units; here they are in m and s | error |
 | More than one plain `=` | `x=y=` | more than one "=": use the bold = (Ctrl+=) for comparisons | error |
 | `:=` and `=` together | `x:3=` | ":=" and "=" cannot be combined in one cell | error |
 | Index uses an undefined name | `x_j` | subscript uses undefined variable j | error |

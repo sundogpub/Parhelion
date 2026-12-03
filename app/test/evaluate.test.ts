@@ -211,3 +211,32 @@ test('a comment is reported as text and never evaluated (D037)', () => {
   assert.equal(r[4].diagnostics[0].message, 'z is not defined');
   assert.equal(r[4].comment, 'z is missing');
 });
+
+test('a function such as exp, ln or sin, or an exponent, must have a dimensionless argument', () => {
+  const M0 = 'm0\\coloneq2\\cdot kilogram';
+  const msg = (...cells: string[]): string | undefined => last(run(...cells)).error?.message;
+  assert.equal(msg(M0, 'exp\\left(m0\\right)='), 'the argument of exp must be dimensionless; here it is in kg');
+  assert.equal(msg(M0, 'y\\coloneq\\exp\\left(m0\\right)'), 'the argument of exp must be dimensionless; here it is in kg'); // was accepted silently
+  assert.equal(msg('\\ln\\left(2\\cdot meter\\right)='), 'the argument of ln must be dimensionless; here it is in m');
+  assert.equal(msg('\\sin\\left(2\\cdot\\frac{meter}{second}\\right)='), 'the argument of sin must be dimensionless; here it is in m/s');
+  assert.equal(msg(M0, '\\exponentialE^{m0}='), 'the argument of exp must be dimensionless; here it is in kg'); // the engine writes exp(x) as e^x
+  assert.equal(msg(M0, '2^{m0}='), 'an exponent must be dimensionless; here it is in kg');
+  assert.equal(msg(M0, 'z\\coloneq m0', 'exp\\left(z\\right)=gram'), 'the argument of exp must be dimensionless; here it is in kg');
+  assert.equal(msg(M0, 'exp\\left(\\sin\\left(m0\\right)\\right)='), 'the argument of sin must be dimensionless; here it is in kg');
+  // Still fine: ratios of like quantities, angles, and powers of quantities.
+  assert.equal(last(run(M0, 'exp\\left(\\frac{m0}{1\\cdot kilogram}\\right)=')).displayLatex, '\\exp\\left(\\frac{m0}{1\\cdot \\mathrm{kilogram}}\\right)=7.389');
+  assert.equal(last(run('\\sin\\left(30\\cdot degree\\right)=')).displayLatex, '\\sin\\left(30\\cdot \\mathrm{degree}\\right)=0.5');
+  assert.equal(last(run(M0, 'm0^2=')).displayLatex, 'm0^2=4\\cdot \\mathrm{kg}^{2}');
+});
+
+test('min and max take quantities of one dimension', () => {
+  const X = 'x\\coloneq2\\cdot meter';
+  assert.equal(last(run(X, '\\max\\left(x,30\\cdot centimeter\\right)=')).displayLatex, '\\max\\left(x,30\\cdot \\mathrm{centimeter}\\right)=2\\cdot \\mathrm{m}');
+  assert.equal(last(run(X, 'min\\left(x,30\\cdot centimeter,5\\cdot meter\\right)=')).displayLatex, '\\min\\left(x,30\\cdot \\mathrm{centimeter},5\\cdot meter\\right)=0.3\\cdot \\mathrm{m}'.replace('5\\cdot meter', '5\\cdot \\mathrm{meter}'));
+  assert.equal(last(run(X, 'y\\coloneq\\max\\left(x,1\\cdot meter\\right)', 'y=')).displayLatex, 'y=2\\cdot \\mathrm{m}');
+  assert.equal(last(run('\\max\\left(2,3\\right)=')).displayLatex, '\\max\\left(2,3\\right)=3');
+  assert.match(last(run(X, '\\max\\left(x,1\\cdot meter\\right)\\mathrel{\\bm{=}}2\\cdot meter')).displayLatex ?? '', /\\text\{true\}$/);
+  assert.equal(last(run('m0\\coloneq2\\cdot kilogram', '\\ln\\left(m0\\right)\\mathrel{\\bm{=}}1')).error?.message, 'the argument of ln must be dimensionless; here it is in kg');
+  assert.equal(last(run(X, '\\max\\left(x,3\\cdot second\\right)=')).error?.message, 'the arguments of max must have the same units; here they are in m and s');
+  assert.equal(last(run(X, '\\max\\left(x,3\\right)=')).error?.message, 'the arguments of max must have the same units; here they are in m and no unit');
+});

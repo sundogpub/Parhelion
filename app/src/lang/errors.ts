@@ -7,7 +7,7 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
   | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice'
   | 'index-negative' | 'array-units' | 'array-shape' | 'array-scalar-add' | 'array-singular' | 'array-unsupported'
-  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units';
+  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units' | 'dimensioned-argument' | 'argument-units';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -23,6 +23,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'unit-not-definition': () => 'each entry in the unit table must define a unit, like psi:poundforce/inch^2', // D031
   'unit-defined-twice': (d) => `${d} is already defined in the unit table`,
   'not-a-function': (d) => `${d} is not a function. For a product, use ${d}*(…)`,
+  'dimensioned-argument': (d) => d as string, // the finished sentence, e.g. "the argument of exp must be dimensionless; here it is in kg"
+  'argument-units': (d) => d as string, // e.g. "the arguments of max must have the same units; here they are in m and s"
   'function-arity': (d) => d as string, // the finished sentence, e.g. "f requires 1 argument"
   'recursive-function': (d) => `${d} cannot refer to itself (recursive functions are not supported)`,
   'function-parameters': (d) => `the parameters of ${d} must be different names, none of them a unit or a function`,

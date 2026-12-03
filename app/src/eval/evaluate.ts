@@ -8,7 +8,7 @@ import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
 import { splitComment } from '../lang/comment.ts';
-import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText } from './units.ts';
+import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText, dimensionedArgument, resolveMinMax } from './units.ts';
 import { evalArray, type ArrayValue, type ArrayContext, type Val } from './arrays.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
@@ -282,13 +282,21 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     if (!arr) throw notAnArray(el.base, el.index);
     ce.assign(n, ce.box(quantityJson(arr.data[elementAt(el.base, arr, el.index, scope.origin)], arr.dim) as never));
   }
+  // A scalar expression for the engine; exp(2 kg) or 2^(3 m) is an error here, not a value that is not a number.
+  // min and max of quantities are resolved first, since the engine leaves them unevaluated.
+  const box = (source: unknown): BoxedExpression => {
+    const evaluate = (j: unknown): BoxedExpression => ce.box(j as never).evaluate();
+    const json = resolveMinMax(source, evaluate, names);
+    const problem = dimensionedArgument(json, evaluate, names);
+    if (problem !== null) throw new CellError('dimensioned-argument', problem);
+    return ce.box(json as never);
+  };
   const ctx: ArrayContext = { arrays: scope.arrays, functions: new Set(scope.functions.keys()),
-    scalar: (j) => ce.box(j as never).evaluate(), names };
+    scalar: (j) => box(j).evaluate(), names };
   for (const s of missing) out.diagnostics.push(diag.undefinedSymbol(displayName(s), scope.broken.has(s), scope.belowBreak));
   const brokenCalls = p.calls.filter((c) => !scope.functions.get(c)?.ok);
   for (const c of brokenCalls) out.diagnostics.push(diag.undefinedSymbol(displayName(c), true, scope.belowBreak));
   const blocked = missing.length > 0 || brokenCalls.length > 0;
-  const box = (json: unknown): BoxedExpression => ce.box(json as never);
 
   // x_2 := value replaces one element of an existing vector or matrix (D038). It redefines x.
   const assignElement = (base: string, index: number[]): string[] => {
@@ -416,7 +424,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
         out.displayLatex = `${upright(cell.source)}\\quad\\text{${same ? 'true' : 'false'}}`;
         return uses;
       }
-      const res = ce.box(['Equal', p.lhs, p.rhs] as never).evaluate().json;
+      const res = box(['Equal', p.lhs, p.rhs]).evaluate().json;
       if (res === 'True' || res === 'False')
         out.displayLatex = `${upright(cell.source)}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
       else out.diagnostics.push(diag.undecided());
