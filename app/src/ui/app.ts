@@ -7,10 +7,10 @@ import { evaluateNotebook, defaultEnvironment, tableEnvironment, type Environmen
 import { evaluateUnitTable, NO_CHANGES, type UnitLayer } from '../eval/unit-table.ts';
 import { evaluateEnvironment } from '../eval/modules.ts';
 import { parseModuleFile, buildModule, notebookFromModule, newModuleId, serializeModule, MODULE_NAME, MODULE_FORMAT } from '../notebook/module-file.ts';
-import { showProblems } from './modules-dialog.ts';
+import { askModuleName, showProblems } from './modules-dialog.ts';
 import { resolveModules } from '../notebook/resolve-modules.ts';
 import type { ModuleLibrary } from '../platform/module-library.ts';
-import type { ModuleFile, ModuleRef } from '../notebook/model.ts';
+import type { ModuleFile, ModuleInfo, ModuleRef } from '../notebook/model.ts';
 import type { FileAccess } from '../platform/files.ts';
 import type { AutosaveStore, WriteResult } from '../platform/autosave.ts';
 import { CellView, type CellHandlers, type MoveDirection } from './cell-view.ts';
@@ -153,16 +153,19 @@ export class NotebookApp {
   // Save as module… (D033): the first time asks for the module's name and makes its hidden id. The version
   // is one more than the higher of this notebook's last one and the installed copy's. A notebook that
   // cannot be a module gets the list of what to fix; otherwise the module is saved as a file and installed.
-  async saveAsModule(): Promise<void> {
+  // A notebook saved as a module before keeps its name; otherwise the name is asked for first.
+  saveAsModule(): void {
     if (this.savingModule) return;
-    let info = this.nb.moduleInfo;
-    if (!info) {
-      const stem = (this.fileName ?? '').replace(/\.[^.]*$/, '');
-      const name = window.prompt('Module name (letters, digits and -):', MODULE_NAME.test(stem) ? stem : '')?.trim();
-      if (name === undefined || name === '') return;
-      if (!MODULE_NAME.test(name)) { this.setStatus(`"${name}" cannot be a module name: use letters, digits and -, starting with a letter.`, 'error'); return; }
-      info = { name, id: newModuleId(), version: 0 };
-    }
+    if (this.nb.moduleInfo) { void this.writeModule(this.nb.moduleInfo); return; }
+    const stem = (this.fileName ?? '').replace(/\.[^.]*$/, '');
+    askModuleName(this.chrome.moduleProblems, MODULE_NAME.test(stem) ? stem : '',
+      (name) => (MODULE_NAME.test(name) ? null : `"${name}" cannot be a module name: use letters, digits and -, starting with a letter.`),
+      (name) => void this.writeModule({ name, id: newModuleId(), version: 0 }));
+  }
+
+  // Everything up to the save picker runs at once, so the click that started it still allows the picker.
+  private async writeModule(info: ModuleInfo): Promise<void> {
+    if (this.savingModule) return;
     const installed = this.opts.library.get(info.name);
     const version = Math.max(info.version, installed?.id === info.id ? installed.version : 0) + 1;
     const built = buildModule(this.nb, { ...info, version }, new Date().toISOString().slice(0, 10),
