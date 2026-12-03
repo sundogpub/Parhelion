@@ -9,13 +9,19 @@ import { NOTEBOOK_KEYBOARD_LAYOUTS } from './ui/menu.ts';
 import { createFileAccess } from './platform/files.ts';
 import { localAutosave } from './platform/autosave.ts';
 import { ModuleLibrary } from './platform/module-library.ts';
+import { APP_VERSION } from './version.ts';
 
-MathfieldElement.fontsDirectory = '/node_modules/mathlive/fonts';
+// The build copies MathLive's fonts next to the page (D040), so the app works from any folder on any server.
+MathfieldElement.fontsDirectory = new URL('vendor/fonts', document.baseURI).href;
 MathfieldElement.soundsDirectory = null;
 window.mathVirtualKeyboard.layouts = NOTEBOOK_KEYBOARD_LAYOUTS;
 
 const nextId = (): string => crypto.randomUUID();
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+for (const id of ['app-version', 'colophon-version']) byId(id).textContent = APP_VERSION; // D040
+// Print the notebook as read, not as edited: leaving the cell being edited shows its result view (D021)
+// and removes MathLive's focus ring, which no print style can reach.
+window.addEventListener('beforeprint', () => (document.activeElement as HTMLElement | null)?.blur());
 // ?files=download forces the download fallback (used by the end-to-end tests).
 const files = createFileAccess(new URLSearchParams(location.search).get('files') === 'download');
 const cellTypeMenu = byId('cell-type') as HTMLSelectElement;

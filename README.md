@@ -1,6 +1,6 @@
-# AI-Assisted Semantic Math Notebook
+# Parhelion
 
-A lightweight web-based mathematical notebook for education, inspired conceptually by early Mathcad.
+**Parhelion** is a lightweight web-based mathematical notebook for education, inspired conceptually by early Mathcad, from [Sundog Publishing](https://sundogpublishing.com/). It is the AI-Assisted Semantic Math Notebook project.
 
 The project aims to combine:
 
@@ -46,3 +46,13 @@ Use deterministic computation whenever possible. AI should operate primarily as 
 - browser-based implementation
 
 Phase 0 confirmed this stack for Phase 1 (no SymPy, no custom editor, no UI framework). It will be reassessed at Phase 2 (units and dimensions) against the gaps listed in `FINDINGS.md`.
+
+## Deployment
+
+The app is a static site; see `docs/deploying.md` and `deploy/`.
+
+## License and trademarks
+
+The code is released under the MIT License (`LICENSE`), copyright Sundog Publishing, LLC.
+
+"Sundog Publishing" and its logo are trademarks of Sundog Publishing, LLC and are not covered by the MIT License. The logo files are in `app/web/brand/` (see the notice there). If you distribute a modified version, remove them and the references to Sundog Publishing, and give your version a different name.
