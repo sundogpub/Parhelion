@@ -111,11 +111,12 @@ export function readName(tokens: Token[], i: number, evalIndex: IndexEvaluator):
 const isTransposeT = (tok: Token | undefined): boolean =>
   (tok?.t === 'name' && tok.text === 'T') || (tok?.t === 'group' && tok.tokens.length === 1 && tok.tokens[0].t === 'name' && tok.tokens[0].text === 'T');
 
-function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator): Token[] {
+// transpose: a superscript T is the transpose (only on a side that uses vectors or matrices, D038).
+function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator, transpose = false): Token[] {
   const out: Token[] = [];
   for (let i = 0; i < tokens.length; ) {
     const tok = tokens[i];
-    if (tok.t === 'char' && tok.ch === '^' && isTransposeT(tokens[i + 1])) {
+    if (transpose && tok.t === 'char' && tok.ch === '^' && isTransposeT(tokens[i + 1])) {
       out.push(tok, { t: 'group', tokens: [{ t: 'cmd', name: 'top' }] });
       i += 2;
       continue;
@@ -128,10 +129,10 @@ function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator): Token[] {
       out.push({ t: 'cmd', name: tok.text });
       i++;
     } else if (tok.t === 'group') {
-      out.push({ t: 'group', tokens: resolveTokens(tok.tokens, evalIndex) });
+      out.push({ t: 'group', tokens: resolveTokens(tok.tokens, evalIndex, transpose) });
       i++;
     } else if (tok.t === 'matrix') {
-      out.push({ ...tok, rows: tok.rows.map((r) => r.map((c) => resolveTokens(c, evalIndex))) });
+      out.push({ ...tok, rows: tok.rows.map((r) => r.map((c) => resolveTokens(c, evalIndex, transpose))) });
       i++;
     } else {
       out.push(tok);
@@ -142,8 +143,8 @@ function resolveTokens(tokens: Token[], evalIndex: IndexEvaluator): Token[] {
 }
 
 // Engine-ready LaTeX: every name wrapped as \operatorname{internal}.
-export function resolveNames(tokens: Token[], evalIndex: IndexEvaluator): string {
-  return print(resolveTokens(tokens, evalIndex));
+export function resolveNames(tokens: Token[], evalIndex: IndexEvaluator, options: { transpose?: boolean } = {}): string {
+  return print(resolveTokens(tokens, evalIndex, options.transpose));
 }
 
 // The internal name of a definition target, or null if the tokens are not exactly one name.

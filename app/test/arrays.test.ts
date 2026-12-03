@@ -10,7 +10,7 @@ const { ce, bind } = createEngine();
 bind(['u_meter', 'u_centimeter', 'u_newton', 'u_second']);
 ce.assign('u_f', ce.box(['Function', ['Multiply', 2, 't'], 't'] as never)); // the raw parse reads f(x) as a call only for a known function (F035)
 const noIndex = (): number => { throw new Error('no index'); };
-const raw = (latex: string): unknown => ce.parse(resolveNames(lex(latex), noIndex), { form: 'raw' }).json;
+const raw = (latex: string): unknown => ce.parse(resolveNames(lex(latex), noIndex, { transpose: true }), { form: 'raw' }).json; // as an array side
 
 const NONE = [0, 0, 0, 0, 0, 0, 0, 0];
 const M = [1, 0, 0, 0, 0, 0, 0, 0];

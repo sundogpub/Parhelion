@@ -102,3 +102,15 @@ test('a scalar computed from vectors is an ordinary value', () => {
 test('a transpose T is not tesla', () => {
   assert.equal(last(run(X, 'x^{T}\\cdot x=')).displayLatex, 'x^{\\mathrm{T}}\\cdot x=25\\cdot \\mathrm{m}^{2}');
 });
+
+test('review: ^T on a number is a power of T; only on a vector is it the transpose', () => {
+  assert.equal(last(run('T\\coloneq3', '2^{T}=')).displayLatex, '2^{T}=8');
+  assert.equal(last(run('T\\coloneq3', 'a\\coloneq2', 'a^{T}=')).displayLatex, 'a^{T}=8');
+  assert.equal(last(run('T\\coloneq3', X, 'x^{T}\\cdot x=')).displayLatex, 'x^{T}\\cdot x=25\\cdot \\mathrm{m}^{2}');
+});
+
+test('review: a function parameter may have the name of a vector defined above', () => {
+  const r = run(X, 'f\\left(x\\right)\\coloneq x^2', 'f\\left(3\\right)=');
+  assert.equal(r[1].error, undefined);
+  assert.equal(r[2].displayLatex, 'f\\left(3\\right)=9');
+});

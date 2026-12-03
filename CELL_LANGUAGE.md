@@ -139,7 +139,7 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 
 ## 7a. Vectors and matrices (D038)
 
-- A vector is a column; enter it with Ctrl+M (two entries; Alt+Enter adds a row, Alt+Tab a column) or the cell menu's Insert Matrix. Elements are numbers, or quantities that all have the same units; one unit may multiply the whole: `x:[3; 4]*m`. A plain 0 fits any unit.
+- A vector is a column; enter it with Ctrl+M (two entries; Alt+Enter adds a row, Alt+Tab a column) or the cell menu's Insert Matrix. Elements are numbers, or quantities that all have the same units; one unit may multiply the whole: type `x:`, Ctrl+M, `3`, ↓, `4`, →, `*m` for x := (3, 4)·m. A plain 0 fits any unit.
 - `x_2` is an element (see Subscripts); `x_2:5*m` replaces one element of an existing vector, with the same units.
 - Settings › "Indices start at 1" switches this notebook between numbering from 1 (the default) and from 0.
 
@@ -151,7 +151,7 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | `x\times y` (two 3-vectors) | cross product |
 | `\|x\|` | length of a vector; determinant of a square matrix |
 | `det(M)` | determinant |
-| `x^T` | transpose |
+| `x^T` | transpose (in an expression with a vector or matrix; elsewhere `^T` is a power of T) |
 | `M^{-1}` | inverse; `M^{-1}*b` solves M·x = b |
 
 Not yet: functions of whole vectors (elements are fine), element-wise functions, slicing, ranges, vectors in modules, elements with different units.

@@ -63,11 +63,12 @@ test('elementOf reads only well-formed element symbols; labels that look like in
   assert.equal(elementSymbol('rho__', [0]), 'rho____i0');
 });
 
-test('a superscript T is the transpose, not tesla (D038)', () => {
-  assert.deepEqual(ce.parse(resolveNames(lex('x^T'), noIndex), { form: 'raw' }).json, ['Transpose', 'u_x']);
-  assert.deepEqual(ce.parse(resolveNames(lex('x^{T}'), noIndex), { form: 'raw' }).json, ['Transpose', 'u_x']);
-  assert.deepEqual(ce.parse(resolveNames(lex('x^{\\top}'), noIndex), { form: 'raw' }).json, ['Transpose', 'u_x']);
-  assert.deepEqual(ce.parse(resolveNames(lex('x^{T}\\cdot y'), noIndex), { form: 'raw' }).json, ['Multiply', ['Transpose', 'u_x'], 'u_y']);
+test('a superscript T is the transpose when asked (array sides, D038); otherwise T is a name', () => {
+  assert.deepEqual(ce.parse(resolveNames(lex('x^T'), noIndex, { transpose: true }), { form: 'raw' }).json, ['Transpose', 'u_x']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^{T}'), noIndex, { transpose: true }), { form: 'raw' }).json, ['Transpose', 'u_x']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^{\\top}'), noIndex, { transpose: true }), { form: 'raw' }).json, ['Transpose', 'u_x']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^{T}\\cdot y'), noIndex, { transpose: true }), { form: 'raw' }).json, ['Multiply', ['Transpose', 'u_x'], 'u_y']);
+  assert.deepEqual(ce.parse(resolveNames(lex('x^T'), noIndex), { form: 'raw' }).json, ['Power', 'u_x', 'u_T']);
 });
 
 test('det is a function word', () => {

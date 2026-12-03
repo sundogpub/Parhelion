@@ -77,7 +77,8 @@ function parseSide(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator
   if (containsInvisibleOperator(raw.json)) throw new CellError('implied-multiplication');
   if (!raw.isValid) throw new CellError('unparseable');
   if (usesArrayNames(raw.json, arrays)) {
-    const starred = ce.parse(resolveNames(timesAsStar(tokens), evalIndex), { form: 'raw' });
+    // On an array side, \times is the cross product and ^T the transpose (D038); elsewhere T is a name.
+    const starred = ce.parse(resolveNames(timesAsStar(tokens), evalIndex, { transpose: true }), { form: 'raw' });
     if (!starred.isValid) throw new CellError('unparseable');
     return { json: starred.json, raw: raw.json, array: true };
   }
@@ -118,7 +119,8 @@ function functionDefinition(head: { name: string; params: Token[][] }, body: Tok
   if (!valid) throw new CellError('function-parameters', displayName(name));
   const hidden = new Set(params as string[]);
   const calls = scanCalls(body, fns, bodyIndex, hidden);
-  const s = parseSide(body, ce, bodyIndex, arrays);
+  // A parameter hides a vector of the same name (D024), so the body is not an array side because of it.
+  const s = parseSide(body, ce, bodyIndex, new Set([...arrays].filter((n) => !hidden.has(n))));
   if (s.array) throw new CellError('array-function'); // elements (x_2) are fine; whole arrays are not yet (D038)
   return { kind: 'function-definition', target: name, params: params as string[], rhs: s.json,
            names: symbolsOf(s.raw).filter((n) => !hidden.has(n)), calls };
