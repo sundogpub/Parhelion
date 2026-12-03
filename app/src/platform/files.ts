@@ -3,11 +3,13 @@
 // and Save downloads a file. This module is the only code that touches pickers and downloads.
 
 export interface OpenedFile { name: string; text: string; handle: unknown | null }
+export type FileKind = 'notebook' | 'module';
 
 export interface FileAccess {
   readonly mode: 'fs-access' | 'download';
   open(): Promise<OpenedFile | null>; // null if cancelled
-  save(text: string, handle: unknown | null, suggestedName: string): Promise<{ name: string; handle: unknown | null } | null>;
+  // kind: what the picker offers to save as (a notebook, or a module, D033).
+  save(text: string, handle: unknown | null, suggestedName: string, kind?: FileKind): Promise<{ name: string; handle: unknown | null } | null>;
 }
 
 interface WritableHandle { name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> }
@@ -16,7 +18,10 @@ interface PickerWindow {
   showSaveFilePicker?(o: object): Promise<WritableHandle>;
 }
 
-const PICKER_TYPES = [{ description: 'Notebook', accept: { 'application/json': ['.smnb'] } }];
+const PICKER_TYPES: Record<FileKind, object[]> = {
+  notebook: [{ description: 'Notebook', accept: { 'application/json': ['.smnb'] } }],
+  module: [{ description: 'Module', accept: { 'application/json': ['.smmod'] } }],
+};
 const isAbort = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError';
 
 function fsAccess(w: Required<PickerWindow>): FileAccess {
@@ -31,10 +36,10 @@ function fsAccess(w: Required<PickerWindow>): FileAccess {
         return { name: file.name, text: await file.text(), handle };
       } catch (e) { if (isAbort(e)) return null; throw e; }
     },
-    async save(text, handle, suggestedName) {
+    async save(text, handle, suggestedName, kind = 'notebook') {
       let h = handle as WritableHandle | null;
       if (!h) {
-        try { h = await w.showSaveFilePicker({ suggestedName, types: PICKER_TYPES }); } catch (e) { if (isAbort(e)) return null; throw e; }
+        try { h = await w.showSaveFilePicker({ suggestedName, types: PICKER_TYPES[kind] }); } catch (e) { if (isAbort(e)) return null; throw e; }
       }
       const writable = await h.createWritable();
       await writable.write(text);
@@ -51,7 +56,7 @@ function downloadAccess(): FileAccess {
       return new Promise((resolve) => {
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = '.smnb,.json';
+        input.accept = '.smnb,.smmod,.json';
         input.addEventListener('change', async () => {
           const file = input.files?.[0];
           resolve(file ? { name: file.name, text: await file.text(), handle: null } : null);

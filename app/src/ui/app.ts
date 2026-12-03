@@ -4,9 +4,10 @@ import { newNotebook, updateCell, insertCellAfter, deleteCell, setCellType, cell
          type Notebook } from '../notebook/model.ts';
 import { serializeNotebook, parseNotebookFile, FileFormatError } from '../notebook/file-format.ts';
 import { evaluateNotebook, defaultEnvironment, tableEnvironment, type Environment } from '../eval/evaluate.ts';
-import { evaluateUnitTable, NO_CHANGES } from '../eval/unit-table.ts';
+import { evaluateUnitTable, NO_CHANGES, type UnitLayer } from '../eval/unit-table.ts';
 import { evaluateEnvironment } from '../eval/modules.ts';
-import { parseModuleFile } from '../notebook/module-file.ts';
+import { parseModuleFile, buildModule, notebookFromModule, newModuleId, serializeModule, MODULE_NAME, MODULE_FORMAT } from '../notebook/module-file.ts';
+import { showProblems } from './modules-dialog.ts';
 import { resolveModules } from '../notebook/resolve-modules.ts';
 import type { ModuleLibrary } from '../platform/module-library.ts';
 import type { ModuleFile, ModuleRef } from '../notebook/model.ts';
@@ -28,9 +29,15 @@ function viewFor(cell: Cell, handlers: CellHandlers): View {
 
 export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: AutosaveStore; library: ModuleLibrary }
 // The toolbar elements the app writes to; cellType is the Cell menu, insertImage the "Insert image…" button (D030).
-export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement }
+// moduleProblems: the dialog listing why Save as module… was refused (D033).
+export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement;
+  moduleProblems: HTMLDialogElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
+
+const isModuleText = (text: string): boolean => {
+  try { return (JSON.parse(text) as { format?: unknown } | null)?.format === MODULE_FORMAT; } catch { return false; }
+};
 const RESTORED = 'Restored unsaved work from your last session.';
 const TOO_LARGE = 'This notebook is too large for crash protection. Save it to keep your changes.';
 const UNITS_CHANGED = "The app's default units have changed since this notebook was saved. Results may differ.";
@@ -41,6 +48,7 @@ export class NotebookApp {
   private handle: unknown | null = null;
   private savedText: string; // serialized notebook at the last New, Open or Save
   private saving = false;
+  private savingModule = false;
   // A new cell whose field has not mounted yet, and the keys typed meanwhile (replayed into it).
   private pending: { view: CellView; keys: string[] } | null = null;
   private readonly views = new Map<string, View>();
@@ -116,6 +124,7 @@ export class NotebookApp {
     }
     if (!file) return;
     try {
+      if (isModuleText(file.text)) { this.openModule(file.text); return; }
       const { notebook, savedEngine, engineChanged, unitsChanged } = parseNotebookFile(file.text, this.opts.nextId);
       this.load(notebook, file.name, file.handle);
       this.openNotices = [
@@ -127,6 +136,67 @@ export class NotebookApp {
       if (!(e instanceof FileFormatError)) throw e;
       this.setStatus(e.message, 'error'); // the open notebook is left as it was
     }
+  }
+
+  // A module opened with Open is shown as a notebook, to edit and save as a module again; the modules it
+  // requires are taken from the library where installed (D033).
+  private openModule(text: string): void {
+    const m = parseModuleFile(text, this.opts.nextId);
+    const refs = m.requires.flatMap((name) => {
+      const installed = this.opts.library.get(name);
+      return installed ? [{ embedded: installed }] : [];
+    });
+    this.load(notebookFromModule(m, refs, this.opts.nextId), `${m.name}.smnb`);
+    this.showNotices();
+  }
+
+  // Save as module… (D033): the first time asks for the module's name and makes its hidden id. The version
+  // is one more than the higher of this notebook's last one and the installed copy's. A notebook that
+  // cannot be a module gets the list of what to fix; otherwise the module is saved as a file and installed.
+  async saveAsModule(): Promise<void> {
+    if (this.savingModule) return;
+    let info = this.nb.moduleInfo;
+    if (!info) {
+      const stem = (this.fileName ?? '').replace(/\.[^.]*$/, '');
+      const name = window.prompt('Module name (letters, digits and -):', MODULE_NAME.test(stem) ? stem : '')?.trim();
+      if (name === undefined || name === '') return;
+      if (!MODULE_NAME.test(name)) { this.setStatus(`"${name}" cannot be a module name: use letters, digits and -, starting with a letter.`, 'error'); return; }
+      info = { name, id: newModuleId(), version: 0 };
+    }
+    const installed = this.opts.library.get(info.name);
+    const version = Math.max(info.version, installed?.id === info.id ? installed.version : 0) + 1;
+    const built = buildModule(this.nb, { ...info, version }, new Date().toISOString().slice(0, 10),
+      evaluateNotebook(this.nb.cells, this.environment()));
+    if ('problems' in built) { showProblems(this.chrome.moduleProblems, 'This notebook cannot be saved as a module yet:', built.problems); return; }
+    this.savingModule = true;
+    try {
+      const saved = await this.opts.files.save(serializeModule(built.module), null, `${info.name}.smmod`, 'module');
+      if (!saved) return;
+      this.nb = { ...this.nb, moduleInfo: { name: info.name, id: info.id, version } };
+      this.changed();
+      const result = this.opts.library.install(built.module);
+      if (result === 'different') this.setStatus(`A different module named ${info.name} is already installed.`, 'error');
+      else if (result === 'unavailable') this.setStatus(`${info.name} v${version} was saved, but could not be installed in this browser.`, 'error');
+      else this.setStatus(`Saved ${info.name} v${version} and installed it in this browser.`);
+    } catch (e) {
+      this.setStatus(`Could not save ${info.name}.smmod: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    } finally {
+      this.savingModule = false;
+    }
+  }
+
+  // The modules this notebook uses, in order (Settings › Modules…, D033).
+  get moduleRefs(): readonly ModuleRef[] { return this.nb.modules ?? []; }
+
+  setModules(refs: readonly ModuleRef[]): void {
+    const { modules: _old, ...rest } = this.nb;
+    this.nb = refs.length ? { ...rest, modules: [...refs] } : rest;
+    this.changed();
+  }
+
+  // The unit-table layers the modules add, for the Units dialog.
+  moduleLayers(): UnitLayer[] {
+    return (this.nb.modules ?? []).map((r) => ({ changes: r.embedded.units, label: r.embedded.name }));
   }
 
   async save(asNew = false): Promise<void> {

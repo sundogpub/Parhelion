@@ -64,8 +64,9 @@ const symbolOf = (source: string): string | null => {
 
 // The table as cells: the defaults in order, then each layer in order. A layer's edits and removals act
 // on the entries so far (by symbol); an entry whose name one of the layer's own cells defines is left
-// out; then the layer's own cells follow. origin: 'default', a module layer's label, or 'own'.
-export function tableCells(layers: Layers): { cells: CellSource[]; origin: string[] } {
+// out; then the layer's own cells follow. origin: 'default', a module layer's label, or 'own'; symbols:
+// what each cell is edited and removed by (null for comments).
+export function tableCells(layers: Layers): { cells: CellSource[]; origin: string[]; symbols: (string | null)[] } {
   let entries: { cell: CellSource; symbol: string | null; origin: string }[] = DEFAULT_UNITS.map(([symbol, rhs]) =>
     ({ cell: { id: `default:${symbol}`, source: defaultSource(symbol, rhs) }, symbol, origin: 'default' }));
   for (const { changes, label } of asLayers(layers)) {
@@ -85,7 +86,7 @@ export function tableCells(layers: Layers): { cells: CellSource[]; origin: strin
         symbol: text ? null : symbolOf(c.source), origin: label ?? 'own' });
     }
   }
-  return { cells: entries.map((e) => e.cell), origin: entries.map((e) => e.origin) };
+  return { cells: entries.map((e) => e.cell), origin: entries.map((e) => e.origin), symbols: entries.map((e) => e.symbol) };
 }
 
 const fail = (r: CellResult, err: CellError): CellResult =>

@@ -2,6 +2,7 @@
 import { MathfieldElement } from 'mathlive';
 import { NotebookApp } from './ui/app.ts';
 import { UnitsDialog } from './ui/units-dialog.ts';
+import { ModulesDialog } from './ui/modules-dialog.ts';
 import { NO_CHANGES } from './eval/unit-table.ts';
 import type { Cell } from './notebook/model.ts';
 import { NOTEBOOK_KEYBOARD_LAYOUTS } from './ui/menu.ts';
@@ -21,13 +22,15 @@ const cellTypeMenu = byId('cell-type') as HTMLSelectElement;
 const browserStorage = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const library = new ModuleLibrary(browserStorage(), nextId);
 const app = new NotebookApp(byId('cells'),
-  { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement },
+  { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement,
+    moduleProblems: byId('module-problems') as HTMLDialogElement },
   { nextId, files, autosave: localAutosave(), library });
 
 byId('new').addEventListener('click', () => app.newNotebook());
 byId('open').addEventListener('click', () => void app.open());
 byId('save').addEventListener('click', () => void app.save());
 byId('save-as').addEventListener('click', () => void app.save(true));
+byId('save-module').addEventListener('click', () => void app.saveAsModule());
 byId('new-section').addEventListener('click', () => app.insertSection());
 byId('insert-image').addEventListener('click', () => app.insertImage());
 // Settings › Units… (D031)
@@ -35,8 +38,13 @@ const settingsMenu = byId('settings-menu');
 byId('settings').addEventListener('click', () => { settingsMenu.hidden = !settingsMenu.hidden; });
 document.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.settings')) settingsMenu.hidden = true; });
 const unitsDialog = new UnitsDialog(byId('units') as HTMLDialogElement,
-  { nextId, changes: () => app.unitChanges, apply: (c) => app.setUnits(c) });
+  { nextId, changes: () => app.unitChanges, apply: (c) => app.setUnits(c), layers: () => app.moduleLayers() });
 byId('open-units').addEventListener('click', () => { settingsMenu.hidden = true; unitsDialog.open(); });
+// Settings › Modules… (D033)
+const modulesDialog = new ModulesDialog(byId('modules') as HTMLDialogElement, {
+  nextId, library, files, refs: () => app.moduleRefs, setRefs: (r) => app.setModules(r), environment: () => app.environment(),
+});
+byId('open-modules').addEventListener('click', () => { settingsMenu.hidden = true; modulesDialog.open(); });
 cellTypeMenu.addEventListener('change', () => app.setCurrentType(cellTypeMenu.value as 'math' | 'raw' | 'markdown'));
 
 document.getElementById('add-cell')?.addEventListener('click', () => app.appendCell());
@@ -45,6 +53,8 @@ document.getElementById('add-cell')?.addEventListener('click', () => app.appendC
 Object.assign(window, {
   __notebook: () => app.notebook,
   __units: () => app.unitChanges ?? NO_CHANGES,
+  __modules: () => app.moduleRefs.map((r) => ({ name: r.embedded.name, version: r.embedded.version, url: r.url })),
+  __library: () => library.list().map((m) => ({ name: m.name, version: m.version })),
   __reopen: () => app.load(app.notebook, null), // as if the same file were opened again (same cell ids)
   // A string is a math cell's source; { section } is a section break with that title; { raw } and
   // { markdown, attachments? } are text cells.
