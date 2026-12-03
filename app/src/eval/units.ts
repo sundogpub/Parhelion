@@ -51,12 +51,51 @@ export function unitLatex(unit: unknown, fallback?: string, names?: ReadonlyMap<
   return den ? `\\frac{${num || '1'}}{${den}}` : num || '1';
 }
 
+// The unit a result is shown in (D036). The engine names any result whose dimension has a named SI unit,
+// so a speed squared comes out in grays. Instead, the unit is chosen from the dimension: one of these named
+// units when it matches exactly, otherwise SI base units (kg/m³, m²/s², 1/s; never Gy, Sv, Bq or Hz).
+// Every engine unit here is coherent SI, so the magnitude is unchanged. Engine symbols, as in core-units.ts.
+const NAMED = ['N', 'J', 'W', 'Pa', 'C', 'V', 'ohm', 'F', 'Wb', 'T', 'H'];
+const BASE = ['kg', 'm', 's', 'A', 'K', 'mol', 'cd']; // display order
+const DIMENSION_ORDER = ['m', 'kg', 's', 'A', 'K', 'mol', 'cd']; // the engine's UnitDimension order (F002)
+
+// The engine's dimension exponents for a unit expression, or null if it cannot say.
+function dimension(unit: BoxedExpression): number[] | null {
+  const d: unknown = unit.engine.box(['UnitDimension', unit.json] as never).evaluate().json;
+  if (!Array.isArray(d) || d[0] !== 'List' || d.length !== 9 || !d.slice(1).every((x: unknown) => typeof x === 'number')) return null;
+  return d.slice(1) as number[];
+}
+
+let namedDimensions: Map<string, string> | null = null; // dimension key -> named unit
+
+function displayUnit(unit: BoxedExpression): unknown {
+  const d = dimension(unit);
+  if (d === null || d[7] !== 0) return unit.json; // unexpected: show what the engine gave
+  if (!namedDimensions) {
+    namedDimensions = new Map();
+    for (const n of NAMED) namedDimensions.set(String(dimension(unit.engine.box(n))), n);
+  }
+  const named = namedDimensions.get(String(d));
+  if (named) return named;
+  const factors = BASE.map((b) => [b, d[DIMENSION_ORDER.indexOf(b)]] as const).filter(([, e]) => e !== 0)
+    .map(([b, e]) => (e === 1 ? b : ['Power', b, e]));
+  return factors.length === 0 ? 1 : factors.length === 1 ? factors[0] : ['Multiply', ...factors];
+}
+
+// LaTeX for a result's unit, chosen by displayUnit; '1' when nothing is left.
+export function resultUnitLatex(unit: BoxedExpression, names?: ReadonlyMap<string, string>): string {
+  const shown = displayUnit(unit);
+  return shown === 1 ? '1' : unitLatex(shown, unit.latex, names);
+}
+
 // Display LaTeX for a numeric value or a quantity with a numeric magnitude; null if not numeric.
 export function valueLatex(value: BoxedExpression, names?: ReadonlyMap<string, string>): string | null {
   if (isFunction(value) && value.operator === 'Quantity') {
     const [mag, unit] = value.ops;
     const magText = mag ? numText(mag.json) : null;
-    return magText === null ? null : `${magText}\\cdot ${unitLatex(unit.json, unit.latex, names)}`;
+    if (magText === null) return null;
+    const shownUnit = resultUnitLatex(unit, names);
+    return shownUnit === '1' ? magText : `${magText}\\cdot ${shownUnit}`;
   }
   return numText(value.json);
 }

@@ -83,7 +83,7 @@ Named subscripts work on Greek letters too: `\rho.air`. An index subscript may o
 
 ## 6. How results are displayed
 
-- `x=` shows the value in SI, with derived units where the engine simplifies, using the unit table's symbols (`1177·Pa`, `9.81·m/s²`) or the full name where the section has none (D006, D012, D031).
+- `x=` shows the value in SI, using the unit table's symbols (`1177·Pa`, `9.81·m/s²`) or the full name where the section has none (D006, D012, D031). The unit is chosen from the dimension: N, J, W, Pa, C, V, Ω, F, Wb, T or H when it matches exactly one of them, otherwise SI base units (`1.161·kg/m³`, `86100·m²/s²`, `2·1/s`); never Gy, Sv, Bq or Hz. Write a unit after `=` for any other (D036, D015).
 - Every valid math cell (definitions and expressions too) shows a read-only view while it is not edited: named subscripts as upright labels (`m.air` as m with subscript air), unit names upright (roman), and for `=` cells the result (D021, D009, D031). A function's parameters are never drawn as units. While edited, the field shows the source as typed; a cell with an error always shows its source.
 - The displayed value is always a number: constants, fractions and roots are evaluated (`1/3=` shows 0.3333). Stored values are not rounded (D019).
 - **Format** (D020): 4 significant figures. Plain notation if those figures fit within at most four decimal places (0.1 to 9999 after rounding); otherwise scientific notation `a.bcd × 10ⁿ`. Trailing zeros are trimmed (7, not 7.000).

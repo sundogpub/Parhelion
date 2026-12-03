@@ -545,6 +545,19 @@ Consequences observed:
 
 **Implication:** The core binds SI base and derived units by their engine symbols, with `ohm` for the ohm and siemens as `A/V`. Radian and steradian are plain numbers (1), and the degree is π/180, so angles work in trigonometric functions. Micro symbols in the default table use ASCII `u` (`um`, `us`, `ug`, `uA`), as some engineering software does; `µ` is not part of a name.
 
+### F038 — The engine names any m²/s² result in grays
+
+**Question:** Why did `ρ(300·K, 100000·Pa)=` show `1.161·Pa/Gy` (owner's trial, 2026-12-02)?
+
+**Test / experiment:** a short script run from `app/`, engine 0.148.0, evaluating `Quantity` products and quotients and printing `.evaluate().N().json`.
+
+**Result:**
+- Any intermediate result with the dimension m²/s² becomes `Gy`: `(3 m/s)·(3 m/s)` → `9 Gy`; `287 J/(kg·K) · 300 K` → `86100 Gy`; `J/kg` → `Gy`. A later quotient keeps it: `p/(R·T)` → `1.161 Pa/Gy`.
+- Other combinations are kept as written: `N/kg`, `W/m²`, `J/(kg·K)`, `kg/m³`; `1/s` stays `s⁻¹` (not Hz).
+- `UnitDimension` (F002) gives the right dimension for all of these, for example `Pa/Gy` → `[-3,1,0,…]`, the dimension of kg/m³.
+
+**Implication:** The unit the engine returns is not fit to show. The app chooses the shown unit from the dimension itself (D036).
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

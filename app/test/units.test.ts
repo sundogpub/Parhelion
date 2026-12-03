@@ -39,3 +39,25 @@ test('valueLatex: quantities, numbers, and non-numeric values', () => {
   assert.equal(valueLatex(ce.parse('x').evaluate()), null);
   assert.doesNotThrow(() => valueLatex(ce.parse('\\frac{1}{0}').evaluate().N()));
 });
+
+test('a result is shown in one listed named unit when its dimension matches, else in SI base units (D036)', () => {
+  const { ce } = createEngine();
+  const shown = (m: number, unit: unknown) => valueLatex(ce.box(['Quantity', m, unit] as never).evaluate());
+  const kgPerM3 = '\\frac{\\mathrm{kilogram}}{\\mathrm{meter}^{3}}';
+  assert.equal(shown(1.1614, ['Divide', 'Pa', 'Gy']), `1.161\\cdot ${kgPerM3}`);
+  assert.equal(shown(8610, 'Gy'), '8610\\cdot \\frac{\\mathrm{meter}^{2}}{\\mathrm{second}^{2}}');
+  assert.equal(shown(1, 'Sv'), '1\\cdot \\frac{\\mathrm{meter}^{2}}{\\mathrm{second}^{2}}');
+  assert.equal(shown(9.81, ['Divide', 'N', 'kg']), '9.81\\cdot \\frac{\\mathrm{meter}}{\\mathrm{second}^{2}}');
+  assert.equal(shown(2, 'Hz'), '2\\cdot \\frac{1}{\\mathrm{second}}');
+  assert.equal(shown(2, 'Bq'), '2\\cdot \\frac{1}{\\mathrm{second}}');
+  assert.equal(shown(340, ['Divide', 'W', ['Power', 'm', 2]]), '340\\cdot \\frac{\\mathrm{kilogram}}{\\mathrm{second}^{3}}');
+  assert.equal(shown(287, ['Divide', 'J', ['Multiply', 'kg', 'K']]),
+    '287\\cdot \\frac{\\mathrm{meter}^{2}}{\\mathrm{second}^{2}\\cdot \\mathrm{kelvin}}');
+  // Every listed named unit, however the engine wrote it.
+  assert.equal(shown(3, ['Multiply', 'kg', ['Divide', 'm', ['Power', 's', 2]]]), '3\\cdot \\mathrm{newton}');
+  assert.equal(shown(3, ['Multiply', 'N', 'm']), '3\\cdot \\mathrm{joule}');
+  for (const [u, name] of [['W', 'watt'], ['Pa', 'pascal'], ['C', 'coulomb'], ['V', 'volt'], ['ohm', 'ohm'], ['F', 'farad'],
+                           ['Wb', 'weber'], ['T', 'tesla'], ['H', 'henry']])
+    assert.equal(shown(3, u), `3\\cdot \\mathrm{${name}}`, u);
+  assert.equal(shown(4, ['Multiply', 'kg', 'm']), '4\\cdot \\mathrm{kilogram}\\cdot \\mathrm{meter}');
+});

@@ -737,6 +737,29 @@ Students need a label and an index on the same name, or a command that takes arg
 
 ---
 
+### D036 — A result's unit is chosen from its dimension: one listed named unit, else SI base units (decided; implemented; refines D006)
+
+**Decision:**  
+- A result shown with `=` (and the unit left over after a requested display unit, D015) is shown in a unit chosen from its dimension, not in the unit the engine returns.
+- If the dimension is exactly that of one of N, J, W, Pa, C, V, Ω, F, Wb, T or H, that unit is shown: `kg·m/s²` → N, `N·m` → J.
+- Otherwise the result is shown in SI base units, in the order kg, m, s, A, K, mol, cd: `kg/m³`, `m/s²` (never N/kg), `m²/s²`, `1/s`, `kg/s³` for W/m², `m²/(s²·K)` for J/(kg·K). Gy, Sv, Bq and Hz are never chosen.
+- The value is unchanged (every engine unit is coherent SI). Any other unit can be asked for by writing it after `=` (D015): `F=W/m^2`.
+
+**Reason:**  
+Project owner's trial (2026-12-02): the ideal-gas density came out as `1.161·Pa/Gy`, because the engine names every m²/s² result a gray (F038), so a speed squared or R·T reads as a radiation dose. Of three options (ban Gy and Sv only; choose from the dimension; also allow a named unit mixed with base units when shorter), the owner chose this one: a predictable rule matters more for students than the occasional less tidy unit.
+
+**Evidence / context:**  
+F038, F002. `app/src/eval/units.ts` (`displayUnit`, `resultUnitLatex`), `app/src/eval/evaluate.ts` (`inUnitsLatex`). Tests in `app/test/units.test.ts` and `app/test/evaluate.test.ts`.
+
+**Alternatives considered:**  
+- Replace only Gy and Sv by base units: `Pa·s²/m²` for the density, correct but odd.
+- Also allow one named unit times base units when shorter (W/m², J/(kg·K)): reads better more often, but the winner is harder to predict, and accelerations would show as N/kg.
+
+**Revisit if:**  
+Students find base units unreadable for common quantities (fluxes, specific heats); a per-notebook preferred-units setting could come with the settings menu.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

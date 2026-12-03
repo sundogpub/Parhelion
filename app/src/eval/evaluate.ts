@@ -7,7 +7,7 @@ import { parseCell, symbolsOf, containsInvisibleOperator, type CellKind } from '
 import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
-import { createEngine, unitLatex, valueLatex } from './units.ts';
+import { createEngine, resultUnitLatex, valueLatex } from './units.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
 import { uprightUnits } from '../lang/upright.ts';
@@ -85,7 +85,9 @@ function inUnitsLatex(ratio: BoxedExpression, lhsLatex: string, rhsLatex: string
   if (isFunction(ratio) && ratio.operator === 'Quantity') {
     const [mag, unit] = ratio.ops;
     const m = numText(mag.json);
-    return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}\\cdot ${unitLatex(unit.json, unit.latex, names)}`;
+    if (m === null) return null;
+    const left = resultUnitLatex(unit, names);
+    return `${lhsLatex}=${m}\\cdot ${rhsLatex}${left === '1' ? '' : `\\cdot ${left}`}`;
   }
   const m = numText(ratio.json);
   return m === null ? null : `${lhsLatex}=${m}\\cdot ${rhsLatex}`;
