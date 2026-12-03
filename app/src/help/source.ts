@@ -10,6 +10,7 @@
 //
 // Markdown and raw bodies lose their leading and trailing blank lines; inner lines are kept exactly.
 import { cellType, type Cell, type IdFactory, type Notebook } from '../notebook/model.ts';
+import { evaluateNotebook } from '../eval/evaluate.ts';
 
 export class HelpSourceError extends Error {}
 
@@ -107,4 +108,10 @@ export function writeHelpSource(nb: Notebook, expected: ReadonlySet<string>): st
   }
   endMath();
   return blocks.join('\n\n') + '\n';
+}
+
+// The math cells that show an error or a warning when the page is evaluated: what %% expect must mark.
+export function problemCells(nb: Notebook): Set<string> {
+  const results = evaluateNotebook(nb.cells, undefined, { origin: nb.indexOrigin ?? 1 });
+  return new Set(results.filter((r) => r.error || r.diagnostics.length).map((r) => r.id));
 }
