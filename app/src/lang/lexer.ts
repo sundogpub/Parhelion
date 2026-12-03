@@ -49,6 +49,11 @@ function lexSeq(s: string, start: number, inGroup: boolean): [Token[], number] {
     if ((m = COMPARE.exec(rest))) { out.push({ t: 'compare' }); i += m[0].length; continue; }
     if ((m = COLONEQ.exec(rest)) || (m = COLON.exec(rest))) { out.push({ t: 'define' }); i += m[0].length; continue; }
     if (c === '\\') {
+      // A comment (D037) ends the math; one inside a group (only possible by pasting) is not allowed.
+      if (s[i + 1] === '#') {
+        if (inGroup) throw new CellError('unparseable');
+        return [out, s.length];
+      }
       m = CMD.exec(rest);
       if (!m) throw new CellError('unparseable'); // a trailing backslash
       if (m[1] === 'begin') { const [env, next] = readEnv(s, i); out.push(env); i = next; continue; }
