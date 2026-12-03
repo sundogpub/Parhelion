@@ -4,6 +4,8 @@ The Phase 1 notebook application: a browser notebook of MathLive cells evaluated
 
 ```
 npm run serve      build and serve; open http://localhost:8766/web/
+npm run build      development build into web/ (dist/app.js, vendor/ with MathLive's stylesheet and fonts)
+npm run release    self-contained, minified site in release/ for a web server (../docs/deploying.md)
 npm test           unit tests (Node's built-in runner, TypeScript run directly)
 npm run e2e        end-to-end tests in Google Chrome (set CHROME_PATH if it is not in /Applications)
 npm run typecheck  type-check with tsc
@@ -22,5 +24,7 @@ Layers:
 - `src/platform/`: file pickers/downloads and autosave (the only code touching them)
 - `src/ui/`: MathLive cells, result views (D021), keys, menu and keyboard (D023), file commands
 - `src/main.ts`, `web/index.html`: the page
+- `web/brand/`: the Sundog Publishing logo (a trademark, not MIT licensed)
+- `scripts/build.mjs`: development and release builds (D040)
 
 Nothing here imports from `../phase0/`, which is disposable probe code.

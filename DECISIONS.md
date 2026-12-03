@@ -835,6 +835,32 @@ Students need slicing, ranges (plots will), functions of vectors, vectors in mod
 
 ---
 
+### D040 — The app is named Parhelion, MIT licensed, branded for Sundog Publishing, and deployed as a static site (decided; implemented)
+
+**Decision:**  
+- **Name.** The app is **Parhelion** (the scientific name of a sundog), presented as "Parhelion by Sundog Publishing". The header shows the name and version at the left and Sundog Publishing's mark at the right, linking to sundogpublishing.com; the words "Sundog Publishing" beside the mark are shown only on wide windows. Below the last cell a colophon reads "Parhelion *version* · © Sundog Publishing, LLC · sundogpublishing.com". Branding lives in the page, never in notebook files.
+- **Printing.** A print stylesheet prints the notebook alone: no header, dialogs or "+ cell", no math-field controls, the colophon as the last line. Before printing, the cell being edited is left, so it prints as its result view (D021).
+- **License.** The code is MIT licensed, copyright Sundog Publishing, LLC (`LICENSE`). "Sundog Publishing" and its logo are trademarks and are excluded (`app/web/brand/NOTICE.md`, README). The logo files are the owner's SVG (`sundog-publishing-logo.svg`) and, for small sizes, `sundog-publishing-mark.svg`: the same drawing without its lettering (which cannot be read at header size) and with its lines thickened by a 20-unit stroke, because the halo's original lines (about 6 units in 1024) vanish below 40 pixels (owner, 2026-12-03). The halo is open at the bottom by design; in the full logo the lettering fills the gap. Brand blue `#0066B3`, brand font Verdana (the owner's brand notes).
+- **Build.** `scripts/build.mjs` copies MathLive's stylesheet and fonts into `vendor/` next to the page, in development (`web/vendor/`) and release builds alike, and the page refers to them by relative paths (`fontsDirectory` is resolved against the page). The page therefore never refers to `node_modules` and works at a site's root or under a path. `npm run release` writes a minified, self-contained `app/release/` whose script name carries a content hash.
+- **Deployment.** The release folder is served as static files by Caddy on the owner's VPS (sdplearning.com, HTTPS from Let's Encrypt). The VPS pulls from GitHub and runs `deploy/deploy.sh` (pull, `npm ci`, unit tests, release build, rsync into `/var/www/parhelion` keeping the old version whole until the new one is complete). `deploy/Caddyfile.example` caches the hashed script for a year, `vendor/` and `brand/` for a week, and the page not at all. Steps are in `docs/deploying.md`.
+
+**Reason:**  
+Owner's direction (2026-12-03): MIT licensing, visible but unobtrusive Sundog Publishing branding, the name and version in the header or footer, deployment from GitHub to the existing Ubuntu VPS with Caddy. The name was checked against the USPTO (only a wine mark) and the EUIPO (a lamp maker's word mark covering warning-beacon lamps; a solar company's figurative "PARHELION ENERGY" whose classes 41 and 42 are solar education and software services), and judged clear by the owner; tying it to the trademarked Sundog Publishing wordmark adds distance. The printed colophon carries the branding into work students hand in. Copying the vendor files in both builds keeps development and production on the same paths, so a path error shows up in the end-to-end tests.
+
+**Evidence / context:**  
+Release build checked in Chrome (no failed requests or console errors; header at 900 and 1300 pixels; print to PDF). Minified script ≈5.1 MB, ≈1.5 MB gzipped. Unit and end-to-end tests pass on the development build with the new paths.
+
+**Alternatives considered:**  
+- "Sundog Notebook": clearest and protected by the trademark, but merges the product into the company name.
+- Building on the owner's computer and copying with rsync: no Node on the server, but deployment would not come from git.
+- Building with GitHub Actions: cleanest, more setup than needed now.
+- Branding inside notebook files: notebooks are the users' own data.
+
+**Revisit if:**  
+The app needs offline loading (a service worker), a second deployment target, or the EU becomes a commercial market for Sundog (then have a trademark attorney confirm the name).
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

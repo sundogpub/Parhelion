@@ -3,21 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Notebook</title>
-<link rel="stylesheet" href="/node_modules/mathlive/mathlive-static.css">
+<title>Parhelion</title>
+<link rel="icon" href="brand/sundog-publishing-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/mathlive-static.css">
 <style>
-  :root { --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #fbfbfd; --error: #b3261e; --warn: #8a5a00; --focus: #0a66c2;
+  :root { --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #fbfbfd; --error: #b3261e; --warn: #8a5a00; --focus: #0a66c2; --sundog: #0066b3;
     /* plot curves (D039): the dataviz reference palette's first six categorical slots, validated on white */
     --curve-1: #257de0; --curve-2: #f47230; --curve-3: #00b894; --curve-4: #f2a600; --curve-5: #ee7fac; --curve-6: #008a17; }
   body { margin: 0; font: 15px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
-  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem;
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .6rem 1rem;
     background: #fff; border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 1rem; margin: 0; font-weight: 600; cursor: default; }
+  header h1 { font-size: 1rem; margin: 0; font-weight: 600; cursor: default; padding-left: .75rem; border-left: 1px solid var(--line); }
   nav { display: flex; gap: .25rem; }
   nav button { font: inherit; font-size: .85rem; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
   nav button:hover { border-color: var(--muted); }
   #status { font-size: .85rem; color: var(--muted); }
   #status.error { color: var(--error); }
+  /* Branding (D040): the app's name and version at the left, Sundog Publishing's mark at the right. */
+  .app-name { font-weight: 600; color: var(--sundog); white-space: nowrap; cursor: default; }
+  .app-name .version { font-weight: 400; font-size: .75rem; color: var(--muted); margin-left: .2rem; }
+  .sundog { margin-left: auto; display: flex; align-items: center; gap: .4rem; color: var(--sundog); text-decoration: none;
+    font: .8rem Verdana, Geneva, sans-serif; white-space: nowrap; }
+  .sundog:hover span { text-decoration: underline; }
+  .sundog img { height: 34px; width: auto; display: block; }
+  footer.colophon { max-width: 52rem; margin: 2.5rem auto 1.5rem; padding: .6rem 1rem 0; border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; gap: .45rem; font: .75rem Verdana, Geneva, sans-serif; color: var(--muted); }
+  footer.colophon img { height: 26px; width: auto; }
+  footer.colophon a { color: inherit; }
+  @media (max-width: 88rem) { .sundog span { display: none; } }
+  /* Printing (D040): the notebook alone, with the colophon as its last line. */
+  @media print {
+    header, dialog, #add-cell { display: none !important; }
+    body { background: #fff; }
+    main { margin-top: 0; }
+    footer.colophon { margin-top: 1.5rem; break-inside: avoid; }
+    .slot math-field { border-color: transparent !important; }
+    math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
+  }
   main { max-width: 52rem; margin: 1rem auto; padding: 0 1rem; }
   .cell { margin: .35rem 0; }
   /* A plot cell's chart (D039) */
@@ -145,6 +167,7 @@
 </head>
 <body>
 <header>
+  <span class="app-name" title="Parhelion, a math notebook from Sundog Publishing">Parhelion<span class="version" id="app-version"></span></span>
   <h1 id="file-name">Untitled</h1>
   <nav>
     <button id="new" type="button" title="New notebook">New</button>
@@ -164,6 +187,8 @@
     </span>
   </nav>
   <span id="status" role="status"></span>
+  <a class="sundog" href="https://sundogpublishing.com/" target="_blank" rel="noopener" title="Sundog Publishing">
+    <img src="brand/sundog-publishing-mark.svg" alt=""><span>Sundog Publishing</span></a>
 </header>
 <dialog id="units" aria-label="Units"></dialog>
 <dialog id="modules" aria-label="Modules"></dialog>
@@ -172,6 +197,10 @@
   <div id="cells"></div>
   <button id="add-cell" type="button" title="Add a cell at the end">+ cell</button>
 </main>
+<footer class="colophon">
+  <img src="brand/sundog-publishing-mark.svg" alt="">
+  <span>Parhelion <span id="colophon-version"></span> · © Sundog Publishing, LLC · <a href="https://sundogpublishing.com/" target="_blank" rel="noopener">sundogpublishing.com</a></span>
+</footer>
 <script type="module" src="dist/app.js"></script>
 </body>
 </html>

@@ -2,13 +2,15 @@
   "name": "semantic-math-notebook",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
-    "build": "esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js",
-    "serve": "npm run build && esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js --servedir=. --serve=8766",
-    "e2e": "node --test --test-concurrency=1 'e2e/**/*.test.ts'"
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/build.mjs && esbuild src/main.ts --bundle --format=esm --outfile=web/dist/app.js --servedir=. --serve=8766",
+    "e2e": "node scripts/build.mjs && node --test --test-concurrency=1 'e2e/**/*.test.ts'",
+    "release": "node scripts/build.mjs --release"
   },
   "dependencies": {
     "@cortex-js/compute-engine": "0.148.0",
