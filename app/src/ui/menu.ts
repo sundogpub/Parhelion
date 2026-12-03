@@ -5,7 +5,10 @@ import type { MathfieldElement, VirtualKeyboardLayout } from 'mathlive';
 // MathLive does not re-export its MenuItem type; take it from the field's own property.
 type MenuItem = MathfieldElement['menuItems'][number];
 
-export const MENU_ALLOW: ReadonlySet<string> = new Set(['insert', 'insert-abs', 'insert-nth-root', 'cut', 'copy', 'paste', 'select-all']);
+export const MENU_ALLOW: ReadonlySet<string> = new Set(['insert', 'insert-abs', 'insert-nth-root', 'cut', 'copy', 'paste', 'select-all',
+  // Vectors and matrices (D038): Insert Matrix (with its row × column grid) and the row and column items.
+  'insert-matrix', 'add-row-above', 'add-row-below', 'add-column-before', 'add-column-after', 'delete-row', 'delete-column']);
+const allowed = (id: string): boolean => MENU_ALLOW.has(id) || /^insert-matrix-\d+x\d+$/.test(id);
 
 const isDivider = (item: MenuItem): boolean => (item as { type?: string }).type === 'divider';
 
@@ -15,7 +18,7 @@ export function notebookMenuItems(defaults: readonly MenuItem[]): MenuItem[] {
   for (const item of defaults) {
     if (isDivider(item)) { kept.push(item); continue; }
     const id = (item as { id?: string }).id;
-    if (id === undefined || !MENU_ALLOW.has(id)) continue;
+    if (id === undefined || !allowed(id)) continue;
     const submenu = (item as { submenu?: readonly MenuItem[] }).submenu;
     kept.push(submenu ? { ...item, submenu: notebookMenuItems(submenu) } as MenuItem : item);
   }
