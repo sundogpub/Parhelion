@@ -78,3 +78,9 @@ test('unbalanced input is an unparseable CellError', () => {
   for (const s of ['\\frac{1', 'x}', '\\begin{pmatrix}1'])
     assert.throws(() => lex(s), (e: unknown) => e instanceof CellError && e.code === 'unparseable', s);
 });
+
+test('\\text{…} is one text token, kept as written (D039)', () => {
+  assert.deepEqual(lex('a=\\text{Time (s)}'), [name('a'), ch('='), { t: 'text', raw: 'Time (s)' }]);
+  assert.equal(print(lex('\\text{Time (s)}')), '\\text{Time (s)}');
+  assert.deepEqual(lex('\\text{a{b}c}'), [{ t: 'text', raw: 'a{b}c' }]);
+});

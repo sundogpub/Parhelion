@@ -156,7 +156,26 @@ Message wording is Phase 0 text and needs rewriting for students. Errors and dia
 | `x^T` | transpose (in an expression with a vector or matrix; elsewhere `^T` is a power of T) |
 | `M^{-1}` | inverse; `M^{-1}*b` solves M·x = b |
 
-Not yet: functions of whole vectors (elements are fine), element-wise functions, slicing, ranges, vectors in modules, elements with different units.
+- `linspace(a, b, n)` is n evenly spaced values from a to b, both included (`linspace(a, b)`: 50); the ends may have units: `t:linspace(0*s, 10*s, 21)` (D039).
+- Functions apply element by element: `sin(x)`, `exp(x)`, `sqrt(x)` and your own `f(x)` give vectors; `f(t, v0)` with t a vector uses v0 for every element. A value that is not a real number (ln 0, √−1, 1/0) becomes NaN with a warning naming the first one. To square every element, define `g(t):=t^2` and use `g(x)`: `x^2` of a vector is not supported.
+
+Not yet: functions defined with whole vectors in their body, element-wise operators (`x^2`), slicing, vectors in modules, elements with different units.
+
+## 7b. Plots (D039)
+
+- `plot(x, y)` as a whole cell draws y against x below the cell; `plot(x, y1, y2, …)` draws several curves, with a legend. Every argument is a vector expression of the same length, such as `t`, `f(t)` or `2*v`; the curves share one unit.
+- Keywords after the curves: `xlabel`, `ylabel`, `title`, each with text typed between `"` and `"`, which stay visible in the cell: `plot(t/minute, v, xlabel="Time (min)")`. A label you give is shown exactly as typed; without one, the label is what you typed for that axis plus its unit, `t (s)`.
+- A point that is NaN is skipped and breaks the line. While you edit a plot cell, the last chart stays (dimmed if the cell has an error).
+
+| Situation | Example | Reported | Kind |
+|---|---|---|---|
+| plot inside other math | `y:plot(x, y)` | plot(…) must be the whole cell | error |
+| too few curves | `plot(x)` | plot needs x and at least one y: plot(x, y) | error |
+| unknown keyword | `plot(x, y, colour="red")` | plot has no keyword colour; use xlabel, ylabel or title | error |
+| a number, not a vector | `plot(t, v0)` | the arguments of plot must be vectors; v0 is a number | error |
+| different lengths | `plot(t, linspace(0,1,4))` | t has 3 values but linspace(0,1,4) has 4 | error |
+| curves in different units | `plot(t, t, t/s)` | the curves of a plot must have the same units; here they are in s and no unit | error |
+| text elsewhere | `x:"abc"` | text is only allowed as a plot label | error |
 
 ## 8. Keyboard entry
 
@@ -172,6 +191,7 @@ Not yet: functions of whole vectors (elements are fine), element-wise functions,
 | `_` | index subscript (an element of a vector or matrix; `M_` then `i,j` for a matrix) |
 | Ctrl+M | a two-element column vector (D038) |
 | Ctrl+8 | × (cross product, as in Mathcad; D038) |
+| `"` … `"` | a plot label: the quote marks stay visible, and the text between them is the label (D039) |
 | Alt+Enter / Alt+Tab inside a matrix | add a row / a column (MathLive) |
 | `.` after a name | named subscript (letters and digits) |
 | `#` | starts the cell's comment at the end of the cell, or moves into the comment it already has; the rest is plain text (D037) |

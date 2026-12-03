@@ -3,7 +3,7 @@
 // subscript, x_{\mathrm{abs}} (D009), and a built-in function typed as letters (exp) is shown as its
 // command (\exp), upright (D005); log is shown as log₁₀ so it is not taken for ln. Everything else is kept byte for byte; nothing inside \operatorname,
 // \mathrm, \text and similar, nothing in a subscript, and no command name is touched.
-import { mark, GREEK, FUNCTIONS } from './names.ts';
+import { mark, GREEK, FUNCTIONS, functionLatex } from './names.ts';
 
 const LABEL = /^\.([A-Za-z0-9]+)/; // .abs or .0 after a name: a named subscript
 
@@ -58,8 +58,13 @@ export function uprightUnits(latex: string, isUnit: (internal: string) => boolea
         afterDelta = false;
         continue;
       }
+      if (/^(xlabel|ylabel|title)$/.test(name) && /^\s*=/.test(latex.slice(i + name.length))) { // a plot keyword (D039)
+        out += `\\mathrm{${name}}`;
+        i += name.length;
+        continue;
+      }
       if (!afterDelta && FUNCTIONS.has(name)) { // a built-in function: upright, as its command
-        out += `\\${name}${name === 'log' && latex[i + name.length] !== '_' ? '_{10}' : ''}`;
+        out += `${functionLatex(name)}${name === 'log' && latex[i + name.length] !== '_' ? '_{10}' : ''}`;
         i += name.length;
         continue;
       }

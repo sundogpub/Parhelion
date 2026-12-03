@@ -17,6 +17,7 @@ const BUILTINS: ReadonlySet<string> = new Set(CORE_BY_NAME.keys());
 // 700 of them, so each is bound only when a cell first uses it: bind(names) binds any not yet bound.
 export function createEngine(): { ce: ComputeEngine; builtins: ReadonlySet<string>; bind(names: Iterable<string>): void } {
   const ce = new ComputeEngine();
+  ce.declare('linspace', 'function'); // so the raw parse reads linspace(a, b, n) as a call (D039, F040)
   const bound = new Set<string>();
   const bind = (names: Iterable<string>): void => {
     for (const n of names) {
@@ -173,6 +174,19 @@ export function resolveMinMax(json: unknown, evaluate: (j: unknown) => BoxedExpr
   }
   const pick = vals.reduce((a, b) => ((node[0] === 'Max' ? b.mag > a.mag : b.mag < a.mag) ? b : a));
   return quantityJson(pick.mag, pick.dim);
+}
+
+// True if a product or quotient in json multiplies a non-real number by a unit: the engine evaluates
+// √(−1)·m to 0 m instead of a complex quantity (F041).
+export function imaginaryTimesUnit(json: unknown, evaluate: (j: unknown) => BoxedExpression): boolean {
+  if (!Array.isArray(json)) return false;
+  if (json.slice(1).some((op) => imaginaryTimesUnit(op, evaluate))) return true;
+  if (json[0] !== 'Multiply' && json[0] !== 'Divide') return false;
+  const vals = json.slice(1).map((op) => evaluate(op).N());
+  const quantity = (v: BoxedExpression): boolean => isFunction(v) && v.operator === 'Quantity';
+  const imaginary = vals.some((v) => !quantity(v) && typeof v.im === 'number' && Number.isFinite(v.im) && v.im !== 0); // a quantity's im is NaN
+  const unit = vals.some(quantity);
+  return imaginary && unit;
 }
 
 // MathJSON for a scalar: a number, or a quantity in the unit chosen for its dimension.

@@ -123,9 +123,9 @@ test('scalars made from arrays work with powers and roots', () => {
   assert.deepEqual([root.mag, root.dim], [5, M]);
 });
 
-test('functions of arrays are not supported yet', () => {
-  fails('\\sin\\left(x\\right)', 'array-unsupported');
-  fails('f\\left(x\\right)', 'array-function', 'functions of vectors and matrices are not supported yet');
+test('functions apply element by element (D039)', () => {
+  close(arr(ev('\\sin\\left(x\\right)')).data, [Math.sin(1), Math.sin(2), Math.sin(3)]);
+  close(arr(ev('f\\left(x\\right)')).data, [2, 4, 6]);
 });
 
 test('usesArrays finds array names and matrix literals anywhere', () => {

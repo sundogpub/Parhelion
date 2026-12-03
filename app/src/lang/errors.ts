@@ -7,7 +7,7 @@ export type ErrorCode = 'implied-multiplication' | 'name-starts-with-digit' | 'b
   | 'function-redefined' | 'variable-not-function' | 'variable-used-by-function'
   | 'subscript-parameter' | 'subscript-call' | 'unit-not-definition' | 'unit-defined-twice'
   | 'index-negative' | 'array-units' | 'array-shape' | 'array-scalar-add' | 'array-singular' | 'array-unsupported'
-  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units' | 'dimensioned-argument' | 'argument-units';
+  | 'array-function' | 'not-an-array' | 'index-count' | 'index-range' | 'element-units' | 'dimensioned-argument' | 'argument-units' | 'text-not-label' | 'linspace-units' | 'linspace-count' | 'elementwise-shape' | 'elementwise-units' | 'not-real-any' | 'plot-whole-cell' | 'plot-arguments' | 'plot-keyword' | 'plot-curve';
 
 export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'implied-multiplication': () => 'implied multiplication is not allowed (use * between factors); names cannot start with a digit',
@@ -25,6 +25,16 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'not-a-function': (d) => `${d} is not a function. For a product, use ${d}*(…)`,
   'dimensioned-argument': (d) => d as string, // the finished sentence, e.g. "the argument of exp must be dimensionless; here it is in kg"
   'argument-units': (d) => d as string, // e.g. "the arguments of max must have the same units; here they are in m and s"
+  'text-not-label': () => 'text is only allowed as a plot label', // D039
+  'linspace-units': (d) => d as string, // D039: finished sentences
+  'linspace-count': (d) => d as string,
+  'elementwise-shape': (d) => d as string,
+  'elementwise-units': (d) => d as string,
+  'not-real-any': (d) => d as string,
+  'plot-whole-cell': () => 'plot(…) must be the whole cell', // D039
+  'plot-arguments': (d) => d as string,
+  'plot-keyword': (d) => d as string,
+  'plot-curve': (d) => d as string,
   'function-arity': (d) => d as string, // the finished sentence, e.g. "f requires 1 argument"
   'recursive-function': (d) => `${d} cannot refer to itself (recursive functions are not supported)`,
   'function-parameters': (d) => `the parameters of ${d} must be different names, none of them a unit or a function`,
@@ -40,7 +50,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, (detail?: string) => string> = {
   'array-scalar-add': () => 'cannot add a number to a vector or matrix',
   'array-singular': (d) => `${d} is singular (its determinant is 0) and has no inverse`,
   'array-unsupported': () => 'this operation is not supported for vectors and matrices yet',
-  'array-function': () => 'functions of vectors and matrices are not supported yet',
+  'array-function': () => "a function's definition cannot use a whole vector or matrix yet; a function can be called with one", // D039
   'not-an-array': (d) => d as string,
   'index-count': (d) => d as string,
   'index-range': (d) => d as string,

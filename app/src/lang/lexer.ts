@@ -12,6 +12,7 @@ export type Token =
   | { t: 'matrix'; name: MatrixEnv; rows: Token[][][] } // pmatrix, bmatrix, matrix: rows of cells (D038)
   | { t: 'define' }                          // ':'  ':='  '\coloneq'  '\coloneq='
   | { t: 'compare' }                         // \mathrel{\bm{=}}, \mathrel{\mathbf{=}}, \bm{=}, \mathbf{=}, \boldsymbol{=}
+  | { t: 'text'; raw: string }               // \text{…}: its content unlexed (a plot label, D039)
   | { t: 'char'; ch: string };               // any other single character
 
 // Matrix environments read into rows and cells; any other environment stays opaque (D038).
@@ -25,6 +26,18 @@ const NAME = /^[A-Za-z][A-Za-z0-9]*/;
 const LABEL = /^[A-Za-z0-9]+/;
 const NUMBER = /^(?:\d+(?:\.\d*)?|\.\d+)/;
 const CMD = /^\\([A-Za-z]+|[^A-Za-z])/;
+const TEXT = /^\\text\s*\{/;
+
+// The index of the '}' matching the '{' at s[open]; escaped braces (\{ \}) do not count.
+function braceEnd(s: string, open: number): number {
+  let depth = 0;
+  for (let j = open; j < s.length; j++) {
+    if (s[j] === '\\') { j++; continue; }
+    if (s[j] === '{') depth++;
+    else if (s[j] === '}' && --depth === 0) return j;
+  }
+  throw new CellError('unparseable');
+}
 
 export function lex(latex: string): Token[] {
   const [tokens, end] = lexSeq(latex, 0, false);
@@ -62,6 +75,14 @@ function lexSeq(s: string, start: number, inGroup: boolean): [Token[], number] {
       m = CMD.exec(rest);
       if (!m) throw new CellError('unparseable'); // a trailing backslash
       if (m[1] === 'begin') { const [env, next] = readEnv(s, i); out.push(env); i = next; continue; }
+      const text = m[1] === 'text' ? TEXT.exec(rest) : null;
+      if (text) {
+        const open = i + text[0].length - 1;
+        const close = braceEnd(s, open);
+        out.push({ t: 'text', raw: s.slice(open + 1, close) });
+        i = close + 1;
+        continue;
+      }
       out.push({ t: 'cmd', name: m[1] });
       i += m[0].length;
       continue;
@@ -129,6 +150,7 @@ function printToken(tok: Token): string {
     case 'define': return '\\coloneq';
     case 'compare': return '\\mathrel{\\bm{=}}';
     case 'char': return tok.ch;
+    case 'text': return `\\text{${tok.raw}}`;
   }
 }
 

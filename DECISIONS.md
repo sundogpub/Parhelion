@@ -783,6 +783,31 @@ Students want math or Markdown in comments, or comments in the middle of a cell.
 
 ---
 
+### D039 — `linspace`, functions applied element by element, and `plot(x, y1, …)` in a math cell (decided; implemented; supersedes D038's "functions of vectors" limit)
+
+**Decision:**  
+- **`linspace(a, b, n)`**: n evenly spaced values from a to b, both included, as a column vector; `linspace(a, b)` gives 50 (numpy's meaning). The ends may be quantities of one dimension. n is a whole number from 2 to 10000. Named `linspace`, not `range`, so that Python's excluded stop cannot confuse (owner).
+- **Functions of vectors.** A built-in one-argument function (sin … tanh, exp, ln, log, √) or a user function called with a vector or matrix argument is applied element by element; scalar arguments are the same for every element; vector arguments must have the same length; the elements of the result must share one unit. An element whose value is not a real number (ln 0, √−1, 1/0) is NaN, as in numpy (owner): the cell gets a diagnostic naming the first such element ("ln(x) is not a real number for x_1 = 0 (1 element is NaN)"); with no real element at all it is an error. Units in a function's argument are still an error. A function *definition* whose body uses a whole vector is still not supported ("a function's definition cannot use a whole vector or matrix yet; a function can be called with one"); NaN carried from a vector above is reported only where it was made; `x^2` of a vector is still not supported (`g(t):=t^2`, then `g(x)`).
+- **`plot(x, y1, y2, …, xlabel="…", ylabel="…", title="…")`** is a whole math cell (owner: a command, not a new cell type; several curves as further arguments). Each argument is a vector expression of equal length; the curves share one unit (no second axis). Keyword labels are text typed between `"` and `"`; the quote marks stay visible in the cell, as a programmer expects (owner), and are stored inside the text (`\text{"Time (s)"}`); the label is shown on the chart exactly as typed, without them; without a keyword, a label is the expression as typed plus its unit, `t (s)` (owner: flexibility over automatic units). Text is allowed only as a plot label. A legend names the curves when there are two or more.
+- **Drawing** (Claude's calls): SVG drawn by the app; round 1-2-5 ticks; points joined in order; a NaN point is skipped and breaks the line (owner, as matplotlib); six colours from the dataviz reference palette with a dash pattern each; the chart is as wide as the cell. While a plot cell is being edited into an error, the last chart stays, dimmed; it goes when the cell is left with the error.
+- **Scheduling** (Claude's call): evaluation is still a full replay (D001), but if the last evaluation took 50 ms or more, typing waits for a 150 ms pause before the next one.
+
+**Reason:**  
+Project owner, 2026-12-03: homework plots both measured data and functions; two vectors cover both once functions apply to vectors; `linspace` avoids the range-stop question; labels must be free text because the unit shown is often not the data's SI unit (`plot(t/minute, v, xlabel="Time (min)")`).
+
+**Evidence / context:**  
+F040, F041. Design: `docs/superpowers/specs/2026-12-03-plots-design.md`; plan: `docs/superpowers/plans/2026-12-03-plots.md`. Code: `app/src/eval/arrays.ts` (`linspace`, element-wise calls), `app/src/eval/plot.ts`, `app/src/lang/cell.ts` (`plot` cells), `app/src/lang/lexer.ts` (text token), `app/src/ui/plot-view.ts`, `app/src/ui/ticks.ts`, `app/src/ui/scheduler.ts`. Tests: `app/test/linspace.test.ts`, `elementwise.test.ts`, `plot-parse.test.ts`, `plot-eval.test.ts`, `ticks.test.ts`, `scheduler.test.ts`, `app/e2e/plots.test.ts`.
+
+**Alternatives considered:**  
+- A Plot cell type with boxes beside the axes (Mathcad style): its own editor and file form; could later be another way to enter the same command.
+- Plotting a function over an interval: cannot plot discrete data.
+- `range` with Python's excluded stop; the unit added to a typed label; an error for a non-real element (rather than NaN).
+
+**Revisit if:**  
+Students try `x^2` on a vector often (element-wise operators), want `arange`, `xunit=`, legend names, markers for data, log axes or axis limits; or a dark theme arrives (curve colours are tokens with light values only).
+
+---
+
 ### D038 — Vectors and matrices: one unit per array, `_` is always an index, a per-notebook index origin (decided; implemented; supersedes parts of D009 and D035)
 
 **Decision:**  
@@ -792,7 +817,7 @@ Students want math or Markdown in comments, or comments in the middle of a cell.
 - **Index origin** is a per-notebook setting, saved in the file only when 0: Settings › "Indices start at 1/0" switches it. Messages state the origin ("x has 3 elements, numbered from 1; x_5 does not exist").
 - **Operations:** `+`, `−`, negation; multiplying or dividing by a number or a scalar quantity; `x·y` of two vectors is the dot product; `A·B`, `A·x`, `x^T·A` matrix products (a 1×1 result is a scalar); `x×y` the cross product of two 3-vectors; `|x|` and `‖x‖` the length; `|M|` and `det(M)` the determinant; `x^T` (also `x^{\top}`) the transpose — only in an expression that uses a vector or matrix; elsewhere `2^T` is a power of the name or unit T; `M^{-1}` the inverse, so `M^{-1}·b` solves a linear system. Units follow (det of an n×n matrix in m is in mⁿ). Anything else on an array is an error ("this operation is not supported for vectors and matrices yet").
 - **Display:** a `pmatrix` of numbers (D020) followed by the unit chosen from the dimension (D036). `x=cm` and the bold `=` work as for scalars.
-- **Not yet:** user functions taking or using whole arrays ("functions of vectors and matrices are not supported yet"; elements are fine), element-wise functions, slicing, ranges, arrays in modules (Save as module… refuses them), mixed units.
+- **Not yet:** ~~user functions taking or using whole arrays ("functions of vectors and matrices are not supported yet"; elements are fine), element-wise functions~~ (SUPERSEDED by D039: functions apply element by element; definitions using whole arrays are still not supported), slicing, ~~ranges~~ (`linspace`, D039), arrays in modules (Save as module… refuses them), mixed units.
 
 **Reason:**  
 Project owner, 2026-12-03: homework needs vectors and small matrices; elements are pure numbers times one unit for the whole object; `_` should always mean an index; the index origin is a setting, 1 by default, because a series' constant term is often numbered 0. The engine cannot compute arrays with units (F039), so the app evaluates array expressions itself on the raw parse, keeping SI magnitudes and the dimension; scalar parts still go to the engine. Ctrl+M, the messages and the deferred list are Claude's calls.

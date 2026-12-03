@@ -2,14 +2,27 @@
 // comment is part of the source: MathLive stores the "#" as \# and the words after it in text mode,
 // x\coloneq2\#\text{ initial value}. Evaluation sees only the math before it (the lexer stops at \#).
 
-// The index of the first \# (a backslash followed by #), or -1.
+// The index of the first \# (a backslash followed by #) outside \text{…}, or -1. A # typed inside a plot
+// label (D039) is stored as \# in its \text{…}; the comment's own \# is always outside one.
 export function commentStart(source: string): number {
   for (let i = 0; i < source.length - 1; i++) {
+    if (source.startsWith('\\text{', i)) { i = textEnd(source, i + 5); continue; }
     if (source[i] !== '\\') continue;
     if (source[i + 1] === '#') return i;
     i++; // skip the escaped character, so \\# is not a comment
   }
   return -1;
+}
+
+// The index of the '}' closing the group that opens at s[open], or the end of s.
+function textEnd(s: string, open: number): number {
+  let depth = 0;
+  for (let j = open; j < s.length; j++) {
+    if (s[j] === '\\') { j++; continue; }
+    if (s[j] === '{') depth++;
+    else if (s[j] === '}' && --depth === 0) return j;
+  }
+  return s.length;
 }
 
 // The math before the comment, and the comment as plain text (null if the cell has none).

@@ -1,5 +1,6 @@
 // One cell's DOM: the editable field (source only), the read-only result view (D021), and a message line.
 import { MathfieldElement } from 'mathlive';
+import { renderPlot } from './plot-view.ts';
 import type { Cell } from '../notebook/model.ts';
 import type { CellResult } from '../eval/evaluate.ts';
 import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
@@ -67,10 +68,14 @@ export class CellView {
       this.applyView();
       for (const resolve of this.focusWaiters.splice(0)) resolve();
     });
-    this.edit.addEventListener('focusout', () => { this.focused = false; this.applyView(); });
+    this.edit.addEventListener('focusout', () => {
+      this.focused = false;
+      if (this.chart?.classList.contains('stale')) this.setChart(null); // left with an error: the old chart goes (D039)
+      this.applyView();
+    });
     this.edit.addEventListener('keydown', (e) => { // before MathLive's own handling
       this.endCommand(e);
-      if (this.startComment(e)) { handlers.onInput(this.id, this.edit.value); return; }
+      if (this.startComment(e) || this.quote(e)) { handlers.onInput(this.id, this.edit.value); return; }
       handlers.onKey(this.id, e);
     }, true);
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
@@ -79,8 +84,22 @@ export class CellView {
     this.view.addEventListener('pointerdown', (e) => { e.preventDefault(); this.focus('end'); });
   }
 
+  // A plot cell's chart sits between the field and the message line (D039).
+  private chart: HTMLElement | null = null;
+
+  private setChart(chart: HTMLElement | null): void {
+    if (this.chart) this.chart.remove();
+    this.chart = chart;
+    if (chart) this.root.insertBefore(chart, this.messageLine);
+  }
+
   show(result: CellResult): void {
     this.result = result;
+    // While the cell is being edited, a result with no chart (an error, or a name not yet defined) keeps the
+    // last chart, dimmed; otherwise the chart follows the result (D039).
+    if (result.plot) this.setChart(renderPlot(result.plot, this.root.clientWidth || 640));
+    else if (this.focused && this.chart) this.chart.classList.add('stale');
+    else this.setChart(null);
     if (result.displayLatex !== undefined && this.view.value !== result.displayLatex) this.view.value = result.displayLatex;
     this.comment.textContent = result.comment ?? '';
     this.slot.classList.toggle('has-comment', !!result.comment);
@@ -132,6 +151,21 @@ export class CellView {
     this.edit.position = this.edit.lastOffset;
     if (!existing) this.edit.insert('\\#');
     this.edit.mode = 'text';
+    return true;
+  }
+
+  // " starts a plot label: text mode, with the " itself kept and shown; " in that text ends the label with
+  // a visible " and returns to math (D039). In a comment (D037), " is MathLive's as before.
+  private quote(e: KeyboardEvent): boolean {
+    if (e.key !== '"' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+    const mode = this.edit.mode;
+    if (mode === 'text' && commentStart(this.edit.getValue(0, this.edit.position)) >= 0) return false;
+    if (mode !== 'math' && mode !== 'text') return false;
+    e.preventDefault();
+    e.stopPropagation();
+    // switchMode inserts its prefix before the switch and its suffix after it, in the new mode.
+    if (mode === 'math') this.edit.executeCommand(['switchMode', 'text', '', '"']);
+    else this.edit.executeCommand(['switchMode', 'math', '"', '']);
     return true;
   }
 
