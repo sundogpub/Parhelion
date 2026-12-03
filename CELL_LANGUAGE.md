@@ -2,7 +2,7 @@
 
 What a student can type in a notebook cell, what each form means, how results are shown, and what errors are reported.
 
-This document gathers the current (non-superseded) rules from `DECISIONS.md` (D001–D021) into one place. It is the contract for the Phase 1 parser and evaluator, and the source of their test cases. Each rule cites the decision it comes from; the decision records hold the reasons and evidence. When a rule changes, change the decision record and this document together.
+This document gathers the current (non-superseded) rules from `DECISIONS.md` (D001–D033) into one place. It is the contract for the Phase 1 parser and evaluator, and the source of their test cases. Each rule cites the decision it comes from; the decision records hold the reasons and evidence. When a rule changes, change the decision record and this document together.
 
 Status (2026-11-30): all rules below are implemented in the Phase 0 sandbox (`phase0/`) unless marked **planned** or **open**.
 
@@ -188,7 +188,16 @@ f(2)=           displays 4
 
 The Compute Engine binds and calls the functions (F033). Our layer checks calls at the token level before parsing, and binds a function as soon as it is defined: the engine reads `f\left(3\right)` as a call only when it already knows `f` (F035).
 
-## 10. Open questions
+## 10. Modules (D033)
+
+- A notebook may use **modules** (Settings › Modules…): shared constants, functions and units, made from any notebook with **Save as module…**. Their names appear directly (`g`, `weight(m)`) in every section, as if defined at its top; every section starts from the unmodified modules.
+- **Precedence**, lowest to highest: core units, default units, each module's units and definitions in list order (a later module wins), the notebook's own unit changes, the notebook's own cells. A module constant named like a default unit (`g`) wins over it; the full name (`gram`) stays.
+- A section may **override** any module name, as a variable or a function with any number of parameters (`g:1.62*m/s^2`, `weight:3`). D032 warns when the name was used above in the section; D027 still applies to the notebook's own functions. D026 ("a function is defined once") counts only the notebook's own definitions.
+- **Module functions keep their module's values:** `weight(2*kg)=` uses the module's `g` even after a section's `g:1.62*m/s^2` (and the module's `kg` after a section's `kg:7`).
+- Module constants are italic, module units upright, like other names and units (D031).
+- Problems with modules (two modules defining a name, a missing required module, a module cell that fails) are shown in the Modules dialog, not on cells. A cell using a name no module provides gets the usual "is not defined".
+
+## 11. Open questions
 
 These affect the language and are tracked in `TODO.md`:
 

@@ -474,6 +474,8 @@ F033; probe 52. The engine provides parsing, binding, call-time lookup, paramete
 **Revisit if:**  
 Call-time values confuse students (a function's results change because of a cell far below its definition), or exercises need recursion.
 
+*Note (D033, 2026-12-02): a module's function bodies refer to the module's private names, so a section's redefinition of a module constant or unit never changes a module function.*
+
 ---
 
 ### D025 — Δ and δ directly followed by a name form one name (decided)
@@ -565,6 +567,7 @@ A notebook can contain **section-break cells**. Each one starts a fresh set of n
 - It is added with the toolbar button "New section" or Ctrl+Shift+Enter (Control on every platform), below the current cell, with the cursor in its title. Enter in the title starts a math cell below; Backspace in an empty title removes the break (the two sections merge); arrows leave the title as they leave a math field.
 - Below a break, a missing name is reported as "v is not defined in this section" (or "…in this section: its latest definition has an error"), whether or not an earlier section defined it. Above any break the wording is unchanged. Calls are unchanged everywhere: a function from an earlier section gets "f is not a function. For a product, use f*(…)".
 - On disk every cell has a `type`, `"math"` or `"section"`; a section's `source` is its title. A missing `type` reads as math, any other value makes the file "not a notebook". `formatVersion` stays 1.
+- *Note (D033, 2026-12-02): module names, like built-ins, are available in every section, and every section starts from the unmodified modules.*
 
 **Reason:**  
 Project owner's direction (2026-11-30, designed 2026-12-01): a notebook often holds several unrelated problems, and without a reset a later problem inherits or collides with earlier names, the scope trap familiar from Mathcad. Under D026 and D027, reusing a name across problems would otherwise be forbidden outright. The owner chose a cell over a typed keyword so that a break cannot be made by accident and no name is taken from students; nothing carries over so that each section reads correctly on its own; calls keep "not a function" for simplicity (students learn it quickly). The reminder shows while selected rather than for a few seconds, so someone reopening the notebook can still see it.
@@ -638,6 +641,8 @@ F037; design `docs/superpowers/specs/2026-12-02-unit-table-design.md`; plan `doc
 **Revisit if:**  
 Modules need units of their own (they will add to the table), users want a personal default table, or Celsius and Fahrenheit (offset units, D006) are added.
 
+*Note (D033, 2026-12-02): modules add their units to the table, between the defaults and the notebook's own changes, and a module constant wins over a default unit of the same name.*
+
 ---
 
 ### D032 — Redefining a name used earlier in the same section gives a warning (decided; implemented; refines D002)
@@ -657,6 +662,37 @@ Project owner's choice (2026-12-02) among: warning only for predefined names, wa
 
 **Revisit if:**  
 Students find the warning noisy in legitimate step-by-step work, or modules (next design) need a different rule for their names.
+
+---
+
+### D033 — Modules: shared constants, functions and units, written once and used by many notebooks (decided; implemented)
+
+**Decision:**  
+- **Writing a module.** Any notebook becomes a module with the toolbar's **Save as module…**. The module keeps the notebook's definitions, function definitions and comments (Markdown and raw cells, in order) and its unit-table changes (as the module's units). Display, comparison and expression cells are checks while writing and are left out. Save as module is refused, with a list headed "This notebook cannot be saved as a module yet:", when the notebook has a section break ("Remove the section breaks: a module is one set of names.") or any cell with an error or an undefined name ("Cell 3: y is not defined"). A notebook that uses modules records their names as the new module's **requires**.
+- **Identity and version.** The first Save as module asks for a name (letters, digits and `-`, starting with a letter) and gives the module a random hidden **id** (32 hex digits), never shown or typed. The id is the module's identity: two authors' `physics101` are different modules, and copies replace each other only within one id. The version is a whole number set by the app: one more than the higher of the notebook's last version and the installed copy of the same module, so saving again from an older copy of the source never reuses a number. The notebook remembers the name, id and version. Each Save as module writes `<name>.smmod` (JSON, `format: "semantic-math-module"`, format version 1) and installs it in the author's library.
+- **Using modules: Settings › Modules….** The notebook's modules are listed in order with their version and source (`installed`, `from URL` or `embedded`), and can be reordered (↑ ↓) and removed (✕). Add from library, from a file (which also installs it) or from a URL (kept with the notebook). A notebook uses at most one module of each name ("This notebook already uses a module named physics101."). Problems are shown in the dialog, once, under their module: a name two modules define ("g is also defined by si-extras; physics101's g is used"), a required module missing or listed below ("physics101 requires si-extras, which is not listed above it"), and module cells that fail to evaluate. The library on this browser lists installed modules, with Install from file… and Remove from library; a newer installed version of the same module is never replaced by an older one ("A newer physics101 (v5) is already installed."), and another module of the same name is refused ("A different module named physics101 is already installed.").
+- **Which copy is used.** Every notebook embeds a copy of each module it uses, so it stays one self-contained file. When a notebook is opened or restored, each module is taken from the newest of: its URL's copy (fetched in the background; the notebook re-evaluates if it brings a newer one), the installed copy and the embedded copy; only copies with the module's id count. The embedded copy is then replaced, which leaves the notebook unsaved. The status line says "This notebook used physics101 v4; v5 is now used. Results may differ." when the version changes, "physics101 could not be loaded from its URL; the copy saved in this notebook (v4) is used." when a URL fails, and "Two different copies of physics101 v5 exist; the installed one is used." when copies of one version differ (compared by contents). Removing a module from the library never breaks a notebook. There is no signing: a hand-edited module is its editor's responsibility.
+- **Names and precedence**, lowest to highest: core units (never overridable, D011); default units (D031); each module's units and definitions in list order (a later module wins); the notebook's own unit changes (D031); the notebook's own cells, per section. Module names appear directly (no `physics101.g`: `.` is a label, D009) in every section, as if defined at its top, and every section starts from the unmodified modules (D029). A module constant named like a default unit wins over it (`g` for gravity; gram stays `gram`). Module units join the unit table, are upright, and appear in the Units dialog marked "from physics101", where a notebook can edit or delete them like defaults.
+- **Evaluation.** Modules are evaluated once whenever the module list, a module or the notebook's units change: in order, each with the core, the default units, the units of the modules up to it and the definitions of the modules above it, never with the notebook's own unit changes.
+- **Module functions keep their module's values.** Every module definition is also bound under a private name `p_<module>__<name>` (students cannot type `_` inside a name, so it never meets a marked student name, D028); module function bodies refer only to private names (their module's, earlier modules', and the table units they use, bound with the values the module was evaluated with). So `weight(m):m*g` in physics101 always uses physics101's `g`, even after a section defines its own `g`, `s` or `kg`.
+- **Overrides of any kind:** a section may redefine a module name as a variable or a function, with any number of parameters. D026 counts only the notebook's own definitions. D032 warns when the name was used above in the section, and D027 still applies to the notebook's own functions.
+
+**Reason:**  
+Project owner's direction (2026-12-02): instructors, or any user, give a course or discipline its constants, functions and units once, and every notebook using them gets later corrections, without a server. Embedded copy, library and optional URL were chosen so that notebooks stay self-contained and work offline while updates still propagate. Discipline constants and functions belong in modules, units may too. Module definitions must be overridable, module functions must use their module's values, and each section starts from the unmodified modules. The hidden id (owner, 2026-12-02) keeps two authors' modules with the same name apart; "If students modify a module, that's on them."
+
+**Evidence / context:**  
+Design `docs/superpowers/specs/2026-12-02-modules-design.md`; plan `docs/superpowers/plans/2026-12-02-modules.md`. Code: `app/src/eval/modules.ts` (evaluation, private names, precedence), `app/src/notebook/module-file.ts` (file, Save as module rules), `app/src/notebook/resolve-modules.ts`, `app/src/platform/module-library.ts` (local storage key `smnb.modules`), `app/src/ui/modules-dialog.ts`. Tests: `app/test/modules.test.ts`, `module-file.test.ts`, `resolve-modules.test.ts`, `app/e2e/modules.test.ts`, `modules-url.test.ts`.
+
+**Alternatives considered:**  
+- Substituting values into module function bodies when loading: awkward for functions that call each other.
+- A separate engine per module: full isolation, but values cannot pass between engines directly.
+- Qualified names (`physics101.g`): `.` already means a label.
+- Identity by name only: another author's module of the same name would silently replace a notebook's module.
+- A content hash as the identity: it changes with every edit, so versions of one module could not be compared; contents are compared only between copies of one version.
+- A server or registry: not wanted (owner).
+
+**Revisit if:**  
+Instructors need updates to reach students who do nothing (that needs a server), modules need sections or results, or name clashes between modules become common enough to need qualified names.
 
 ---
 

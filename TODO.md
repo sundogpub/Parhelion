@@ -38,7 +38,7 @@ Raised 2026-10-12; evidence in `FINDINGS.md` F024.
 
 ## Units shown upright, unit table, and modules
 
-Raised by the owner 2026-12-02. (The unit table is decided and implemented by D031, and the redefinition warning by D032; see `CELL_LANGUAGE.md` §5. Modules are the next design; the notes below keep their recorded decisions.)
+Raised by the owner 2026-12-02. (The unit table is decided and implemented by D031, the redefinition warning by D032, and modules by D033; see `CELL_LANGUAGE.md` §5 and §10. The notes below keep the recorded direction.)
 
 - Render units upright (roman), not italic, as typeset physics does: `3·m`, not `3·𝑚`.
 - Direction (owner, 2026-12-02):
@@ -66,12 +66,7 @@ Raised by the owner 2026-12-02. (The unit table is decided and implemented by D0
     - **A module library in the app (B):** a user installs a module file once (like `pip install`); the app keeps it in browser storage. A notebook uses the installed version of its module when there is one, else its embedded copy. Installing a new version updates every notebook on that browser the next time each is opened, and the notebook's embedded copy is then refreshed.
     - **Changes are visible:** when the version a notebook last used differs from the one now in effect, the notebook says so (for example "This notebook used physics101 v1; v2 is installed. Results use v2."), like the notice for a different math engine version (D017).
     - **Optional URL source (C), for instructors who can host a file** where browsers may read it (for example GitHub Pages; many course sites and Google Drive block this). A Settings menu entry such as "Add URL for predefined constants and functions". A module from a URL updates when the file there changes; the embedded copy keeps the notebook working offline or when the URL fails.
-- Questions still open:
-  - The proposal for the core.
-  - The module file format: name, version, unit table, constants, functions (as cell sources, so they are checked like a chain of cells), and comments.
-  - How a user manages the library (list, install, remove) and picks modules for a notebook, all under Settings.
-  - Whether a notebook may use more than one module, and what happens when two modules define the same name.
-  - What a notebook does when its module is neither installed nor reachable by URL (presumably its embedded copy, with a notice).
+- Closed: the core (D031); the module file format, the library, several modules per notebook, name clashes, and a module neither installed nor reachable (its embedded copy, with a notice): all decided by D033.
 
 ## Notebook files (save/load)
 
