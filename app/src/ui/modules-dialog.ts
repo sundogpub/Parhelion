@@ -1,4 +1,4 @@
-// The Modules dialog (D033), opened from Settings › Modules…. Two parts: the modules this notebook uses, in
+// The Modules dialog (D033), opened from Use module… on the toolbar or Settings › Modules…. Two parts: the modules this notebook uses, in
 // order (later ones win), each with its version, where it comes from and any problems; and the modules
 // installed in this browser's library. Every change is applied to the notebook at once.
 import type { IdFactory, ModuleFile, ModuleRef } from '../notebook/model.ts';

@@ -193,7 +193,7 @@ The Compute Engine binds and calls the functions (F033). Our layer checks calls 
 
 ## 10. Modules (D033)
 
-- A notebook may use **modules** (Settings › Modules…): shared constants, functions and units, made from any notebook with **Save as module…**. Their names appear directly (`g`, `weight(m)`) in every section, as if defined at its top; every section starts from the unmodified modules.
+- A notebook may use **modules** (Use module… on the toolbar, or Settings › Modules…): shared constants, functions and units, made from any notebook with **Save as module…**. Their names appear directly (`g`, `weight(m)`) in every section, as if defined at its top; every section starts from the unmodified modules.
 - **Precedence**, lowest to highest: core units, default units, each module's units and definitions in list order (a later module wins), the notebook's own unit changes, the notebook's own cells. A module constant named like a default unit (`g`) wins over it; the full name (`gram`) stays.
 - A section may **override** any module name, as a variable or a function with any number of parameters (`g:1.62*m/s^2`, `weight:3`). D032 warns when the name was used above in the section. D027 still applies to the notebook's own functions: a module name or table unit that a function above uses or calls cannot be redefined below it, as a variable or a function (`h(x):weight(x)` then `weight(x):x` is an error). D026 ("a function is defined once") counts only the notebook's own definitions.
 - **Module functions keep their module's values:** `weight(2*kg)=` uses the module's `g` even after a section's `g:1.62*m/s^2` (and the module's `kg` after a section's `kg:7`).

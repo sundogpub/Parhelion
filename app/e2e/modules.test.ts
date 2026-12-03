@@ -76,6 +76,12 @@ test('module order decides clashes and shows a note', opts, async () => {
   await closeModules();
 });
 
+test('Use module… on the toolbar opens the Modules dialog', opts, async () => {
+  await page.locator('#use-module').click();
+  await dialog().waitFor({ state: 'visible' });
+  await closeModules();
+});
+
 test('the Units dialog marks units from a module', opts, async () => {
   await page.locator('#settings').click();
   await page.locator('#open-units').click();
