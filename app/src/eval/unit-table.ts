@@ -31,6 +31,7 @@ export interface UnitTable {
   results: readonly CellResult[];
   displayFor: ReadonlyMap<string, string>;
   origin: ReadonlyMap<string, string>; // table cell id -> 'default', a module's name, or 'own'
+  nameOrigin: ReadonlyMap<string, string>; // internal name -> the origin of the cell that binds it
 }
 
 const noIndex: IndexEvaluator = () => { throw new CellError('unparseable'); };
@@ -91,13 +92,14 @@ const fail = (r: CellResult, err: CellError): CellResult =>
   ({ ...r, kind: 'invalid', defines: [], diagnostics: [], error: { code: err.code, message: err.message } });
 
 // The table itself is evaluated with the core only.
-export const EMPTY_TABLE: UnitTable = { bindings: new Map(), symbols: [], results: [], displayFor: new Map(), origin: new Map() };
+export const EMPTY_TABLE: UnitTable = { bindings: new Map(), symbols: [], results: [], displayFor: new Map(), origin: new Map(), nameOrigin: new Map() };
 
 export function evaluateUnitTable(layers: Layers): UnitTable {
   const { cells, origin } = tableCells(layers);
   const evaluated = evaluateNotebook(cells, EMPTY_TABLE);
   const bindings = new Map<string, unknown>();
   const displayFor = new Map<string, string>();
+  const nameOrigin = new Map<string, string>();
   const results = evaluated.map((r, i) => {
     if (r.kind === 'text' || r.kind === 'empty' || r.kind === 'invalid') return r;
     if (r.kind !== 'definition') return fail(r, new CellError('unit-not-definition'));
@@ -105,12 +107,13 @@ export function evaluateUnitTable(layers: Layers): UnitTable {
     if (bindings.has(name)) return fail(r, new CellError('unit-defined-twice', r.defines[0]));
     if (r.value === undefined) return r; // not bound: it uses undefined names (shown as diagnostics)
     bindings.set(name, r.value);
+    nameOrigin.set(name, origin[i]);
     const v = r.value;
     if (Array.isArray(v) && v[0] === 'Quantity' && v[1] === 1 && typeof v[2] === 'string' && !displayFor.has(v[2]))
       displayFor.set(v[2], name);
     return r;
   });
-  return { bindings, symbols: [...bindings.keys()], results, displayFor, origin: new Map(cells.map((c, i) => [c.id, origin[i]])) };
+  return { bindings, symbols: [...bindings.keys()], results, displayFor, origin: new Map(cells.map((c, i) => [c.id, origin[i]])), nameOrigin };
 }
 
 let cachedDefault: UnitTable | null = null;
