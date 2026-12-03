@@ -3,6 +3,7 @@
 import { ComputeEngine, isFunction, type BoxedExpression } from '@cortex-js/compute-engine';
 import { numText } from '../lang/format.ts';
 import { mark } from '../lang/names.ts';
+import { CellError } from '../lang/errors.ts';
 import { CORE_UNITS } from './core-units.ts';
 
 // SI unit symbol (as the engine reports it) -> full name, from the factor-1 entries.
@@ -152,6 +153,26 @@ export function dimensionedArgument(json: unknown, evaluate: (j: unknown) => Box
   if (s === null || s.dim.every((x, i) => x === 0 || (i === 7 && fn?.angle))) return null;
   const unit = dimText(s.dim.map((x, i) => (i === 7 && fn?.angle ? 0 : x)), names);
   return `${fn ? `the argument of ${fn.name}` : 'an exponent'} must be dimensionless; here it is in ${unit}`;
+}
+
+// The expression with each min or max of quantities replaced by the chosen quantity, innermost first;
+// the engine leaves them unevaluated. Plain numbers and arguments that are not yet numbers are left to
+// the engine. Arguments of different dimensions are an error.
+export function resolveMinMax(json: unknown, evaluate: (j: unknown) => BoxedExpression, names?: ReadonlyMap<string, string>): unknown {
+  if (!Array.isArray(json)) return json;
+  const node = [json[0], ...json.slice(1).map((op) => resolveMinMax(op, evaluate, names))];
+  if (node[0] !== 'Max' && node[0] !== 'Min') return node;
+  const args = node.slice(1).map((op) => scalarOf(evaluate(op)));
+  if (args.length === 0 || args.some((a) => a === null)) return node;
+  const vals = args as { mag: number; dim: Dim }[];
+  if (vals.every((a) => a.dim.every((x) => x === 0))) return node;
+  const other = vals.find((a) => a.dim.some((x, i) => x !== vals[0].dim[i]));
+  if (other) {
+    const name = (node[0] as string).toLowerCase();
+    throw new CellError('argument-units', `the arguments of ${name} must have the same units; here they are in ${dimText(vals[0].dim, names)} and ${dimText(other.dim, names)}`);
+  }
+  const pick = vals.reduce((a, b) => ((node[0] === 'Max' ? b.mag > a.mag : b.mag < a.mag) ? b : a));
+  return quantityJson(pick.mag, pick.dim);
 }
 
 // MathJSON for a scalar: a number, or a quantity in the unit chosen for its dimension.

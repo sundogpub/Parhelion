@@ -8,7 +8,7 @@ import { CellError, type ErrorCode } from '../lang/errors.ts';
 import { parseFunctionHead, containsCall, type FunctionTable } from '../lang/functions.ts';
 import { numText } from '../lang/format.ts';
 import { splitComment } from '../lang/comment.ts';
-import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText, dimensionedArgument } from './units.ts';
+import { createEngine, resultUnitLatex, valueLatex, scalarOf, quantityJson, dimLatex, dimText, dimensionedArgument, resolveMinMax } from './units.ts';
 import { evalArray, type ArrayValue, type ArrayContext, type Val } from './arrays.ts';
 import { defaultUnitTable, type UnitTable } from './unit-table.ts';
 import type { ModuleReport } from './modules.ts';
@@ -283,8 +283,11 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     ce.assign(n, ce.box(quantityJson(arr.data[elementAt(el.base, arr, el.index, scope.origin)], arr.dim) as never));
   }
   // A scalar expression for the engine; exp(2 kg) or 2^(3 m) is an error here, not a value that is not a number.
-  const box = (json: unknown): BoxedExpression => {
-    const problem = dimensionedArgument(json, (j) => ce.box(j as never).evaluate(), names);
+  // min and max of quantities are resolved first, since the engine leaves them unevaluated.
+  const box = (source: unknown): BoxedExpression => {
+    const evaluate = (j: unknown): BoxedExpression => ce.box(j as never).evaluate();
+    const json = resolveMinMax(source, evaluate, names);
+    const problem = dimensionedArgument(json, evaluate, names);
     if (problem !== null) throw new CellError('dimensioned-argument', problem);
     return ce.box(json as never);
   };
@@ -421,7 +424,7 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
         out.displayLatex = `${upright(cell.source)}\\quad\\text{${same ? 'true' : 'false'}}`;
         return uses;
       }
-      const res = ce.box(['Equal', p.lhs, p.rhs] as never).evaluate().json;
+      const res = box(['Equal', p.lhs, p.rhs]).evaluate().json;
       if (res === 'True' || res === 'False')
         out.displayLatex = `${upright(cell.source)}\\quad\\text{${res === 'True' ? 'true' : 'false'}}`;
       else out.diagnostics.push(diag.undecided());
