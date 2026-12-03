@@ -583,7 +583,7 @@ Consequences observed:
 - Unknown to the engine, `\operatorname{linspace}\left(0,10,21\right)` is `InvisibleOperator(linspace, Delimiter(…))`; after `ce.declare('linspace', 'function')` the raw parse is `["linspace", 0, 10, 21]`.
 - Evaluating one call: a user function with units about 0.09 ms, a built-in about 0.01 ms (Node); Chrome is about three times faster. Three 1000-point curves of a user function evaluate in about 210 ms in Node.
 
-**Implication:** No key binding is added for `"`; `createEngine` declares `linspace`; a 10000-point cap keeps a curve near one second at worst, and the scheduler (D039) keeps typing responsive.
+**Implication:** The app handles the `"` character itself (by `KeyboardEvent.key`, so on any layout): it switches to text with a visible `"` and back, because MathLive's own binding shows no quote marks at all, which the owner found confusing; `createEngine` declares `linspace`; a 10000-point cap keeps a curve near one second at worst, and the scheduler (D039) keeps typing responsive.
 
 ### F041 — The engine evaluates an imaginary number times a unit to zero
 

@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
-import { startApp, skipWithoutChrome, loadSources, focusCell, waitForSources } from './harness.ts';
+import { startApp, skipWithoutChrome, loadSources, focusCell, waitForSources, sources } from './harness.ts';
 
 let app: { page: Page; close(): Promise<void> };
 let page: Page;
@@ -9,7 +9,7 @@ before(async () => { if (!skipWithoutChrome) { app = await startApp(); page = ap
 after(async () => { await app?.close(); });
 const opts = { skip: skipWithoutChrome };
 
-test('" switches to text and back (F040)', opts, async () => {
+test('" switches to text and back, and stays visible (F040)', opts, async () => {
   await loadSources(page, ['']);
   await focusCell(page, 0);
   await page.keyboard.type('a');
@@ -17,7 +17,7 @@ test('" switches to text and back (F040)', opts, async () => {
   await page.keyboard.type('Time (s)');
   await page.keyboard.press('Shift+Quote');
   await page.keyboard.type('+1');
-  await waitForSources(page, ['a\\text{Time (s)}+1']);
+  await waitForSources(page, ['a\\text{"Time (s)"}+1']); // the " are kept and shown (owner)
   assert.ok(true);
 });
 
@@ -88,4 +88,24 @@ test('review: typing a new curve name letter by letter keeps the chart, dimmed',
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => (window as unknown as { __chartGone: boolean }).__chartGone), false);
   assert.equal(await cell.locator('.chart.stale').count(), 1);
+});
+
+test('" shows as visible quote marks around a label; the label is read without them', opts, async () => {
+  await loadSources(page, ['t\\coloneq linspace\\left(0,1,5\\right)', '']);
+  await focusCell(page, 1);
+  await page.keyboard.type('plot(t,t,xlabel=');
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.type('Time (s)');
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.type(',ylabel='); // back in math after the closing quote
+  await page.keyboard.press('Shift+Quote');
+  await page.keyboard.type('Distance');
+  await page.keyboard.press('Shift+Quote');
+  await page.waitForTimeout(200);
+  const src = (await sources(page))[1];
+  assert.match(src, /xlabel=\\text\{"Time \(s\)"\},ylabel=\\text\{"Distance"\}/, src);
+  const chart = page.locator('#cells .cell').nth(1).locator('.chart');
+  await chart.waitFor();
+  assert.equal(await chart.locator('.x-label').textContent(), 'Time (s)');
+  assert.equal(await chart.locator('.y-label').textContent(), 'Distance');
 });

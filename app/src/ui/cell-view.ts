@@ -75,7 +75,7 @@ export class CellView {
     });
     this.edit.addEventListener('keydown', (e) => { // before MathLive's own handling
       this.endCommand(e);
-      if (this.startComment(e)) { handlers.onInput(this.id, this.edit.value); return; }
+      if (this.startComment(e) || this.quote(e)) { handlers.onInput(this.id, this.edit.value); return; }
       handlers.onKey(this.id, e);
     }, true);
     this.edit.addEventListener('move-out', (e) => handlers.onMoveOut(this.id, (e as CustomEvent<{ direction: MoveDirection }>).detail.direction));
@@ -151,6 +151,21 @@ export class CellView {
     this.edit.position = this.edit.lastOffset;
     if (!existing) this.edit.insert('\\#');
     this.edit.mode = 'text';
+    return true;
+  }
+
+  // " starts a plot label: text mode, with the " itself kept and shown; " in that text ends the label with
+  // a visible " and returns to math (D039). In a comment (D037), " is MathLive's as before.
+  private quote(e: KeyboardEvent): boolean {
+    if (e.key !== '"' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+    const mode = this.edit.mode;
+    if (mode === 'text' && commentStart(this.edit.getValue(0, this.edit.position)) >= 0) return false;
+    if (mode !== 'math' && mode !== 'text') return false;
+    e.preventDefault();
+    e.stopPropagation();
+    // switchMode inserts its prefix before the switch and its suffix after it, in the new mode.
+    if (mode === 'math') this.edit.executeCommand(['switchMode', 'text', '', '"']);
+    else this.edit.executeCommand(['switchMode', 'math', '"', '']);
     return true;
   }
 

@@ -38,3 +38,8 @@ test('plot errors', () => {
 test('a plot cell may end with a comment', () => {
   assert.equal(parse('plot\\left(x,y\\right)\\#\\text{ data}').kind, 'plot');
 });
+
+test('visible quote marks around a label are not part of it', () => {
+  assert.deepEqual(parse('plot\\left(t,v,xlabel=\\text{"Time (s)"},title=\\text{Plain}\\right)').keywords, { xlabel: 'Time (s)', title: 'Plain' });
+  assert.deepEqual(parse('plot\\left(t,v,title=\\text{"The "best" run"}\\right)').keywords, { title: 'The "best" run' });
+});

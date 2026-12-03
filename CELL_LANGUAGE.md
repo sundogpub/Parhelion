@@ -164,7 +164,7 @@ Not yet: functions defined with whole vectors in their body, element-wise operat
 ## 7b. Plots (D039)
 
 - `plot(x, y)` as a whole cell draws y against x below the cell; `plot(x, y1, y2, …)` draws several curves, with a legend. Every argument is a vector expression of the same length, such as `t`, `f(t)` or `2*v`; the curves share one unit.
-- Keywords after the curves: `xlabel`, `ylabel`, `title`, each with text typed between `"` and `"`: `plot(t/minute, v, xlabel="Time (min)")`. A label you give is shown exactly as typed; without one, the label is what you typed for that axis plus its unit, `t (s)`.
+- Keywords after the curves: `xlabel`, `ylabel`, `title`, each with text typed between `"` and `"`, which stay visible in the cell: `plot(t/minute, v, xlabel="Time (min)")`. A label you give is shown exactly as typed; without one, the label is what you typed for that axis plus its unit, `t (s)`.
 - A point that is NaN is skipped and breaks the line. While you edit a plot cell, the last chart stays (dimmed if the cell has an error).
 
 | Situation | Example | Reported | Kind |
@@ -191,7 +191,7 @@ Not yet: functions defined with whole vectors in their body, element-wise operat
 | `_` | index subscript (an element of a vector or matrix; `M_` then `i,j` for a matrix) |
 | Ctrl+M | a two-element column vector (D038) |
 | Ctrl+8 | × (cross product, as in Mathcad; D038) |
-| `"` … `"` | text (a plot label); Shift+Alt+T on any keyboard layout (D039) |
+| `"` … `"` | a plot label: the quote marks stay visible, and the text between them is the label (D039) |
 | Alt+Enter / Alt+Tab inside a matrix | add a row / a column (MathLive) |
 | `.` after a name | named subscript (letters and digits) |
 | `#` | starts the cell's comment at the end of the cell, or moves into the comment it already has; the rest is plain text (D037) |

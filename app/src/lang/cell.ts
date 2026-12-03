@@ -119,7 +119,7 @@ function plotCell(tokens: Token[], ce: ComputeEngine, evalIndex: IndexEvaluator,
       if (!key) throw new CellError('plot-keyword', `plot has no keyword ${k.text}; use xlabel, ylabel or title`);
       if (keywords[key] !== undefined) throw new CellError('plot-keyword', `${key} is given twice`);
       if (arg.length !== 3 || value?.t !== 'text') throw new CellError('plot-keyword', `${key} needs text in quotes, like ${key}="Time (s)"`);
-      keywords[key] = commentText(value.raw);
+      keywords[key] = commentText(value.raw).replace(/^"([\s\S]*)"$/, '$1'); // the " typed around a label are shown, not part of it
       continue;
     }
     if (Object.keys(keywords).length > 0) throw new CellError('plot-keyword', 'keywords come after the curves');
