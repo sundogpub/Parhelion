@@ -887,6 +887,31 @@ Instructors keep meeting hosts that refuse; accounts or a server arrive (Phase 8
 
 ---
 
+### D042 — Help is a set of notebooks, opened from a Help menu; Restore original (decided; implemented)
+
+**Decision:**  
+- **Help is notebooks.** Parhelion's only published documentation: a tour (`tour`) and one reference notebook per top-level topic (math entry, units, functions, sections, text cells, vectors and matrices, plotting, files and modules, keyboard shortcuts, messages), and About. Each feature is explained, shown working, then followed by a **Try this**: an instruction and a math cell to change or type into. Some cells show an error on purpose, to teach the message.
+- **Help menu.** In the header, after Settings; each item opens its page by link (`?open=help/<page>.smnb`, D041) in a new tab, so the reader's own notebook is never touched. The list is `HELP_PAGES` in `app/src/help/pages.ts`; links between pages are Markdown links `?open=help/<page>.smnb`.
+- **Restore original.** A header button, shown while the tab holds the notebook its link opened (including this tab's unsaved work on it, restored after a reload); hidden after New or Open and on a plain start. It applies to any notebook opened by a link. If the notebook has changed it asks "Discard your changes and restore the original?", then fetches the link again; a failure shows the link's failure dialog and leaves the notebook as it was. Reload still keeps the reader's edits (D041).
+- **Sources.** Each page is `app/help-src/<page>.md` in a line-based format (`%% markdown`, `%% raw`, `%% math` one cell per line, `%% expect` for cells that show a problem on purpose, `%% try` for an empty cell, `%% section <title>`, `%% page origin=0`), converted by `app/scripts/help.mjs` during the build into `web/help/` and `release/help/` (not committed). `help.mjs --from <file.smnb>` converts a notebook back, marking the cells that show a problem.
+- **Checks.** Unit: every listed page has a source and the reverse; only `%% expect` cells show an error or warning, and each of them does; links name existing pages. End-to-end: the Help menu, Restore original, and every page opened in the editor with each math source kept exactly by MathLive.
+
+**Reason:**  
+Owner's direction (2026-12-03): the help notebooks are the sole documentation, for students and instructors new to Parhelion and for anyone who has forgotten a seldom-used command; a short tour and a comprehensive reference by top-level category; "try this" at the point each feature is introduced; edits never affect the server copy, and the original can be restored. The owner chose an explicit Restore original over making reload discard edits, and left the authoring method to Claude, asking for a reverse converter if sources are the authority.
+
+**Evidence / context:**  
+Design `docs/superpowers/specs/2026-12-03-help-notebooks-design.md`; plan `docs/superpowers/plans/2026-12-03-help-notebooks.md`. Tests `app/test/help-source.test.ts`, `app/test/help-pages.test.ts`, `app/e2e/help.test.ts`. Writing the pages found F043.
+
+**Alternatives considered:**  
+- Help pages never autosaved, so a reload restores the original: simpler, but one stray reload discards the reader's experiments.
+- Writing the notebook JSON directly: no tooling, but math is escaped LaTeX inside JSON strings, hard to review.
+- Typing each page into Parhelion: what readers see, but authored through browser automation, and stored as JSON anyway.
+
+**Revisit if:**  
+Readers need search across help, help needs pictures (the format has no attachments), or the cell language changes faster than the pages can follow (the checks fail first).
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

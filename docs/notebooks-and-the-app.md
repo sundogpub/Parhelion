@@ -25,9 +25,15 @@ Clicking it opens Parhelion with the notebook already loaded. Notebooks on the P
 
 - The notebook opened is the student's own copy. They can change it freely; **Save** asks where to put it on their own computer. Nothing is written back to the site the notebook came from.
 - A notebook from another site shows "Opened from coursesite.edu" under the toolbar, so it is never mistaken for part of Parhelion.
-- Reloading the page keeps the student's changes.
+- Reloading the page keeps the student's changes. **Restore original**, at the top, fetches the notebook again as it was, after asking (D042).
 - Some websites do not let other sites read their files (many course sites and Google Drive among them). Parhelion then says so, plainly as that website's setting, and offers the file to download and an **Open…** button to load it, which takes two steps instead of one. GitHub Pages works as it is, and so does `sdplearning.com` for folders set up for it.
 - A link to a file whose own address has a `?` part with `&` in it (`…/get?file=hw3&term=fall`) must have that address encoded, or the browser cuts it short. Ordinary file addresses, like the examples above, need nothing.
+
+## Help
+
+Parhelion's documentation is a set of notebooks, opened from the **Help** menu, each in a new tab: a short tour and a reference page per topic. Readers can try each feature where it is introduced, and **Restore original** brings a page back.
+
+The pages are written as readable sources in `app/help-src/` (one per page; the format is described at the top of `app/src/help/source.ts`), and the build turns them into notebooks. To bring back a help page edited in Parhelion and saved as a file: `cd app && node scripts/help.mjs --from page.smnb --to help-src/page.md`. Cells that show an error or warning are marked as intended; check that each one is. `npm test` checks every page (only marked cells show a problem; links between pages work), and `npm run e2e` opens every page in the editor.
 
 ## Working offline
 

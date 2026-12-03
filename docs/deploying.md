@@ -53,7 +53,7 @@ next page load; their work in progress is kept (autosave).
 
 Notebooks open from links such as `https://parhelion.sdplearning.com/?open=…` (D041).
 
-- **Help notebooks** ship in the build, under `help/`, so every deploy carries them.
+- **Help notebooks** ship in the build, under `help/`, so every deploy carries them. They are generated from the sources in `app/help-src/` by the build (`app/scripts/help.mjs`, D042); the generated `.smnb` files are not in the repository.
 - **Never put other files in `/var/www/parhelion`.** Each deploy replaces that folder with the build.
 - **The owner's own exercises** (for example a book's) live on `sdplearning.com`, say in `/srv/sdplearning/static/atmos-rad/hw/`. Parhelion's subdomain counts as another site, so the folder needs a header that lets Parhelion read it. In `/srv/caddy/sites/sdplearning.caddy`, inside the `sdplearning.com { … }` block:
 
