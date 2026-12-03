@@ -1,6 +1,6 @@
 // Mathcad-style keys (CELL_LANGUAGE §8). Greek letters by Option/Alt + letter on the Mathcad phonetic
 // layout (D013), bound by physical key; the constants e and i by Shift+Option+E/I (D018); the bold
-// comparison equals by Ctrl+= (D015); a column vector by Ctrl+M (D038).
+// comparison equals by Ctrl+= (D015); a column vector by Ctrl+M and the cross product × by Ctrl+8 (D038).
 import type { Keybinding } from 'mathlive';
 
 // Only letters whose Greek form has its own LaTeX command are bound; Latin look-alikes are not.
@@ -26,6 +26,7 @@ const OURS: Keybinding[] = [
   { key: 'ctrl+[Equal]', command: ['insert', '\\mathrel{\\bm{=}}'] },
   // A two-element column vector (D038), as Mathcad's Ctrl+M; MathLive adds rows (Alt+Enter) and columns (Alt+Tab).
   { key: 'ctrl+[KeyM]', command: ['insert', '\\begin{pmatrix}#?\\\\#?\\end{pmatrix}', { selectionMode: 'placeholder' }] as Keybinding['command'] },
+  { key: 'ctrl+[Digit8]', command: ['insert', '\\times'] }, // Mathcad's cross product key
 ];
 
 // Comparable form of a key chord: lower case, [KeyX] -> x, [Equal] -> =.

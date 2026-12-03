@@ -169,6 +169,7 @@ Not yet: functions of whole vectors (elements are fine), element-wise functions,
 | → | leave a fraction, power or subscript |
 | `_` | index subscript (an element of a vector or matrix; `M_` then `i,j` for a matrix) |
 | Ctrl+M | a two-element column vector (D038) |
+| Ctrl+8 | × (cross product, as in Mathcad; D038) |
 | Alt+Enter / Alt+Tab inside a matrix | add a row / a column (MathLive) |
 | `.` after a name | named subscript (letters and digits) |
 | `#` | starts the cell's comment at the end of the cell, or moves into the comment it already has; the rest is plain text (D037) |
