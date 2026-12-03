@@ -49,6 +49,22 @@ test files at once: with no limit, CPU contention on the VPS pushed the curves t
 Measured 2026-12-03. The deployed notebook computes in each visitor's browser, not on the server. Visitors get the new version on their
 next page load; their work in progress is kept (autosave).
 
+## Hosting notebooks for links
+
+Notebooks open from links such as `https://parhelion.sdplearning.com/?open=…` (D041).
+
+- **Help notebooks** ship in the build, under `help/`, so every deploy carries them.
+- **Never put other files in `/var/www/parhelion`.** Each deploy replaces that folder with the build.
+- **The owner's own exercises** (for example a book's) live on `sdplearning.com`, say in `/srv/sdplearning/static/atmos-rad/hw/`. Parhelion's subdomain counts as another site, so the folder needs a header that lets Parhelion read it. In `/srv/caddy/sites/sdplearning.caddy`, inside the `sdplearning.com { … }` block:
+
+  ```
+  header /atmos-rad/hw/* Access-Control-Allow-Origin https://parhelion.sdplearning.com
+  ```
+
+  one line per folder of notebooks, then validate and reload Caddy (above). The link is then
+  `https://parhelion.sdplearning.com/?open=https://sdplearning.com/atmos-rad/hw/plotting.smnb`.
+- **Other sites:** GitHub Pages and files served raw from GitHub work as they are. Many course sites and Google Drive do not; students then get Parhelion's download-and-Open fallback.
+
 ## What the build produces
 
 ```

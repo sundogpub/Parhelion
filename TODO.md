@@ -73,7 +73,7 @@ Raised by the owner 2026-12-02. (The unit table is decided and implemented by D0
 Raised 2026-11-30; decided parts are in `DECISIONS.md` D017.
 
 - Confirm current Safari and Firefox support for `showOpenFilePicker` / `showSaveFilePicker` before building the fallback.
-- Settle the file extension (`.smnb` is tentative) and whether files should also open from a URL (needed for instructor exercises, Phase 4).
+- Settle the file extension (`.smnb` is tentative). (Opening files from a URL: decided in D041, `?open=`.)
 - (Decided in Phase 1b: localStorage, written on every change; restored silently on the next visit with the notice "Restored unsaved work from your last session."; cleared by Save, Open and New.)
 - (Decided in Phase 1b: New and Open ask "Discard unsaved changes?"; the file name is shown in the toolbar and page title, with • when unsaved.)
 - Owner to check in Chrome: Save overwrites the opened file in place (File System Access API; not testable automatically). Safari/Firefox use the download fallback.
