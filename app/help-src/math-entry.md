@@ -41,6 +41,17 @@ fraction, then type `=`.
 %% try
 
 %% markdown
+`/` puts only the last factor on top: `a*b/c` gives $a\cdot\frac{b}{c}$. To put more on top, press
+**Space** before `/`. Each press highlights a larger group to the left of the cursor: the last factor,
+then the product, then the whole sum. `/` takes what is highlighted, so `a*b`, **Space**, **Space**,
+`/c` gives $\frac{a\cdot b}{c}$. `^` works the same way, adding parentheses where they are needed.
+Other keys never replace the highlighted group: they go after it. **Esc** just drops the highlight.
+
+**Try this:** type `x:=a*b/c` so that $a\cdot b$ is on top: `x:a*b`, **Space**, **Space**, `/c`.
+
+%% try
+
+%% markdown
 ## Expressions
 
 A cell that is neither a definition nor a result, such as $x+y$, is checked but shows nothing. It is

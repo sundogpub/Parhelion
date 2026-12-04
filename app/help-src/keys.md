@@ -14,6 +14,7 @@ and **Cmd** is **Ctrl**. **Ctrl** means the Control key on every computer.
 | `*` | $\cdot$, multiplication |
 | `/` | a fraction; **→** leaves the bottom |
 | `^` | a power; **→** leaves it |
+| **Space** before `/` or `^` | highlights a larger group to the left at each press; `/` or `^` then takes all of it |
 | `sqrt` | a square root |
 | `.` after a name | a label, part of the name: `m.air` |
 | `_` | an element of a vector or matrix: `x_2`, `M_` then `1,2` |

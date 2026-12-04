@@ -7,6 +7,7 @@ import { INLINE_SHORTCUTS, keybindingsFor } from './keys.ts';
 import { notebookMenuItems } from './menu.ts';
 import { commentStart } from '../lang/comment.ts';
 import { SAFE_MACROS } from '../notebook/safe-latex.ts';
+import { ScopeKey } from './scope-key.ts';
 
 export type MoveDirection = 'upward' | 'downward' | 'forward' | 'backward';
 export interface CellHandlers {
@@ -31,6 +32,7 @@ export class CellView {
   readonly id: string;
   readonly root: HTMLElement;
   readonly edit: MathfieldElement;
+  private readonly scope: ScopeKey;
   readonly view: MathfieldElement;
   private readonly slot: HTMLElement;
   private readonly messageLine: HTMLElement;
@@ -50,6 +52,7 @@ export class CellView {
     this.slot.className = 'slot';
     this.edit = new MathfieldElement();
     this.edit.className = 'edit';
+    this.scope = new ScopeKey(this.edit);
     this.edit.value = cell.source;
     this.view = new MathfieldElement();
     this.view.className = 'view';
@@ -85,6 +88,7 @@ export class CellView {
     });
     this.edit.addEventListener('keydown', (e) => { // before MathLive's own handling
       this.endCommand(e);
+      if (this.scope.handle(e)) return; // Space marks a widening group for / and ^ (D045)
       if (this.startComment(e) || this.quote(e)) { handlers.onInput(this.id, this.edit.value); return; }
       handlers.onKey(this.id, e);
     }, true);

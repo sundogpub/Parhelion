@@ -188,6 +188,7 @@ Not yet: functions defined with whole vectors in their body, element-wise operat
 | `/` | fraction |
 | `^` | power |
 | → | leave a fraction, power or subscript |
+| Space | mark the group left of the caret, a larger one at each press: the operand, its product, the terms (never past `:=`, `=` or a comma), then the enclosing group; `/` or `^` takes the marked group, Backspace deletes it, any other key types after it; a press past the widest group puts the caret back (D045) |
 | `_` | index subscript (an element of a vector or matrix; `M_` then `i,j` for a matrix) |
 | Ctrl+M | a two-element column vector (D038) |
 | Ctrl+8 | × (cross product, as in Mathcad; D038) |
