@@ -184,7 +184,7 @@ function newSection(belowBreak: boolean, env: Environment, origin: 0 | 1): Secti
     }
   };
   const assignDef = (name: string, d: Def): void => {
-    ce.assign(name, ce.box((d.params ? ['Function', d.body, ...d.params] : d.value) as never));
+    ce.assign(name, ce.box((d.params ? ['Function', ['N', d.body], ...d.params] : d.value) as never));
   };
   // Core units in module function bodies are bound now: no cell of the section may ever name them.
   bindCore([...env.privates.values(), ...env.functions.values()].flatMap((d) => (d.params ? symbolsIn(d.body) : [])));
@@ -291,7 +291,11 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
     const json = resolveMinMax(source, evaluate, names);
     const problem = dimensionedArgument(json, evaluate, names);
     if (problem !== null) throw new CellError('dimensioned-argument', problem);
-    const value = ce.box(json as never).evaluate();
+    let value = ce.box(json as never).evaluate();
+    // The engine's exact product of a quantity and a value it keeps as a formula (sin 1, ln 2, e⁻¹) reads the
+    // value's precomputed number, which is NaN for such formulas, so the magnitude comes out NaN. The numeric
+    // evaluation is right, and stays NaN when the value truly is (F043).
+    if (isFunction(value) && value.operator === 'Quantity' && Number.isNaN(value.ops[0]?.re)) value = ce.box(json as never).N();
     // A zero quantity may be the engine's wrong value for an imaginary number times a unit (F041).
     const zero = isFunction(value) && value.operator === 'Quantity' && value.ops[0]?.re === 0;
     return zero && imaginaryTimesUnit(json, evaluate) ? ce.box('NaN') : value;
@@ -367,7 +371,8 @@ function evaluateCell(cell: CellSource, out: CellResult, ce: ComputeEngine, scop
         if (bindPlaceholder(ce, target, params.length)) scope.functions.set(target, { params, ok: false });
         return uses;
       }
-      ce.assign(target, ce.box(['Function', p.rhs, ...params] as never));
+      // The body is evaluated numerically: exactly, a unit times sin 1 or e⁻¹ comes out NaN (F043).
+      ce.assign(target, ce.box(['Function', ['N', p.rhs], ...params] as never));
       scope.functions.set(target, { params, ok: true });
       out.binding = { name: target, params, body: p.rhs };
       for (const n of [...bases, ...p.calls]) if (!scope.usedBy.has(n)) scope.usedBy.set(n, target);
