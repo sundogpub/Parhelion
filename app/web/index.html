@@ -50,7 +50,8 @@
   .chart.stale { opacity: .35; }
   .chart .title { text-align: center; font-weight: 600; margin-bottom: .2rem; font-size: 1.275rem; }
   .chart .body { display: flex; align-items: center; }
-  .chart .y-label { writing-mode: vertical-rl; transform: rotate(180deg); width: 40px; text-align: center; white-space: nowrap; font-size: 1.275rem; }
+  .chart .y-label { position: relative; align-self: stretch; flex: none; width: 40px; font-size: 1.275rem; }
+  .chart .y-label > span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); white-space: nowrap; }
   .chart .x-label { text-align: center; margin-top: .1rem; font-size: 1.275rem; }
   .chart svg { display: block; overflow: visible; }
   .chart .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }

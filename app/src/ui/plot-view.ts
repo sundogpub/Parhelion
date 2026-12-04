@@ -23,12 +23,16 @@ function div(className: string): HTMLDivElement {
 }
 
 // A label: a keyword's text as typed, or the typed expression drawn as math with its unit in parentheses.
+// The content sits in an inner span laid out horizontally; the y-label rotates that span as a whole, because
+// MathLive's markup does not lay out in a vertical writing mode and its unit text then overlapped it (F044).
 function labelElement(label: Label, className: string): HTMLElement | null {
   const el = div(className);
-  if ('text' in label) { el.textContent = label.text; return el; }
+  const inner = document.createElement('span');
+  el.append(inner);
+  if ('text' in label) { inner.textContent = label.text; return el; }
   if (label.latex === '' && label.unit === undefined) return null;
-  if (label.latex !== '') el.innerHTML = convertLatexToMarkup(label.latex, { macros: SAFE_MACROS });
-  if (label.unit !== undefined) el.append(`${label.latex === '' ? '' : ' '}(${label.unit})`);
+  if (label.latex !== '') inner.innerHTML = convertLatexToMarkup(label.latex, { macros: SAFE_MACROS });
+  if (label.unit !== undefined) inner.append(`${label.latex === '' ? '' : ' '}(${label.unit})`);
   return el;
 }
 

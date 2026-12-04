@@ -109,3 +109,22 @@ test('" shows as visible quote marks around a label; the label is read without t
   assert.equal(await chart.locator('.x-label').textContent(), 'Time (s)');
   assert.equal(await chart.locator('.y-label').textContent(), 'Distance');
 });
+
+test('a y-axis label drawn as math keeps its unit clear of the math (F044)', opts, async () => {
+  await loadSources(page, ['drop\\left(t\\right)\\coloneq 5\\cdot\\frac{m}{s^2}\\cdot t^2',
+    'time\\coloneq linspace\\left(0\\cdot s,3\\cdot s,31\\right)', 'plot\\left(time,drop\\left(time\\right)\\right)']);
+  const label = page.locator('#cells .cell').nth(2).locator('.chart .y-label');
+  await label.waitFor();
+  const { math, unit, text } = await label.evaluate((y) => {
+    const box = (rects: DOMRect[]) => ({ top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) });
+    const glyphs: DOMRect[] = []; // the drawn glyphs, which can extend past the math element's own box
+    const walk = document.createTreeWalker(y.querySelector('.ML__latex')!, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const r = document.createRange(); r.selectNodeContents(n); glyphs.push(...[...r.getClientRects()].filter((g) => g.height > 0));
+    }
+    const u = document.createRange(); u.selectNodeContents([y, ...y.querySelectorAll('*')].map((e) => e.lastChild).find((n) => n?.nodeType === 3 && n.textContent!.includes('(m)'))!);
+    return { math: box(glyphs), unit: box([...u.getClientRects()]), text: y.textContent };
+  });
+  assert.match(text ?? '', /\(m\)$/);
+  assert.ok(unit.bottom <= math.top + 1, `the unit (${unit.top}–${unit.bottom}) overlaps the math (${math.top}–${math.bottom})`); // read bottom to top
+});
