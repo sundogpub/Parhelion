@@ -49,7 +49,7 @@ export class TextView {
       this.fit();
       handlers.onFocus(this.id);
     });
-    this.textarea.addEventListener('blur', () => { this.root.classList.remove('editing'); this.render(); });
+    this.textarea.addEventListener('blur', () => { this.root.classList.remove('editing'); this.fit(); this.render(); });
     this.textarea.addEventListener('keydown', (e) => {
       if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Enter') {
@@ -95,8 +95,10 @@ export class TextView {
     return null;
   }
 
-  // Grow the text area to fit its content.
+  // Grow the text area to fit its content. A Markdown cell's area while not editing is a 1px hidden box: measured there, its
+  // text wraps a character a line and the height runs to thousands of pixels, stretching the page (F045).
   private fit(): void {
+    if (this.rendered && !this.root.classList.contains('editing')) { this.textarea.style.height = ''; return; }
     this.textarea.style.height = 'auto';
     this.textarea.style.height = `${this.textarea.scrollHeight}px`;
   }

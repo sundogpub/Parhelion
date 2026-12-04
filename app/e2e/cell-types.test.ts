@@ -96,3 +96,21 @@ test('arrows leave a text cell at its first and last lines', opts, async () => {
   await page.keyboard.press('ArrowDown');
   await waitForFocusedCell(page, 2);
 });
+
+test('a Markdown cell not being edited adds no height to the page, and clicking it does not scroll (F045)', opts, async () => {
+  const long = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(8);
+  await loadSources(page, [{ markdown: long }, 'x\\coloneq1', { markdown: long }]);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // after the area's first fit
+  const tall = () => page.evaluate(() => {
+    const last = document.querySelector('#cells .cell:last-child')!.getBoundingClientRect().bottom + window.scrollY;
+    const hidden = [...document.querySelectorAll('.cell.markdown:not(.editing) textarea.source')].map((t) => t.getBoundingClientRect().height);
+    return { overhang: document.documentElement.scrollHeight - last, hidden: Math.max(...hidden) };
+  });
+  const before = await tall();
+  assert.ok(before.hidden < 50, `a hidden Markdown source is ${before.hidden}px tall`);
+  assert.ok(before.overhang < 400, `the page runs ${before.overhang}px past the last cell`);
+  await focusCell(page, 0);
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
+  await clickOutside(page);
+  assert.ok((await tall()).hidden < 50, 'the source keeps its editing height after blur');
+});
