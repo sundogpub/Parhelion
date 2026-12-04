@@ -934,6 +934,28 @@ Students find math cells hard to read or to click into at this size, or a settin
 
 ---
 
+### D044 — Desktops and tablets are supported; the virtual keyboard has letters (decided; implemented)
+
+**Decision:**  
+- Parhelion is meant for desktops, laptops and tablets. Phones are not a target, and nothing is done to block them.
+- MathLive's virtual keyboard offers the app's numeric layout, MathLive's full letter layout (`'alphabetic'`) and its Greek layout, so a tablet without a hardware keyboard can type names, units and functions.
+- The toolbar wraps onto a second row on a narrow screen, so no button is off the edge.
+
+**Reason:**  
+The owner found the app unusable on a phone: the keyboard had only digits and Greek letters (raised 2026-12-04). Few students would do homework on a phone, and college STEM students almost always have a computer; tablets are the intermediate case, and the owner judged that a full virtual keyboard satisfies them. At a portrait tablet's width (820px) the Help button sat past the right edge.
+
+**Evidence / context:**  
+Owner's choice, 2026-12-04. Letter layout checked in Chromium at 820px; the Help button measured at 824–876px in an 820px window before the toolbar wrapped. Not yet tried on a real tablet. Implemented in `app/src/ui/menu.ts` and `app/web/index.html`; test "the virtual keyboard has the notebook layout, letters and Greek letters (D044)" in `app/e2e/menu.test.ts`.
+
+**Alternatives considered:**  
+- Desktop only, with a notice on small touch screens: simpler, but tablets are close to usable.
+- Full phone support: the `"` text switch (F040), moving between cells, dialogs, plots and comments at phone width and touch selection would all need work and device testing.
+
+**Revisit if:**  
+Students report using phones, or testing on a real tablet finds problems (touch selection, the keyboard covering the cell being edited, dialogs).
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  

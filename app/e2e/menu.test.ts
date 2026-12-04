@@ -30,10 +30,10 @@ test('the read-only result view has no menu', opts, async () => {
   assert.equal(n, 0);
 });
 
-test('the virtual keyboard has the notebook layout and Greek letters', opts, async () => {
+test('the virtual keyboard has the notebook layout, letters and Greek letters (D044)', opts, async () => {
   const layouts = await page.evaluate(() => (window as unknown as { mathVirtualKeyboard: { layouts: unknown[] } }).mathVirtualKeyboard.layouts
     .map((l) => (typeof l === 'string' ? l : (l as { label?: string }).label)));
-  assert.deepEqual(layouts, ['123', 'greek']);
+  assert.deepEqual(layouts, ['123', 'alphabetic', 'greek']);
 });
 
 test('absolute value (offered in the menu) works end to end', opts, async () => {

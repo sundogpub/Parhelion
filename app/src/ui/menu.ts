@@ -25,7 +25,7 @@ export function notebookMenuItems(defaults: readonly MenuItem[]): MenuItem[] {
   return kept.filter((item, i, all) => !isDivider(item) || (i > 0 && i < all.length - 1 && !isDivider(all[i - 1])));
 }
 
-// Digits and the operators of the cell language, then MathLive's Greek layout. The last column is for
+// Digits and the operators of the cell language, then MathLive's letter and Greek layouts. The last column is for
 // vectors (D038): length or determinant, cross product, transpose, and a two-element column vector.
 const NUMERIC: VirtualKeyboardLayout = {
   label: '123',
@@ -37,4 +37,5 @@ const NUMERIC: VirtualKeyboardLayout = {
   ],
 };
 
-export const NOTEBOOK_KEYBOARD_LAYOUTS: (VirtualKeyboardLayout | 'greek')[] = [NUMERIC, 'greek'];
+// Letters too, so a tablet without a hardware keyboard can type names, units and functions (D044).
+export const NOTEBOOK_KEYBOARD_LAYOUTS: (VirtualKeyboardLayout | 'alphabetic' | 'greek')[] = [NUMERIC, 'alphabetic', 'greek'];

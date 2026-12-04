@@ -14,7 +14,7 @@
   header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .6rem 1rem;
     background: #fff; border-bottom: 1px solid var(--line); }
   header h1 { font-size: 1rem; margin: 0; font-weight: 600; cursor: default; padding-left: .75rem; border-left: 1px solid var(--line); }
-  nav { display: flex; gap: .25rem; }
+  nav { display: flex; flex-wrap: wrap; gap: .25rem; } /* wraps on a tablet, so no button is off-screen (D044) */
   nav button { font: inherit; font-size: .85rem; padding: .2rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
   nav button:hover { border-color: var(--muted); }
   #status { font-size: .85rem; color: var(--muted); }

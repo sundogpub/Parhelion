@@ -137,14 +137,6 @@ Raised by the owner 2026-11-30, alongside D026 and D027.
   - What units do: built-in units are never cleared, but should user-defined unit abbreviations such as `cm` be?
   - How it is shown, so that a reader sees where the scope starts again.
 
-## Phones and tablets: support them, or desktop only?
-
-Raised by the owner 2026-12-04, after trying the live site on a phone: a math cell offers only the numeric and Greek virtual keyboards, with no way to type letters, so names, units and functions cannot be entered and the app is unusable there. To decide: make Parhelion usable on phones and tablets, or declare it a desktop app, on the view that college STEM students almost always have a laptop or desktop and few would do homework on a phone.
-
-- Cause: the app chooses the keyboards itself, `NOTEBOOK_KEYBOARD_LAYOUTS = [NUMERIC, 'greek']` (`app/src/ui/menu.ts`), and leaves out MathLive's own `'alphabetic'` layout. Adding it back is likely a one-line change that makes entry possible, though not comfortable; untested on a device.
-- If desktop only: say so where a phone user will see it (a notice on a small touch screen, the About help page), so the page does not just look broken. Viewing a notebook on a phone (opened from a link, D041) may still be worth keeping readable.
-- If phones and tablets are supported: beyond letters, the `"` text switch (F040), arrows and Tab between cells, the Cell menu, save and open dialogs, plots and comments at phone width, and touch selection all need checking on real devices; tablets with a hardware keyboard are the easier case. Medium to large.
-
 ## Requested features, in suggested order (owner, 2026-12-02)
 
 Raised by the owner 2026-12-02. Order suggested by Claude, after modules (already the next design): smallest and most independent first, then the foundation the others need.
