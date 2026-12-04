@@ -613,7 +613,41 @@ Consequences observed:
 
 **Result:** The first four show no value and the warning "this does not evaluate to a number"; the comparisons all evaluate (108.7 K, 24.26 K, 2.828 m, 6.283 m, 5.437 m). Element-wise, `a(z)` is 260 K, NaN, NaN: every element whose `exp` argument is an exact non-zero integer is NaN. The same expressions without units evaluate (`300-40\cdot\exp(-u)` gives 260, 285.3, 294.6).
 
-**Implication:** An ordinary formula with units (Newton cooling, decay, a sine of a whole number of radians) can fail with a misleading warning. Not yet traced to the engine or to the app's unit handling (`app/src/eval/units.ts`); needs its own debugging before a fix. The help pages avoid such values for now.
+**Traced (2026-12-03):** The cause is in the engine. The app binds each unit name to a `Quantity` (`u_meter` is `["Quantity", 1, "m"]`), and the engine's exact `evaluate()` of a `Multiply` that holds a `Quantity` multiplies the `.re` of the other factors. `.re` is a precomputed numeric value, filled in only for forms the engine recognizes directly (decimals, `Sqrt(2)`, `Pi`, `ExponentialE`); for a function application kept exact (`Sin(1)`, `Ln(2)`, `Divide(1, ExponentialE)`) it is NaN, meaning "not computed here", not that the value is undefined. The product code takes that NaN as the factor, so the magnitude is NaN. `.N()` of the same expression is right (`["Multiply", ["Quantity", 1, "m"], ["Sin", 1]]` gives 0.8415 m). A user function's body is evaluated exactly when it is called, so `.N()` of a call is still NaN.
+
+**Implication:** An ordinary formula with units (Newton cooling, decay, a sine of a whole number of radians) failed with a misleading warning. Fixed in the app (`app/src/eval/evaluate.ts`), since the engine is pinned: when exact evaluation gives a quantity with a NaN magnitude, the expression is evaluated numerically instead (a true NaN stays NaN), and user function bodies are given to the engine as `["N", body]`. Test: "a unit times an exact transcendental value evaluates (F043)" in `app/test/elementwise.test.ts`. The plotting help page still uses the decimal coefficient it chose to avoid this; it is correct either way.
+
+### F044 — A plot's default y-axis label draws its unit on top of the math
+
+**Question:** Why is the y-axis label of `plot(time, drop(time))` unreadable (reported by the owner from the live app, 2026-12-03)?
+
+**Test / experiment:** Owner's screenshot: cells `time:=linspace(0\cdot s,3\cdot s,31)` and `plot(time, drop(time))`, where `drop` returns metres. Reproduced in an e2e probe (Chromium, MathLive 0.111.0, 2026-12-03) measuring the label's boxes and the client rectangles of its text.
+
+**Result:** The y-label should read "drop(time) (m)". The math `drop(time)` is drawn rotated, but the "(m)" text lies over the "time)" part of it, so the label reads as "drop(ti̶m̶e̶)" with letters stacked. The x-axis label and keyword labels (`ylabel="…"`, plain text only) are not affected.
+
+Measured (page y, px): the unit text spans 420–462 and the math element 462–550, so the element boxes do not overlap; but the math's drawn glyphs span 425–514, overlapping the unit by about 37px. `.chart .y-label` (`app/web/index.html`) used `writing-mode: vertical-rl` plus `rotate(180deg)`, and MathLive's markup does not lay out in a vertical writing mode, so its glyphs spill past its own box while the unit text that `labelElement` (`app/src/ui/plot-view.ts`) appends flows into that space.
+
+**Implication:** Fixed: the label's content is an inner span laid out horizontally, which the y-label rotates by −90° as a whole. Test: "a y-axis label drawn as math keeps its unit clear of the math (F044)" in `app/e2e/plots.test.ts`. It compares the drawn glyphs' extent, not element boxes, since the boxes did not overlap even when the label was broken.
+
+### F045 — A click sometimes jumps the notebook to a long blank area below the last cell
+
+**Question:** Why does a click in the notebook (probably in a Markdown cell) sometimes scroll the page to the bottom of a long blank area below the last cell (reported by the owner from the live app, 2026-12-03)?
+
+**Test / experiment:** Owner's report: 5 or 6 times in a few minutes of review, not reproducible on demand; the owner then has to scroll up a long way to the cells. Then an e2e probe (Chromium, 2026-12-03): two Markdown cells of about 450 characters and two math cells; measured the hidden textareas, the page height and `scrollY`, then clicked the first Markdown cell.
+
+**Result:** Each hidden textarea was 8915px tall and the page 9194px tall, against 448px of cells; clicking the first Markdown cell scrolled the page to y = 8485, the reported jump. The cause: a Markdown cell that is not being edited keeps its source `textarea` in the page, hidden by `.cell.markdown:not(.editing) textarea.source { position: absolute; width: 1px; height: 1px; opacity: 0 }` (`app/web/index.html`). `TextView.fit()` (`app/src/ui/text-view.ts`) sets an inline `style.height` from `scrollHeight`, and it runs from `requestAnimationFrame` when the cell is created, while the cell is not being edited. At 1px wide the text wraps about one character per line, so `scrollHeight` can be thousands of pixels; the inline height overrides the stylesheet's `1px`. That gives an invisible box hanging below the cell that makes the page taller. Focusing the textarea then scrolls to its caret using the stale height. It was intermittent because it depends on which cells had not been edited since the notebook loaded and on the length of their text.
+
+**Implication:** Fixed: `fit()` clears the inline height of a Markdown cell's area unless the cell is being edited, and runs on blur. After the fix the page is 720px tall and the click does not scroll. Test: "a Markdown cell not being edited adds no height to the page, and clicking it does not scroll (F045)" in `app/e2e/cell-types.test.ts`.
+
+### F046 — A display in requested units shows a label as `Γ . avg`, not as a subscript
+
+**Question:** Why does `Γ.avg=K/km` show "Γ.avg = 4.303·K/km" with the label inline, when `Γ.avg:=…` and `Γ.avg=` show Γ with the subscript avg (reported by the owner from the live app, 2026-12-03)?
+
+**Test / experiment:** `evaluateNotebook` from `app/` (2026-12-03) with `\Gamma.avg\coloneq4.303\cdot\frac{K}{km}` and `m.air\coloneq2\cdot kg`, then each of `\Gamma.avg=`, `\Gamma.avg=\frac{K}{km}`, `m.air=`, `m.air=g`; and `print(lex(…))` of `\Gamma.avg` and `m.air`.
+
+**Result:** `\Gamma.avg=` and `m.air=` show `\Gamma_{\mathrm{avg}}` and `m_{\mathrm{air}}`. `\Gamma.avg=\frac{K}{km}` shows `\Gamma . avg=4.303\cdot\frac{\mathrm{K}}{\mathrm{km}}`, and `m.air=g` shows `\mathrm{m} . air=2000\cdot\mathrm{g}`: the name m is even drawn as the unit metre. A display in requested units builds its left side from tokens with `print` (`app/src/lang/lexer.ts`), which puts a space on each side of the `.` token (`\Gamma . avg`, `m . air`), because its spacing rule treats `.` like a letter or digit; a plain display uses the cell's source as typed. `upright` (`app/src/lang/upright.ts`) finds a label only as `.label` directly after the name, so it misses the spaced form, and then treats the bare `m` as a unit.
+
+**Implication:** Any label on the left of a display in requested units was drawn wrong, and a name next to it could be drawn as a unit. Fixed: `print` writes a `.` followed by a name with no spaces around it, as typed. Test: "a display in requested units shows a label as a subscript (F046)" in `app/test/evaluate.test.ts`.
 
 ## Phase 0 exit assessment
 

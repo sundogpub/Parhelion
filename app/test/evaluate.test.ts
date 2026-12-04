@@ -240,3 +240,10 @@ test('min and max take quantities of one dimension', () => {
   assert.equal(last(run(X, '\\max\\left(x,3\\cdot second\\right)=')).error?.message, 'the arguments of max must have the same units; here they are in m and s');
   assert.equal(last(run(X, '\\max\\left(x,3\\right)=')).error?.message, 'the arguments of max must have the same units; here they are in m and no unit');
 });
+
+test('a display in requested units shows a label as a subscript (F046)', () => {
+  assert.equal(last(run('\\Gamma.avg\\coloneq4.303\\cdot\\frac{K}{km}', '\\Gamma.avg=\\frac{K}{km}')).displayLatex,
+    '\\Gamma_{\\mathrm{avg}}=4.303\\cdot \\frac{\\mathrm{K}}{\\mathrm{km}}');
+  assert.equal(last(run('m.air\\coloneq2\\cdot kg', 'm.air=g')).displayLatex, 'm_{\\mathrm{air}}=2000\\cdot \\mathrm{g}');
+  assert.equal(last(run('m.air\\coloneq2\\cdot kg', 'm.air\\cdot2=g')).displayLatex, 'm_{\\mathrm{air}}\\cdot 2=4000\\cdot \\mathrm{g}');
+});

@@ -155,12 +155,15 @@ function printToken(tok: Token): string {
 }
 
 // LaTeX for tokens. A space separates pieces that would otherwise merge into one name, number or command.
+// A label's '.' stays attached on both sides (m.air), as typed: upright() finds a label only that way (F046).
 export function print(tokens: Token[]): string {
   let out = '';
-  for (const tok of tokens) {
+  tokens.forEach((tok, k) => {
     const piece = printToken(tok);
-    if (/[A-Za-z0-9.]$/.test(out) && /^[A-Za-z0-9.]/.test(piece)) out += ' ';
+    const dot = (t: Token | undefined): boolean => t?.t === 'char' && t.ch === '.';
+    const label = dot(tok) ? tokens[k + 1]?.t === 'name' : dot(tokens[k - 1]) && tok.t === 'name';
+    if (!label && /[A-Za-z0-9.]$/.test(out) && /^[A-Za-z0-9.]/.test(piece)) out += ' ';
     out += piece;
-  }
+  });
   return out;
 }

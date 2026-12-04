@@ -49,3 +49,16 @@ test('an imaginary number times a unit is not a number, not 0 (F041)', () => {
   assert.deepEqual(notes(last(run('\\sqrt{-1}\\cdot meter='))), ['this does not evaluate to a number']);
   assert.equal(last(run('0\\cdot meter=')).displayLatex, '0\\cdot \\mathrm{meter}=0\\cdot \\mathrm{m}');
 });
+
+test('a unit times an exact transcendental value evaluates (F043)', () => {
+  const shown = (s: string): string | undefined => last(run(s)).displayLatex?.split('=').pop();
+  assert.equal(shown('40\\cdot K\\cdot\\exp\\left(-1\\right)='), '14.72\\cdot \\mathrm{K}');
+  assert.equal(shown('2\\cdot m\\cdot\\sin\\left(1\\right)='), '1.683\\cdot \\mathrm{m}');
+  assert.equal(shown('2\\cdot m\\cdot\\ln\\left(2\\right)='), '1.386\\cdot \\mathrm{m}');
+  assert.equal(shown('\\exp\\left(-1\\right)\\cdot K='), '0.3679\\cdot \\mathrm{K}');
+  // element-wise, through a user function: no NaN at whole-number arguments
+  const r = last(run('a\\left(u\\right)\\coloneq300\\cdot K-40\\cdot K\\cdot\\exp\\left(-u\\right)', 'z\\coloneq linspace\\left(0,2,3\\right)', 'a\\left(z\\right)='));
+  assert.deepEqual(notes(r), []);
+  assert.doesNotMatch(r.displayLatex ?? '', /NaN/, r.displayLatex);
+  assert.equal(last(run('a\\left(u\\right)\\coloneq40\\cdot K\\cdot\\exp\\left(-u\\right)', 'a\\left(1\\right)=')).displayLatex?.split('=').pop(), '14.72\\cdot \\mathrm{K}');
+});
