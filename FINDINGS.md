@@ -671,7 +671,7 @@ Measured (page y, px): the unit text spans 420–462 and the math element 462–
 - `(a*b)/c` gives `\frac{\left(a\cdot b\right)}{c}`: the parentheses stay, visible, in the numerator.
 - `a*b`, Space, `/c` gives `a\cdot\frac{b}{c}`: Space does nothing to the scope.
 
-**Implication:** MathLive already puts a selection in the numerator, so a scope key can be built on selection: each press widens the selection to the next enclosing group, then `/` (or `^`, `√`) acts on it. Shift+← works now but is slow, is not discoverable, and selects by characters, not by groups.
+**Implication:** (Built on by D045: Space marks the group.) MathLive already puts a selection in the numerator, so a scope key can be built on selection: each press widens the selection to the next enclosing group, then `/` (or `^`, `√`) acts on it. Shift+← works now but is slow, is not discoverable, and selects by characters, not by groups.
 
 ## Phase 0 exit assessment
 

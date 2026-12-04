@@ -956,6 +956,27 @@ Students report using phones, or testing on a real tablet finds problems (touch 
 
 ---
 
+### D045 — Space marks a widening group that `/` and `^` take (decided; implemented)
+
+**Decision:**  
+In a math cell, Space marks the group just left of the caret, and each further Space a larger one: the operand (a name with its label, power or subscript; a number; a call such as `sin(t)`; parentheses, a fraction, a root, a matrix), then its product, then the terms back to `:=`, `=`, the bold comparison or a comma, then the enclosing group as a whole and outward from it. A press past the widest group drops the mark and puts the caret back. The mark is MathLive's selection. With a group marked, `/` makes it the numerator (MathLive's own `/`), `^` makes it the base of a power (in parentheses when it is more than one operand), Backspace and Delete remove it, Esc and ← drop the mark, and any other key types after it. Chords (Ctrl, Cmd, Alt) leave the mark alone. Space in text (comments, plot labels) and while a `\` command name is typed is unchanged (D035).
+
+**Reason:**  
+`/` took only the last factor, so `a·b` on top needed cutting and pasting, worse for nested fractions (F048). The owner asked for Mathcad's way: a key that grows the "editing lines" one group at a time, with a visible mark. Space was the owner's choice: it did nothing in a math cell, and → already leaves a group and moves between cells.
+
+**Evidence / context:**  
+F048; probes of 2026-12-04 (MathLive 0.111.0): MathLive's own selection commands step by characters and split `sin` into letters, so the groups are found on the cell language's tokens (`app/src/lang/scope.ts`); offsets inside an atom (a fraction's parts, the parts of `:=`) read as plausible text, so a start must rebuild the group with the text before it. Implemented in `app/src/ui/scope-key.ts`; tests in `app/test/scope.test.ts` and `app/e2e/scope-key.test.ts`. Design: `docs/superpowers/specs/2026-12-04-scope-key-design.md`. Owner's choice, 2026-12-04.
+
+**Alternatives considered:**  
+- → (owner's first idea): it already leaves a group and, at the end of a cell, moves to the next cell.
+- A chord such as Ctrl+Space: harder to find and to press repeatedly; some systems switch input language with it.
+- A Mathcad-style box drawn by the app: more code; the selection already shows exactly what will be taken.
+
+**Revisit if:**  
+The highlight is too faint for students to notice, students want to mark to the right of the caret (Mathcad's Insert key), or `√` and `_` should take the mark too.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
