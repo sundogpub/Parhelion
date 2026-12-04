@@ -11,6 +11,7 @@ import { localAutosave } from './platform/autosave.ts';
 import { ModuleLibrary } from './platform/module-library.ts';
 import { APP_VERSION } from './version.ts';
 import { resolveLink } from './platform/open-link.ts';
+import { HELP_PAGES, helpLink } from './help/pages.ts';
 
 // The build copies MathLive's fonts next to the page (D040), so the app works from any folder on any server.
 MathfieldElement.fontsDirectory = new URL('vendor/fonts', document.baseURI).href;
@@ -34,7 +35,8 @@ const browserStorage = (): Storage | null => { try { return window.localStorage;
 const library = new ModuleLibrary(browserStorage(), nextId);
 const app = new NotebookApp(byId('cells'),
   { fileName: byId('file-name'), status: byId('status'), cellType: cellTypeMenu, insertImage: byId('insert-image') as HTMLButtonElement,
-    moduleProblems: byId('module-problems') as HTMLDialogElement, source: byId('source'), linkFailure: byId('link-failure') as HTMLDialogElement },
+    moduleProblems: byId('module-problems') as HTMLDialogElement, source: byId('source'), linkFailure: byId('link-failure') as HTMLDialogElement,
+    restore: byId('restore-original') as HTMLButtonElement },
   { nextId, files, autosave: localAutosave(), library, link });
 
 byId('new').addEventListener('click', () => app.newNotebook());
@@ -42,6 +44,7 @@ byId('open').addEventListener('click', () => void app.open());
 byId('save').addEventListener('click', () => void app.save());
 byId('save-as').addEventListener('click', () => void app.save(true));
 byId('save-module').addEventListener('click', () => void app.saveAsModule());
+byId('restore-original').addEventListener('click', () => void app.restoreOriginal()); // D042
 byId('new-section').addEventListener('click', () => app.insertSection());
 byId('insert-image').addEventListener('click', () => app.insertImage());
 // Settings › Units… (D031)
@@ -50,9 +53,25 @@ const indexOrigin = byId('index-origin');
 byId('settings').addEventListener('click', () => {
   indexOrigin.textContent = `Indices start at ${app.indexOrigin}`; // this notebook's setting (D038)
   settingsMenu.hidden = !settingsMenu.hidden;
+  helpMenu.hidden = true;
 });
 indexOrigin.addEventListener('click', () => { settingsMenu.hidden = true; app.toggleIndexOrigin(); });
-document.addEventListener('pointerdown', (e) => { if (!(e.target as Element).closest('.settings')) settingsMenu.hidden = true; });
+document.addEventListener('pointerdown', (e) => {
+  if (!(e.target as Element).closest('.settings')) settingsMenu.hidden = true;
+  if (!(e.target as Element).closest('.help')) helpMenu.hidden = true;
+});
+// Help (D042): each page opens by its link in a new tab, so the notebook in this tab is never touched.
+const helpMenu = byId('help-menu');
+HELP_PAGES.forEach((p, i) => {
+  if (i > 0 && p.group !== HELP_PAGES[i - 1].group) helpMenu.append(document.createElement('hr'));
+  const item = document.createElement('button');
+  Object.assign(item, { type: 'button', textContent: p.title });
+  item.setAttribute('role', 'menuitem');
+  item.dataset.help = p.file;
+  item.addEventListener('click', () => { helpMenu.hidden = true; window.open(helpLink(p.file), '_blank'); });
+  helpMenu.append(item);
+});
+byId('help').addEventListener('click', () => { helpMenu.hidden = !helpMenu.hidden; settingsMenu.hidden = true; });
 const unitsDialog = new UnitsDialog(byId('units') as HTMLDialogElement,
   { nextId, changes: () => app.unitChanges, apply: (c) => app.setUnits(c), layers: () => app.moduleLayers() });
 byId('open-units').addEventListener('click', () => { settingsMenu.hidden = true; unitsDialog.open(); });

@@ -37,7 +37,8 @@ export interface AppOptions { nextId: IdFactory; files: FileAccess; autosave: Au
 // moduleProblems: the dialog listing why Save as module… was refused (D033). source: the "Opened from …" line and
 // linkFailure: the dialog for a link that cannot be opened (D041).
 export interface Chrome { fileName: HTMLElement; status: HTMLElement; cellType: HTMLSelectElement; insertImage: HTMLButtonElement;
-  moduleProblems: HTMLDialogElement; source: HTMLElement; linkFailure: HTMLDialogElement }
+  moduleProblems: HTMLDialogElement; source: HTMLElement; linkFailure: HTMLDialogElement;
+  restore: HTMLButtonElement }
 
 const DEFAULT_NAME = 'notebook.smnb';
 
@@ -54,6 +55,9 @@ export class NotebookApp {
   private handle: unknown | null = null;
   // The other site this notebook was opened from by a link, until it is saved or replaced (D041).
   private from: string | null = null;
+  // The tab shows the notebook its link opened (or this tab's unsaved work on it), so Restore original can
+  // fetch it again (D042). New and Open end that.
+  private linked = false;
   private loads = 0; // counts New, Open, link and restore, so a link that arrives late never replaces what came meanwhile
   private savedText: string; // serialized notebook at the last New, Open or Save
   private saving = false;
@@ -112,6 +116,7 @@ export class NotebookApp {
     this.fileName = fileName;
     this.handle = handle;
     this.from = null;
+    this.linked = false;
     this.loads++;
     this.host.inert = false;
     this.savedText = serializeNotebook(nb);
@@ -258,7 +263,27 @@ export class NotebookApp {
     if (link === null) { const saved = await this.opts.autosave.load(); if (saved) this.restore(saved); return; }
     if (link === 'bad-link') { this.showLinkFailure({ kind: 'bad-link' }, null); return; }
     const saved = await this.opts.autosave.load({ adopt: false, link: link.url.href });
-    if (saved) { this.restore(saved); return; }
+    if (saved) {
+      const loads = this.loads;
+      this.restore(saved);
+      this.linked = this.loads !== loads;
+      this.updateTitle();
+      return;
+    }
+    await this.openLink(link);
+  }
+
+  // Restore original (D042): fetch the notebook this tab's link names again, discarding changes if the
+  // reader agrees. A failure leaves the notebook as it is and says why, as the link does.
+  async restoreOriginal(): Promise<void> {
+    const link = this.opts.link;
+    if (!this.linked || !link || link === 'bad-link') return;
+    if (this.dirty && !window.confirm('Discard your changes and restore the original?')) return;
+    await this.openLink(link);
+  }
+
+  // Fetch a link's notebook and open it (D041).
+  private async openLink(link: Link): Promise<void> {
     const loads = this.loads;
     const before = serializeNotebook(this.nb);
     // Nothing typed while the file arrives could be kept, so the cells take no input meanwhile.
@@ -282,6 +307,7 @@ export class NotebookApp {
       return;
     }
     this.from = link.sameSite ? null : link.host;
+    this.linked = true;
     this.updateTitle();
   }
 
@@ -370,6 +396,7 @@ export class NotebookApp {
 
   private updateTitle(): void {
     this.chrome.source.hidden = this.from === null;
+    this.chrome.restore.hidden = !this.linked;
     this.chrome.source.textContent = this.from === null ? '' : `Opened from ${this.from}`;
     const name = this.fileName ?? 'Untitled';
     const mark = this.dirty ? ' •' : '';

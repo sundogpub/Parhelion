@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import { buildHelp } from './help.mjs';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MATHLIVE = resolve(APP, 'node_modules/mathlive');
@@ -24,6 +25,7 @@ if (!release) {
   await esbuild.build({ entryPoints: [resolve(APP, 'src/main.ts')], bundle: true, format: 'esm',
     outfile: resolve(APP, 'web/dist/app.js'), logLevel: 'warning' });
   copyVendor(resolve(APP, 'web'));
+  buildHelp(resolve(APP, 'help-src'), resolve(APP, 'web')); // the help notebooks (D042)
 } else {
   const out = resolve(APP, 'release');
   rmSync(out, { recursive: true, force: true });
@@ -45,6 +47,7 @@ if (!release) {
   if (!html.includes('src="dist/app.js"')) throw new Error('index.html no longer loads dist/app.js');
   writeFileSync(resolve(out, 'index.html'), html.replace('src="dist/app.js"', `src="dist/${scriptName}"`));
   copyVendor(out);
+  buildHelp(resolve(APP, 'help-src'), out); // the help notebooks (D042)
   cpSync(resolve(APP, 'web/brand'), resolve(out, 'brand'), { recursive: true });
   cpSync(resolve(APP, '../LICENSE'), resolve(out, 'LICENSE.txt'));
   console.log(`release/ built: dist/${scriptName}`);

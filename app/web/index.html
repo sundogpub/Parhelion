@@ -113,11 +113,12 @@
   .rendered pre, .rendered code { font-family: ui-monospace, Menlo, monospace; background: #f3f3f5; border-radius: 4px; }
   .rendered pre { padding: .4rem .6rem; overflow-x: auto; }
   /* Settings menu and the Units dialog (D031) */
-  nav .settings { position: relative; }
-  #settings-menu { position: absolute; top: 110%; left: 0; z-index: 3; display: flex; flex-direction: column;
+  nav .settings, nav .help { position: relative; }
+  #settings-menu, #help-menu { position: absolute; top: 110%; left: 0; z-index: 3; display: flex; flex-direction: column;
     background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: .25rem; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
-  #settings-menu[hidden] { display: none; }
-  #settings-menu button { border: none; text-align: left; white-space: nowrap; }
+  #settings-menu[hidden], #help-menu[hidden] { display: none; }
+  #settings-menu button, #help-menu button { border: none; text-align: left; white-space: nowrap; }
+  #help-menu hr { border: none; border-top: 1px solid var(--line); margin: .2rem .3rem; } /* Help (D042) */
   dialog#units { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 4rem); overflow-y: auto; border: 1px solid var(--line);
     border-radius: 10px; padding: 0 1rem 1rem; color: var(--ink); background: var(--bg); }
   dialog#units::backdrop { background: rgba(0,0,0,.25); }
@@ -177,6 +178,7 @@
     <button id="open" type="button" title="Open… (⌘O)">Open…</button>
     <button id="save" type="button" title="Save (⌘S)">Save</button>
     <button id="save-as" type="button" title="Save As… (⇧⌘S)">Save As…</button>
+    <button id="restore-original" type="button" hidden title="Get this notebook again from its link, as it was before your changes">Restore original</button>
     <button id="use-module" type="button" title="Use definitions, functions and units from a module in this notebook (also in Settings › Modules…)">Use module…</button>
     <button id="save-module" type="button" title="Save this notebook's definitions, functions and units as a module other notebooks can use">Save as module…</button>
     <button id="new-section" type="button" title="New section: the cells below start fresh (⌃⇧Enter)">New section</button>
@@ -187,6 +189,10 @@
     <span class="settings">
       <button id="settings" type="button" aria-haspopup="menu">Settings</button>
       <span id="settings-menu" role="menu" hidden><button id="open-units" type="button" role="menuitem">Units…</button><button id="open-modules" type="button" role="menuitem">Modules…</button><button id="index-origin" type="button" role="menuitem" title="The number of the first element of a vector or matrix in this notebook; click to switch between 1 and 0">Indices start at 1</button></span>
+    </span>
+    <span class="help">
+      <button id="help" type="button" aria-haspopup="menu" title="The help notebooks open in a new tab">Help</button>
+      <span id="help-menu" role="menu" hidden></span>
     </span>
   </nav>
   <span id="status" role="status"></span>
