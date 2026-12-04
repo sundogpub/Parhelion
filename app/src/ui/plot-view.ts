@@ -8,7 +8,7 @@ import { niceTicks, tickText } from './ticks.ts';
 const SVG = 'http://www.w3.org/2000/svg';
 // Curve k: colour token --curve-k and a dash pattern, so curves differ without colour too (print, CVD).
 const DASHES = ['', '7 4', '2 3', '9 3 2 3', '1 4', '12 4'];
-const PAD = { left: 72, right: 14, top: 12, bottom: 34 }; // room for tick labels (16.5px) inside the SVG
+const PAD = { left: 54, right: 10, top: 9, bottom: 26 }; // room for tick labels (12.5px) inside the SVG
 
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
   const el = document.createElementNS(SVG, tag);
@@ -54,8 +54,9 @@ export function renderPlot(plot: PlotData, width: number): HTMLElement {
   const body = div('body');
   const yLabel = labelElement(plot.yLabel, 'y-label');
   if (yLabel) body.append(yLabel);
-  const w = Math.max(240, width - (yLabel ? 40 : 0));
-  const h = Math.round(Math.min(420, Math.max(220, width * 0.6)));
+  // Three quarters of the cell's width, scaled with the text (D043); the height in proportion.
+  const w = Math.max(180, Math.round(width * 0.75) - (yLabel ? 30 : 0));
+  const h = Math.round(Math.min(315, Math.max(165, width * 0.45)));
 
   const finite = (v: number): boolean => Number.isFinite(v);
   const xs = plot.x.filter(finite);
@@ -69,12 +70,12 @@ export function renderPlot(plot: PlotData, width: number): HTMLElement {
   const root = svg('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: 'img' });
   for (const v of ty.ticks) {
     root.append(svg('line', { class: 'grid', x1: left, x2: right, y1: sy(v), y2: sy(v) }));
-    const t = svg('text', { class: 'tick', x: left - 8, y: sy(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' });
+    const t = svg('text', { class: 'tick', x: left - 6, y: sy(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' });
     t.textContent = tickText(v);
     root.append(t);
   }
   for (const v of tx.ticks) {
-    const t = svg('text', { class: 'tick', x: sx(v), y: bottom + 22, 'text-anchor': 'middle' });
+    const t = svg('text', { class: 'tick', x: sx(v), y: bottom + 17, 'text-anchor': 'middle' });
     t.textContent = tickText(v);
     root.append(t);
   }

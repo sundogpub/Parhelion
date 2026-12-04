@@ -649,6 +649,16 @@ Measured (page y, px): the unit text spans 420–462 and the math element 462–
 
 **Implication:** Any label on the left of a display in requested units was drawn wrong, and a name next to it could be drawn as a unit. Fixed: `print` writes a `.` followed by a name with no spaces around it, as typed. Test: "a display in requested units shows a label as a subscript (F046)" in `app/test/evaluate.test.ts`.
 
+### F047 — Math cells are drawn a third larger than the text and math of Markdown cells
+
+**Question:** Why does math in a math cell look 30–40% larger than the text of a Markdown cell, and its math (reported by the owner from the live app, 2026-12-03)?
+
+**Test / experiment:** Owner's screenshot (a Markdown cell with inline and display math, then math cells `V:=40·m³` and `e:=20·hPa`); the font sizes in `app/web/index.html`, 2026-12-03.
+
+**Result:** The page's text is `body { font: 15px/1.4 system-ui }`, which a Markdown cell's text and its math inherit. A math cell's field (`.slot math-field`, used for both the edit field and the result view) is `font-size: 1.25rem`, which is 20px with the browser's default 16px root size, not 1.25 × 15px. 20/15 = 1.33, so math cells are a third larger. Nothing in DECISIONS.md sets either size.
+
+**Implication:** The two sizes had been set independently, not chosen as a pair. The owner chose the text's size for math cells, with plots scaled to match (D043).
+
 ## Phase 0 exit assessment
 
 *(Updated after the Mathcad-style entry experiments F010–F012; F004/F005 above describe the original `\\mathrm`/`\\coloneq` entry model run with `replay(nb)` and are superseded by `replay(nb, {mathcad:true})` for this direction.)*

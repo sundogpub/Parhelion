@@ -912,6 +912,28 @@ Readers need search across help, help needs pictures (the format has no attachme
 
 ---
 
+### D043 — Math is drawn at the text's size; plots scale with it (decided; implemented)
+
+**Decision:**  
+- Math cells (edit field and result view) use the page text's size (15px), the same as a Markdown cell's text and math.
+- A plot's title, axis labels and legend are also at the text's size, and its tick numbers 12.5px. The frame is three quarters of the cell's width, with the same height-to-width ratio as before, so text and frame keep their proportion. The chart is only as wide as its frame.
+- Readers who want everything larger use the browser's zoom, which scales all of it uniformly.
+
+**Reason:**  
+The owner found the contrast between 20px math cells and 15px Markdown cells ugly (F047), and math cells already take a disproportionate share of the page. The plot labels had been made large to suit the frame; the owner asked that the frame shrink in proportion with the labels rather than keep labels large.
+
+**Evidence / context:**  
+F047. Owner's choice, 2026-12-03. Implemented in `app/web/index.html` and `app/src/ui/plot-view.ts`.
+
+**Alternatives considered:**  
+- Raise Markdown math to the math cells' size: math the same everywhere, but it stands out from the sentence around it.
+- Math cells slightly larger than the text (about 17–18px): the conventional worksheet look, but still a visible mismatch.
+
+**Revisit if:**  
+Students find math cells hard to read or to click into at this size, or a setting for the math size is wanted.
+
+---
+
 ### D021 — Results are shown in a read-only view, never written into the editable field (decided; refines D012)
 
 **Decision:**  
